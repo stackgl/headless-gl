@@ -65,7 +65,7 @@ tape('WEBGL_provoking_vertex: WebGL1', function (t) {
 })
 
 tape('WEBGL_provoking_vertex: WebGL2', function (t) {
-  const gl = createContext(1, 1, { createWebGL2Context: true })
+  const gl = createContext(1, 1, {}, { createWebGL2Context: true })
 
   t.equal(gl.getParameter(PROVOKING_VERTEX_WEBGL), null, 'getParameter returns null before it is enabled')
   t.equal(gl.getError(), gl.INVALID_ENUM, 'getParameter sets INVALID_ENUM before it is enabled')
