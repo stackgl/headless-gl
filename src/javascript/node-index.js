@@ -1,5 +1,5 @@
 const { createContextFor, enumOption } = require('./create-context')
-const { HeadlessCanvas } = require('./headless-canvas')
+const { HeadlessCanvas, WebGLContextEvent } = require('./headless-canvas')
 
 const CONTEXT_TYPES = ['webgl', 'webgl2']
 
@@ -12,4 +12,12 @@ function createContext (width, height, attributes, options) {
   return createContextFor(canvas, attributes, isWebGL2)
 }
 
+// Creates a canvas without a context, which getContext gives it, as on an OffscreenCanvas.
+function createCanvas (width, height) {
+  return new HeadlessCanvas(width, height)
+}
+
 module.exports = createContext
+module.exports.createCanvas = createCanvas
+module.exports.HeadlessCanvas = HeadlessCanvas
+module.exports.WebGLContextEvent = WebGLContextEvent
