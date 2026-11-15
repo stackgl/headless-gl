@@ -1,151 +1,15 @@
-const bits = require('bit-twiddle')
+const { createContextFor, enumOption } = require('./create-context')
 const { HeadlessCanvas } = require('./headless-canvas')
-const { WebGLContextAttributes } = require('./webgl-context-attributes')
-const { WebGLRenderingContextHelper, wrapContext } = require('./webgl-rendering-context')
-const { WebGLTextureUnit } = require('./webgl-texture-unit')
-const { WebGLVertexArrayObjectState, WebGLVertexArrayGlobalState } = require('./webgl-vertex-attribute')
 
-let CONTEXT_COUNTER = 0
-
-function flag (options, name, dflt) {
-  if (!options || !(typeof options === 'object') || !(name in options)) {
-    return dflt
-  }
-  return !!options[name]
-}
-
-const POWER_PREFERENCES = ['default', 'low-power', 'high-performance']
 const CONTEXT_TYPES = ['webgl', 'webgl2']
-
-// powerPreference is a WebIDL enum, so a value that isn't one of its strings throws a TypeError, as in browsers. contextType is checked the same way, and both default to their first value.
-function enumOption (options, name, values) {
-  if (!options || typeof options !== 'object' || options[name] === undefined) {
-    return values[0]
-  }
-  const value = String(options[name])
-  if (!values.includes(value)) {
-    throw new TypeError(`Error creating WebGLContext: ${name} must be one of ${values.join(', ')}, got ${value}.`)
-  }
-  return value
-}
 
 function createContext (width, height, attributes, options) {
   if (!((width | 0) > 0 && (height | 0) > 0)) {
     throw new RangeError(`Error creating WebGLContext: width and height must be at least 1, got ${width} and ${height}.`)
   }
-  width = width | 0
-  height = height | 0
-
-  const contextAttributes = new WebGLContextAttributes(
-    flag(attributes, 'alpha', true),
-    flag(attributes, 'depth', true),
-    flag(attributes, 'stencil', false),
-    false, // flag(attributes, 'antialias', true),
-    flag(attributes, 'premultipliedAlpha', true),
-    flag(attributes, 'preserveDrawingBuffer', false),
-    enumOption(attributes, 'powerPreference', POWER_PREFERENCES),
-    flag(attributes, 'failIfMajorPerformanceCaveat', false),
-    flag(attributes, 'desynchronized', false),
-    flag(attributes, 'xrCompatible', false))
   const isWebGL2 = enumOption(options, 'contextType', CONTEXT_TYPES) === 'webgl2'
-
-  // Can only use premultipliedAlpha if alpha is set
-  contextAttributes.premultipliedAlpha =
-    contextAttributes.premultipliedAlpha && contextAttributes.alpha
-
-  let ctx
-  try {
-    ctx = new WebGLRenderingContextHelper(1, 1, isWebGL2)
-  } catch (e) {
-    e.code = 'HEADLESS_GL_CONTEXT_CREATION_FAILED'
-    throw e
-  }
-
-  ctx._ = CONTEXT_COUNTER++
-
-  ctx._contextAttributes = contextAttributes
-  ctx._canvas = new HeadlessCanvas(width, height)
-
-  ctx._extensions = {}
-  ctx._programs = {}
-  ctx._shaders = {}
-  ctx._buffers = {}
-  ctx._textures = {}
-  ctx._framebuffers = {}
-  ctx._renderbuffers = {}
-
-  ctx._activeProgram = null
-  ctx._activeFramebuffers = { read: null, draw: null }
-  ctx._activeRenderbuffer = null
-  ctx._checkStencil = false
-  ctx._stencilState = true
-
-  if (isWebGL2) {
-    ctx._vaos = {}
-    ctx._activeVertexArrayObject = null
-    ctx._queries = {}
-    ctx._samplers = {}
-    ctx._transformFeedbacks = {}
-  }
-
-  // Initialize texture units
-  const numTextures = ctx.getParameter(ctx.MAX_COMBINED_TEXTURE_IMAGE_UNITS)
-  ctx._textureUnits = new Array(numTextures)
-  for (let i = 0; i < numTextures; ++i) {
-    ctx._textureUnits[i] = new WebGLTextureUnit(ctx, i)
-  }
-  ctx._activeTextureUnit = 0
-  ctx.activeTexture(ctx.TEXTURE0)
-
-  ctx._errorStack = []
-
-  // Vertex array attributes that are in vertex array objects.
-  ctx._defaultVertexObjectState = new WebGLVertexArrayObjectState(ctx)
-  ctx._vertexObjectState = ctx._defaultVertexObjectState
-
-  // Vertex array attibures that are not in vertex array objects.
-  ctx._vertexGlobalState = new WebGLVertexArrayGlobalState(ctx)
-
-  // Store limits
-  ctx._maxTextureSize = ctx.getParameter(ctx.MAX_TEXTURE_SIZE)
-  ctx._maxTextureLevel = bits.log2(bits.nextPow2(ctx._maxTextureSize))
-  ctx._maxCubeMapSize = ctx.getParameter(ctx.MAX_CUBE_MAP_TEXTURE_SIZE)
-  ctx._maxCubeMapLevel = bits.log2(bits.nextPow2(ctx._maxCubeMapSize))
-
-  // Unpack alignment
-  ctx._unpackAlignment = 4
-  ctx._packAlignment = 4
-
-  // Allocate framebuffer, no larger than the GPU allows
-  const [maxWidth, maxHeight] = ctx._maxDrawingBufferSize()
-  width = Math.min(width, maxWidth)
-  height = Math.min(height, maxHeight)
-  ctx.drawingBufferWidth = width
-  ctx.drawingBufferHeight = height
-  ctx._allocateDrawingBuffer(width, height)
-
-  const attrib0Buffer = ctx.createBuffer()
-  ctx._attrib0Buffer = attrib0Buffer
-
-  // Initialize defaults
-  ctx.bindBuffer(ctx.ARRAY_BUFFER, null)
-  ctx.bindBuffer(ctx.ELEMENT_ARRAY_BUFFER, null)
-  ctx.bindFramebuffer(ctx.FRAMEBUFFER, null)
-  ctx.bindRenderbuffer(ctx.RENDERBUFFER, null)
-
-  // Set viewport and scissor
-  ctx.viewport(0, 0, width, height)
-  ctx.scissor(0, 0, width, height)
-
-  // Clear buffers
-  ctx.clearDepth(1)
-  ctx.clearColor(0, 0, 0, 0)
-  ctx.clearStencil(0)
-  ctx.clear(ctx.COLOR_BUFFER_BIT | ctx.DEPTH_BUFFER_BIT | ctx.STENCIL_BUFFER_BIT)
-
-  const gl = wrapContext(ctx)
-  ctx._canvas._context = gl
-  return gl
+  const canvas = new HeadlessCanvas(width | 0, height | 0)
+  return createContextFor(canvas, attributes, isWebGL2)
 }
 
 module.exports = createContext
