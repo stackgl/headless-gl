@@ -14,15 +14,16 @@ function flag (options, name, dflt) {
 }
 
 const POWER_PREFERENCES = ['default', 'low-power', 'high-performance']
+const CONTEXT_TYPES = ['webgl', 'webgl2']
 
-// powerPreference is a WebIDL enum, so a value that isn't one of its strings throws a TypeError, as in browsers.
-function powerPreference (options) {
-  if (!options || typeof options !== 'object' || options.powerPreference === undefined) {
-    return 'default'
+// powerPreference is a WebIDL enum, so a value that isn't one of its strings throws a TypeError, as in browsers. contextType is checked the same way, and both default to their first value.
+function enumOption (options, name, values) {
+  if (!options || typeof options !== 'object' || options[name] === undefined) {
+    return values[0]
   }
-  const value = String(options.powerPreference)
-  if (!POWER_PREFERENCES.includes(value)) {
-    throw new TypeError(`Error creating WebGLContext: powerPreference must be one of ${POWER_PREFERENCES.join(', ')}, got ${value}.`)
+  const value = String(options[name])
+  if (!values.includes(value)) {
+    throw new TypeError(`Error creating WebGLContext: ${name} must be one of ${values.join(', ')}, got ${value}.`)
   }
   return value
 }
@@ -41,11 +42,11 @@ function createContext (width, height, attributes, options) {
     false, // flag(attributes, 'antialias', true),
     flag(attributes, 'premultipliedAlpha', true),
     flag(attributes, 'preserveDrawingBuffer', false),
-    powerPreference(attributes),
+    enumOption(attributes, 'powerPreference', POWER_PREFERENCES),
     flag(attributes, 'failIfMajorPerformanceCaveat', false),
     flag(attributes, 'desynchronized', false),
     flag(attributes, 'xrCompatible', false))
-  const createWebGL2Context = flag(options, 'createWebGL2Context', false)
+  const isWebGL2 = enumOption(options, 'contextType', CONTEXT_TYPES) === 'webgl2'
 
   // Can only use premultipliedAlpha if alpha is set
   contextAttributes.premultipliedAlpha =
@@ -53,7 +54,7 @@ function createContext (width, height, attributes, options) {
 
   let ctx
   try {
-    ctx = new WebGLRenderingContextHelper(1, 1, createWebGL2Context)
+    ctx = new WebGLRenderingContextHelper(1, 1, isWebGL2)
   } catch (e) {
     e.code = 'HEADLESS_GL_CONTEXT_CREATION_FAILED'
     throw e
@@ -77,7 +78,7 @@ function createContext (width, height, attributes, options) {
   ctx._checkStencil = false
   ctx._stencilState = true
 
-  if (createWebGL2Context) {
+  if (isWebGL2) {
     ctx._vaos = {}
     ctx._activeVertexArrayObject = null
     ctx._queries = {}

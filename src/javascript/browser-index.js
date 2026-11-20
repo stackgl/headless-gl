@@ -1,3 +1,5 @@
+const CONTEXT_TYPES = ['webgl', 'webgl2']
+
 function createCanvas (width, height) {
   if (typeof document !== 'undefined') {
     const canvas = document.createElement('canvas')
@@ -15,6 +17,11 @@ function createContext (width, height, contextAttributes, options) {
   }
   width = width | 0
   height = height | 0
+  // Checked here, as in Node, so that getContext never gets another context id, such as '2d'.
+  const contextType = options && typeof options === 'object' && options.contextType !== undefined ? String(options.contextType) : 'webgl'
+  if (!CONTEXT_TYPES.includes(contextType)) {
+    throw new TypeError(`Error creating WebGLContext: contextType must be one of ${CONTEXT_TYPES.join(', ')}, got ${contextType}.`)
+  }
 
   const canvas = createCanvas(width, height)
 
@@ -24,7 +31,6 @@ function createContext (width, height, contextAttributes, options) {
     statusMessage = event.statusMessage
   }
   canvas.addEventListener('webglcontextcreationerror', onCreationError)
-  const contextType = options && options.createWebGL2Context ? 'webgl2' : 'webgl'
   /**
    * @type WebGLRenderingContext
    */

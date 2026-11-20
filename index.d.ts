@@ -179,37 +179,40 @@ declare namespace createContext {
    */
   interface Options {
     /**
-     * Creates a WebGL2 context when it's true.
+     * The type of context to create, as `getContext` takes it: `'webgl'`, the default, for WebGL1, or `'webgl2'` for WebGL2.
      */
-    createWebGL2Context?: boolean;
+    contextType?: 'webgl' | 'webgl2';
   }
 }
 
 /**
  * @throws {Error} with the code `HEADLESS_GL_CONTEXT_CREATION_FAILED` if the context can't be created, for example when the ANGLE libraries can't be loaded.
  * @throws {RangeError} if `width` or `height` is less than 1.
+ * @throws {TypeError} if `options.contextType` isn't `'webgl'` or `'webgl2'`.
  */
 declare function createContext(
   width: number,
   height: number,
   contextAttributes?: createContext.ContextAttributes,
-  options?: createContext.Options & { createWebGL2Context?: false },
+  options?: createContext.Options & { contextType?: 'webgl' },
 ): createContext.WebGLRenderingContext;
 
 /**
  * @throws {Error} with the code `HEADLESS_GL_CONTEXT_CREATION_FAILED` if the context can't be created, for example when the ANGLE libraries can't be loaded.
  * @throws {RangeError} if `width` or `height` is less than 1.
+ * @throws {TypeError} if `options.contextType` isn't `'webgl'` or `'webgl2'`.
  */
 declare function createContext(
   width: number,
   height: number,
   contextAttributes: createContext.ContextAttributes | undefined,
-  options: createContext.Options & { createWebGL2Context: true }
+  options: createContext.Options & { contextType: 'webgl2' }
 ): createContext.WebGL2RenderingContext;
 
 /**
  * @throws {Error} with the code `HEADLESS_GL_CONTEXT_CREATION_FAILED` if the context can't be created, for example when the ANGLE libraries can't be loaded.
  * @throws {RangeError} if `width` or `height` is less than 1.
+ * @throws {TypeError} if `options.contextType` isn't `'webgl'` or `'webgl2'`.
  */
 declare function createContext(
   width: number,

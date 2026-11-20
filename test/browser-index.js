@@ -75,7 +75,7 @@ tape('browser: create context', function (t) {
     t.equal(gl.canvas.width, 30)
     t.equal(gl.canvas.height, 40)
 
-    const gl2 = createContext(10, 20, { alpha: false }, { createWebGL2Context: true })
+    const gl2 = createContext(10, 20, { alpha: false }, { contextType: 'webgl2' })
     t.equal(gl2.type, 'webgl2')
     t.deepEqual(gl2.options, { alpha: false }, 'getContext gets only the context attributes')
   })
@@ -94,7 +94,7 @@ tape('browser: create context in a worker, with an OffscreenCanvas', function (t
     gl.getExtension('STACKGL_resize_drawingbuffer').resize(30, 40)
     t.equal(gl.canvas.width, 30)
     t.equal(gl.canvas.height, 40)
-    t.equal(createContext(10, 20, {}, { createWebGL2Context: true }).type, 'webgl2')
+    t.equal(createContext(10, 20, {}, { contextType: 'webgl2' }).type, 'webgl2')
   })
   t.end()
 })
@@ -103,6 +103,19 @@ tape('browser: create context with an invalid size', function (t) {
   t.throws(() => createContext(0, 10), RangeError)
   t.throws(() => createContext(10, -1), RangeError)
   t.throws(() => createContext(NaN, 10), RangeError)
+  t.end()
+})
+
+tape('browser: create context with an invalid contextType', function (t) {
+  const contextIds = []
+  withDocument(function (type) {
+    contextIds.push(type)
+    return null
+  }, function () {
+    t.throws(() => createContext(10, 20, {}, { contextType: 'experimental-webgl' }), TypeError, 'the legacy \'experimental-webgl\' throws a TypeError')
+    t.throws(() => createContext(10, 20, {}, { contextType: '2d' }), TypeError, 'as does another context id')
+  })
+  t.deepEqual(contextIds, [], 'without calling getContext')
   t.end()
 })
 

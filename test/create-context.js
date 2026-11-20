@@ -29,7 +29,7 @@ tape('create context with only the methods of its WebGL version', function (t) {
   t.deepEqual(Object.getOwnPropertyNames(gl).filter(name => name.startsWith('_')), [], 'has no internals')
   gl.getExtension('STACKGL_destroy_context').destroy()
 
-  const gl2 = createContext(1, 1, {}, { createWebGL2Context: true })
+  const gl2 = createContext(1, 1, {}, { contextType: 'webgl2' })
   t.ok(gl2 instanceof createContext.WebGL2RenderingContext, 'is a WebGL2RenderingContext')
   t.equal(Object.prototype.toString.call(gl2), '[object WebGL2RenderingContext]', 'has the WebGL2RenderingContext string tag')
   t.equal(typeof gl2.drawArrays, 'function', 'WebGL2 has WebGL1 methods')
@@ -42,15 +42,32 @@ tape('create context with only the methods of its WebGL version', function (t) {
   t.end()
 })
 
-tape('create context: createWebGL2Context is an option, not a context attribute', function (t) {
-  const gl2 = createContext(1, 1, {}, { createWebGL2Context: true })
-  t.ok(gl2 instanceof createContext.WebGL2RenderingContext, 'the options argument creates a WebGL2 context')
-  t.notOk('createWebGL2Context' in gl2.getContextAttributes(), 'which getContextAttributes doesn\'t report')
+tape('create context: contextType is an option, not a context attribute', function (t) {
+  const gl = createContext(1, 1, {}, { contextType: 'webgl' })
+  t.ok(gl instanceof createContext.WebGLRenderingContext, '\'webgl\' creates a WebGL1 context')
+  t.notOk(gl instanceof createContext.WebGL2RenderingContext, 'not a WebGL2 one')
+  gl.getExtension('STACKGL_destroy_context').destroy()
+
+  const gl2 = createContext(1, 1, {}, { contextType: 'webgl2' })
+  t.ok(gl2 instanceof createContext.WebGL2RenderingContext, '\'webgl2\' creates a WebGL2 context')
+  t.notOk('contextType' in gl2.getContextAttributes(), 'which getContextAttributes doesn\'t report')
   gl2.getExtension('STACKGL_destroy_context').destroy()
 
-  const gl = createContext(1, 1, { createWebGL2Context: true })
-  t.notOk(gl instanceof createContext.WebGL2RenderingContext, 'the context attributes don\'t')
-  gl.getExtension('STACKGL_destroy_context').destroy()
+  const inAttributes = createContext(1, 1, { contextType: 'webgl2' })
+  t.notOk(inAttributes instanceof createContext.WebGL2RenderingContext, 'the context attributes don\'t')
+  inAttributes.getExtension('STACKGL_destroy_context').destroy()
+
+  const previousOption = createContext(1, 1, { createWebGL2Context: true }, { createWebGL2Context: true })
+  t.notOk(previousOption instanceof createContext.WebGL2RenderingContext, 'and createWebGL2Context, in either argument, is ignored')
+  previousOption.getExtension('STACKGL_destroy_context').destroy()
+  t.end()
+})
+
+tape('create context with an invalid contextType', function (t) {
+  t.throws(() => createContext(1, 1, {}, { contextType: 'experimental-webgl' }), TypeError, 'the legacy \'experimental-webgl\' throws a TypeError')
+  t.throws(() => createContext(1, 1, {}, { contextType: 'WebGL2' }), TypeError, 'as does another capitalization')
+  t.throws(() => createContext(1, 1, {}, { contextType: '2d' }), TypeError, 'or another context id')
+  t.throws(() => createContext(1, 1, {}, { contextType: null }), TypeError, 'or null')
   t.end()
 })
 

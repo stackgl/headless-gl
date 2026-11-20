@@ -48,7 +48,7 @@ tape('resize', function (t) {
 })
 
 tape('resize: keeps WebGL2\'s read and draw framebuffer bindings', function (t) {
-  const gl = createContext(2, 2, {}, { createWebGL2Context: true })
+  const gl = createContext(2, 2, {}, { contextType: 'webgl2' })
   const read = gl.createFramebuffer()
   const draw = gl.createFramebuffer()
   gl.bindFramebuffer(gl.READ_FRAMEBUFFER, read)
