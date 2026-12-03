@@ -69,24 +69,25 @@ jobs:
       - name: Prebuild
         if: runner.os != 'Linux'
         shell: bash
-        run: node "./node_modules/prebuild/bin.js" -t ${{ matrix.target }} --include-regex "\.(node|dylib|dll|so)$" ${UPLOAD_TOKEN:+-u "$UPLOAD_TOKEN"} --verbose
+        run: node "./node_modules/prebuild/bin.js" -t ${{ matrix.target }} --include-regex "\.(node|dylib|dll|so)$|^libvulkan\.so\.1$|^vk_swiftshader_icd\.json$" ${UPLOAD_TOKEN:+-u "$UPLOAD_TOKEN"} --verbose
       - name: Prebuild (macOS x64)
         if: runner.os == 'macOS'
         shell: bash
-        run: node "./node_modules/prebuild/bin.js" -t ${{ matrix.target }} --arch x64 --include-regex "\.(node|dylib|dll|so)$" ${UPLOAD_TOKEN:+-u "$UPLOAD_TOKEN"} --verbose
+        run: node "./node_modules/prebuild/bin.js" -t ${{ matrix.target }} --arch x64 --include-regex "\.(node|dylib|dll|so)$|^libvulkan\.so\.1$|^vk_swiftshader_icd\.json$" ${UPLOAD_TOKEN:+-u "$UPLOAD_TOKEN"} --verbose
+      # GYP_DEFINES strips webgl.node when it's linked (see binding.gyp). prebuild's --strip can't be used, since it also runs strip on vk_swiftshader_icd.json.
       - name: Prebuild (glibc)
         if: runner.os == 'Linux'
         shell: bash
         run: >
-          docker run --rm -v "$PWD:/src" -w "/src" node:26-bookworm
-          node "./node_modules/prebuild/bin.js" -t ${{ matrix.target }} --strip --include-regex "\.(node|dylib|dll|so)$" ${UPLOAD_TOKEN:+-u "$UPLOAD_TOKEN"} --verbose
+          docker run --rm -e GYP_DEFINES=headless_gl_strip=1 -v "$PWD:/src" -w "/src" node:26-bookworm
+          node "./node_modules/prebuild/bin.js" -t ${{ matrix.target }} --include-regex "\.(node|dylib|dll|so)$|^libvulkan\.so\.1$|^vk_swiftshader_icd\.json$" ${UPLOAD_TOKEN:+-u "$UPLOAD_TOKEN"} --verbose
       - name: Prebuild (musl)
         if: runner.os == 'Linux'
         shell: bash
         run: >
-          docker run --rm -e UPLOAD_TOKEN -v "$PWD:/src" -w "/src" alpine:3.22 sh -c
+          docker run --rm -e UPLOAD_TOKEN -e GYP_DEFINES=headless_gl_strip=1 -v "$PWD:/src" -w "/src" alpine:3.22 sh -c
           'apk add --no-cache build-base python3 nodejs &&
-          node "./node_modules/prebuild/bin.js" -t ${{ matrix.target }} --strip --include-regex "\.(node|dylib|dll|so)$" ${UPLOAD_TOKEN:+-u "$UPLOAD_TOKEN"} --verbose'
+          node "./node_modules/prebuild/bin.js" -t ${{ matrix.target }} --include-regex "\.(node|dylib|dll|so)$|^libvulkan\.so\.1$|^vk_swiftshader_icd\.json$" ${UPLOAD_TOKEN:+-u "$UPLOAD_TOKEN"} --verbose'
       - name: Attest
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
         uses: actions/attest-build-provenance@v4

@@ -3,6 +3,8 @@
     'platform': '<(OS)',
     'openssl_fips' : '0',
     'libc': '',
+    # Set to 1 through GYP_DEFINES to strip webgl.node on Linux, as release.yml does for prebuilds. Local builds keep their symbols.
+    'headless_gl_strip%': 0,
   },
   'conditions': [
     ['platform == "mac"', {'variables': {'platform': 'darwin'}}],
@@ -70,12 +72,24 @@
             'cflags_cc': [
               '-std=gnu++20'
             ],
+            # Prebuilds strip webgl.node when linking it, since prebuild's --strip would also run strip on vk_swiftshader_icd.json, which fails.
+            'conditions': [
+              ['headless_gl_strip==1', {
+                'ldflags': [
+                  '-s'
+                ]
+              }]
+            ],
+            # SwiftShader, for the swiftshader backend: ANGLE loads the Vulkan loader and the SwiftShader driver that the json names from its own folder.
             "copies": [
               {
                 'destination': '<(PRODUCT_DIR)',
                 'files': [
                   '<(module_root_dir)/<(angle_dir)/libEGL.so',
                   '<(module_root_dir)/<(angle_dir)/libGLESv2.so',
+                  '<(module_root_dir)/<(angle_dir)/libvulkan.so.1',
+                  '<(module_root_dir)/<(angle_dir)/libvk_swiftshader.so',
+                  '<(module_root_dir)/<(angle_dir)/vk_swiftshader_icd.json',
                 ]
               }
            ]

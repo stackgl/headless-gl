@@ -7,19 +7,31 @@
     },
     "linux/so": {
       "libEGL.so": "04f401e115adbbaad0e8eb574ea95f9fb4c62a729cde6b396fd1f2eec203ef71",
-      "libGLESv2.so": "21ae2ed8514ce8319f0dbd57c9b4295793d178b402142b3541e641e1b743a283"
+      "libGLESv2.so": "21ae2ed8514ce8319f0dbd57c9b4295793d178b402142b3541e641e1b743a283",
+      "libvk_swiftshader.so": "b5d29a789408670ba36a95ef24a980eef60ef1ec3bbdd45f06987c114a6a4144",
+      "libvulkan.so.1": "b32234eaeed9afc65b6ab16f951e15ea229da799fe7b5054d7bd18911b268038",
+      "vk_swiftshader_icd.json": "c9eef28b6b984fec220ef0abfecc40b502d46946706e47bfe97707027cb818bd"
     },
     "linux-arm64/so": {
       "libEGL.so": "c9281cc49e9f6e138055cda6ae731a2f532276dece85a759d3293e2cbf482987",
-      "libGLESv2.so": "6e23db491b603b886574190d9a4e48d4fabc557e142c2aa945a4f80deea55c7a"
+      "libGLESv2.so": "6e23db491b603b886574190d9a4e48d4fabc557e142c2aa945a4f80deea55c7a",
+      "libvk_swiftshader.so": "8ac089c413df31973882900630e1ce4edc3b494409412ef4bdd76b579f8a322b",
+      "libvulkan.so.1": "c24c5f6a92d57b96679427bb90289f6ad38309579251cd4d87a7bf2167439c94",
+      "vk_swiftshader_icd.json": "c9eef28b6b984fec220ef0abfecc40b502d46946706e47bfe97707027cb818bd"
     },
     "linuxmusl/so": {
       "libEGL.so": "f965fe46815289d9ab263ea999251f561120f7640d68a73eeabd888f75d3844b",
-      "libGLESv2.so": "f4f9021dedbfeff9898db4a32b64f45aecac298755f5682276c1a1265f4f3528"
+      "libGLESv2.so": "f4f9021dedbfeff9898db4a32b64f45aecac298755f5682276c1a1265f4f3528",
+      "libvk_swiftshader.so": "750d0fbaa03e33e02025c35cf7ffa8cf1d7ecb0aececa8e27bb3e06ef8f721f4",
+      "libvulkan.so.1": "6dac957a760954eb544273e848ad697cb2df983c9251886992c1a4c6d4adcd02",
+      "vk_swiftshader_icd.json": "c9eef28b6b984fec220ef0abfecc40b502d46946706e47bfe97707027cb818bd"
     },
     "linuxmusl-arm64/so": {
       "libEGL.so": "af45acba75f60ee3db18ee939e5f49be3a130d2cd6017463452d3db7ad8415d7",
-      "libGLESv2.so": "bddebba6247343784eddc07880c8f16af3e5056a3183f7c0d9f28f102b73c4c0"
+      "libGLESv2.so": "bddebba6247343784eddc07880c8f16af3e5056a3183f7c0d9f28f102b73c4c0",
+      "libvk_swiftshader.so": "7860ffcbae04235d0fcf7ece2e4311bc743402565e924bee901bd5e08c9bdbad",
+      "libvulkan.so.1": "130ebd9178a5d2a8c42e2e45e8cea7825c7d08da3c77c592d4c5e0609831a236",
+      "vk_swiftshader_icd.json": "c9eef28b6b984fec220ef0abfecc40b502d46946706e47bfe97707027cb818bd"
     },
     "windows/dll": {
       "libEGL.dll": "c8d3089aabde9e9f080fe0ebbf7ab0dba50202e8003ad290fa809f2842841758",

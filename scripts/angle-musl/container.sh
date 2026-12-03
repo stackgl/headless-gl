@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds ANGLE's libEGL.so and libGLESv2.so for musl with Alpine's clang, the way Alpine's chromium package does.
+# Builds ANGLE's libEGL.so and libGLESv2.so, and the Vulkan loader libvulkan.so.1 that its SwiftShader backend loads, for musl with Alpine's clang, the way Alpine's chromium package does. It also adds SwiftShader itself from Alpine's package.
 # build.sh runs this in an alpine:3.23 container, with the work folder at /work, this folder at /scripts, and the deps/ folder for the container's architecture at /dist.
 # The source is Electron 43.8.6's ANGLE plus the 74 ANGLE patches Electron applies on top, so musl gets the same ANGLE as the other platforms in deps/.
 set -eu
@@ -17,6 +17,10 @@ DEPS_PATHS="build buildtools testing tools/clang tools/rust third_party/rust thi
   third_party/libdrm/src third_party/EGL-Registry/src third_party/OpenGL-Registry/src third_party/googletest/src third_party/wayland/src
   third_party/wayland-protocols/src third_party/SwiftShader"
 LLVM=21
+# SwiftShader comes from Alpine 3.23's chromium-swiftshader package, signed by Alpine, rather than from this checkout: a SwiftShader built here failed some of the conformance suite's exp() tests, and Alpine's passes them all.
+SWIFTSHADER_VERSION=149.0.7827.53-r0
+SWIFTSHADER_SHA256_x86_64=f683b3ddbbc9fe0f280882eafca47bd7e59c3d5397e3735c51ee8106a09bc9d9
+SWIFTSHADER_SHA256_aarch64=b5f3b265f4f14adf8f92a79520f4688eb242c27cd4eb6cb878a72c6386ccb25e
 
 apk add -q --no-cache clang$LLVM clang$LLVM-rtlib lld$LLVM llvm$LLVM samurai python3 git patch binutils linux-headers pkgconf \
   libx11-dev libxext-dev libxcb-dev libxi-dev libdrm-dev glib-dev mesa-dev pciutils-dev expat-dev >/dev/null
@@ -146,11 +150,31 @@ OUT=/work/out/$ARCH
   angle_use_wayland=false
 "
 start=$(date +%s)
-samu -C "$OUT" libEGL.so libGLESv2.so
+samu -C "$OUT" libEGL.so libGLESv2.so libvulkan.so.1
 echo "Built in $(( $(date +%s) - start )) s"
 
-for name in libEGL.so libGLESv2.so; do
+for name in libEGL.so libGLESv2.so libvulkan.so.1; do
   strip --strip-unneeded -o "/dist/$name" "$OUT/$name"
+done
+
+# Alpine only serves the current version of each package, so this fails once 3.23 moves to a newer Chromium. deps/ then keeps the SwiftShader it already has.
+eval "SWIFTSHADER_SHA256=\$SWIFTSHADER_SHA256_$ARCH"
+mkdir -p "/tmp/swiftshader"
+cd "/tmp/swiftshader"
+APK=chromium-swiftshader-$SWIFTSHADER_VERSION.apk
+# apk fetch takes no version, so it gets whatever 3.23 has now, and the hash only matches the version pinned here.
+if apk update -q && apk fetch -q chromium-swiftshader &&
+  echo "$SWIFTSHADER_SHA256  $APK" | sha256sum -c -s && apk verify -q "$APK"; then
+  # An apk is a gzipped tar with extra headers, which tar warns about.
+  tar -xzf "$APK" "usr/lib/chromium/libvk_swiftshader.so" "usr/lib/chromium/vk_swiftshader_icd.json" 2>/dev/null || true
+  cp "usr/lib/chromium/libvk_swiftshader.so" "usr/lib/chromium/vk_swiftshader_icd.json" "/dist/"
+  echo "Added SwiftShader from $APK"
+else
+  echo "Couldn't fetch and verify $APK, so /dist keeps the SwiftShader it has" >&2
+fi
+
+for name in libEGL.so libGLESv2.so libvulkan.so.1 libvk_swiftshader.so vk_swiftshader_icd.json; do
+  [ -f "/dist/$name" ] || continue
   chown "$(stat -c %u:%g /dist)" "/dist/$name"
-  echo "$name: $(stat -c %s "/dist/$name") bytes, needs $(readelf -d "/dist/$name" | sed -n -E 's/.*NEEDED.*\[(.*)\]/\1/p' | tr '\n' ' ')"
+  echo "$name: $(stat -c %s "/dist/$name") bytes, needs $(readelf -d "/dist/$name" 2>/dev/null | sed -n -E 's/.*NEEDED.*\[(.*)\]/\1/p' | tr '\n' ' ')"
 done

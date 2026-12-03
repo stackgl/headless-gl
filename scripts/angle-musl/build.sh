@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds ANGLE for musl (Alpine) in Docker and writes libEGL.so and libGLESv2.so to deps/linuxmusl/so (x64) and deps/linuxmusl-arm64/so (arm64).
+# Builds ANGLE for musl (Alpine) in Docker and writes libEGL.so, libGLESv2.so and the SwiftShader files (libvulkan.so.1, libvk_swiftshader.so, vk_swiftshader_icd.json) to deps/linuxmusl/so (x64) and deps/linuxmusl-arm64/so (arm64).
 # The other platforms' libraries in deps/ come from Electron 43.8.6. Electron doesn't ship musl builds, so container.sh builds the same ANGLE source with Alpine's toolchain.
 # Usage: scripts/angle-musl/build.sh [x64] [arm64]    (both when none are given)
 # The source, about 1.2 GB, goes in ANGLE_MUSL_WORK (default: a headless-gl-angle-musl folder in the temp folder), and reruns reuse it.
