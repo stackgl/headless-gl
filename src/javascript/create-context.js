@@ -28,8 +28,9 @@ function enumOption (options, name, values) {
 }
 
 // Creates a context with a drawing buffer of the canvas's size, at least 1x1 and no larger than the GPU allows, and makes it the canvas's context.
+// backend names the ANGLE backend to create it on, or is empty for ANGLE's default display.
 // It throws an Error with the code HEADLESS_GL_CONTEXT_CREATION_FAILED when the context can't be created, and a TypeError for an invalid powerPreference.
-function createContextFor (canvas, attributes, createWebGL2Context) {
+function createContextFor (canvas, attributes, createWebGL2Context, backend = '') {
   const contextAttributes = new WebGLContextAttributes(
     flag(attributes, 'alpha', true),
     flag(attributes, 'depth', true),
@@ -48,7 +49,7 @@ function createContextFor (canvas, attributes, createWebGL2Context) {
 
   let ctx
   try {
-    ctx = new WebGLRenderingContextHelper(1, 1, createWebGL2Context)
+    ctx = new WebGLRenderingContextHelper(1, 1, createWebGL2Context, backend)
   } catch (e) {
     e.code = 'HEADLESS_GL_CONTEXT_CREATION_FAILED'
     throw e

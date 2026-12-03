@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <map>
 #include <set>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -43,10 +44,11 @@ using WebGLToANGLEExtensionsMap =
 
 struct WebGLRenderingContext : public node::ObjectWrap {
 
-  // The underlying OpenGL context
-  static bool HAS_DISPLAY;
-  static EGLDisplay DISPLAY;
+  // The EGL display for each backend initialized so far, keyed by the backend's name, with "" for ANGLE's default display. Contexts on the same backend share a display, and DisposeAll terminates them all.
+  static std::map<std::string, EGLDisplay> DISPLAYS;
 
+  // The underlying OpenGL context, and the display it was created on.
+  EGLDisplay display;
   EGLContext context;
   EGLConfig config;
   EGLSurface surface;
@@ -97,8 +99,9 @@ struct WebGLRenderingContext : public node::ObjectWrap {
     next = prev = NULL;
   }
 
-  // Constructor
-  WebGLRenderingContext(int width, int height, bool createWebGL2Context);
+  // Constructor. backend names the ANGLE backend to create the context on, as the JavaScript backend option does, or is empty for ANGLE's default display.
+  WebGLRenderingContext(int width, int height, bool createWebGL2Context,
+                        const std::string &backend);
   virtual ~WebGLRenderingContext();
 
   // Context validation
