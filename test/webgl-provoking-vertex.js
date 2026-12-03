@@ -71,6 +71,13 @@ tape('WEBGL_provoking_vertex: WebGL2', function (t) {
   t.equal(gl.getError(), gl.INVALID_ENUM, 'getParameter sets INVALID_ENUM before it is enabled')
 
   const ext = gl.getExtension('WEBGL_provoking_vertex')
+  const debugInfo = gl.getExtension('WEBGL_debug_renderer_info')
+  if (!ext && /SwiftShader/.test(gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL))) {
+    t.skip('SwiftShader has no WEBGL_provoking_vertex')
+    gl.getExtension('STACKGL_destroy_context').destroy()
+    t.end()
+    return
+  }
   t.ok(ext, 'available')
   t.equal(ext.FIRST_VERTEX_CONVENTION_WEBGL, 0x8E4D, 'FIRST_VERTEX_CONVENTION_WEBGL')
   t.equal(ext.LAST_VERTEX_CONVENTION_WEBGL, 0x8E4E, 'LAST_VERTEX_CONVENTION_WEBGL')
