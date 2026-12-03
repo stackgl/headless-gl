@@ -1,4 +1,5 @@
 const { markAsUncloneable } = require('worker_threads')
+const { requestedBackend } = require('./backend')
 const { createContextFor } = require('./create-context')
 const { encodePNG, encodePNGAsync } = require('./png')
 const { WebGL2RenderingContext, canvasImage, transparentImage, unwrapContext } = require('./webgl-rendering-context')
@@ -34,11 +35,13 @@ class WebGLContextEvent extends Event {
 }
 
 // A canvas for a WebGL context, from createCanvas, or a context's canvas, which gl.canvas returns. As in browsers, setting its width or height resizes the context's drawing buffer and clears it.
+// options.backend picks the ANGLE backend its context is created on. When it's undefined, HEADLESS_GL_BACKEND does, as it is now. Either throws a TypeError for a value that isn't a backend.
 class HeadlessCanvas extends EventTarget {
-  constructor (width, height) {
+  constructor (width, height, options) {
     super()
     this._width = toCanvasSize(width, 'width')
     this._height = toCanvasSize(height, 'height')
+    this._backend = requestedBackend(options)
     // Nothing reads it. It's there for code that styles a canvas as it resizes it, as three.js's setSize does, which would throw without it.
     this.style = {}
     // The context's wrapper, which gl.canvas is called on. It isn't enumerable, so code that walks a context's properties, such as the conformance tests' argument printer, doesn't walk into the wrapper's constants and methods.

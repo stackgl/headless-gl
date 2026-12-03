@@ -1,7 +1,18 @@
 const CONTEXT_TYPES = ['webgl', 'webgl2']
+// The values of the backend option, as in src/javascript/backend.js, which this build doesn't load since it uses Node's modules.
+const BACKENDS = ['auto', 'opengl', 'metal', 'd3d11', 'swiftshader']
+
+// The browser chooses its own backend, so the backend option is only checked, as in Node, so that code which passes one works in both. There's no HEADLESS_GL_BACKEND here.
+function checkBackend (options) {
+  const backend = options && typeof options === 'object' ? options.backend : undefined
+  if (backend !== undefined && !BACKENDS.includes(String(backend))) {
+    throw new TypeError(`The backend option must be one of ${BACKENDS.join(', ')}, got ${String(backend)}.`)
+  }
+}
 
 // The browser's own canvas, without a context, as createCanvas returns in Node.
-function createCanvas (width, height) {
+function createCanvas (width, height, options) {
+  checkBackend(options)
   if (typeof document !== 'undefined') {
     const canvas = document.createElement('canvas')
     canvas.width = width
@@ -24,7 +35,7 @@ function createContext (width, height, contextAttributes, options) {
     throw new TypeError(`Error creating WebGLContext: contextType must be one of ${CONTEXT_TYPES.join(', ')}, got ${contextType}.`)
   }
 
-  const canvas = createCanvas(width, height)
+  const canvas = createCanvas(width, height, options)
 
   // The browser reports why it couldn't create a context in this event, which fires before getContext returns null.
   let statusMessage = ''

@@ -1,0 +1,110 @@
+const fs = require('fs')
+const path = require('path')
+const { NativeWebGL } = require('./native-gl')
+
+// The values of the backend option and of HEADLESS_GL_BACKEND. 'auto' tries the OS's own backends, then SwiftShader where this build includes it.
+// browser-index.js has a copy of this list, since this file uses Node's modules.
+const BACKENDS = ['auto', 'opengl', 'metal', 'd3d11', 'swiftshader']
+
+// The backends each OS has without SwiftShader, in the order 'auto' tries them.
+const SYSTEM_BACKENDS = {
+  darwin: ['metal', 'opengl'],
+  linux: ['opengl'],
+  win32: ['d3d11']
+}
+
+// The files ANGLE's swiftshader backend loads from its own folder, which is the addon's: the SwiftShader driver, the json that names it, and on Linux and Windows the Vulkan loader. Linux builds include them, and copying them next to the addon adds SwiftShader to a build for macOS or Windows.
+const SWIFTSHADER_FILES = {
+  darwin: ['libvk_swiftshader.dylib', 'vk_swiftshader_icd.json'],
+  linux: ['libvk_swiftshader.so', 'vk_swiftshader_icd.json', 'libvulkan.so.1'],
+  win32: ['vk_swiftshader.dll', 'vk_swiftshader_icd.json', 'vulkan-1.dll']
+}
+
+function checkBackend (value, source) {
+  if (!BACKENDS.includes(value)) {
+    throw new TypeError(`${source} must be one of ${BACKENDS.join(', ')}, got ${value}.`)
+  }
+  return value
+}
+
+// The backend a canvas asks for, which it keeps: the backend option when it's given, 'auto' included, and otherwise HEADLESS_GL_BACKEND, read now, or 'auto' when that's unset or empty.
+// Throws a TypeError for a value that isn't a backend, whichever of the two it came from.
+function requestedBackend (options) {
+  const backend = options && typeof options === 'object' ? options.backend : undefined
+  if (backend !== undefined) {
+    return checkBackend(String(backend), 'The backend option')
+  }
+  const fromEnvironment = process.env.HEADLESS_GL_BACKEND
+  return fromEnvironment ? checkBackend(fromEnvironment, 'HEADLESS_GL_BACKEND') : 'auto'
+}
+
+// The folder of the addon that's loaded, which ANGLE's libraries sit next to, from the path bindings loaded it from. It's null when that's unknown, as when a bundler loads the addon itself, and SwiftShader then counts as missing.
+function getAddonFolder () {
+  return typeof NativeWebGL.path === 'string' ? path.dirname(NativeWebGL.path) : null
+}
+
+// The SwiftShader files missing from the addon's folder, all of them on an OS without SwiftShader or when the folder is unknown.
+function missingSwiftShaderFiles () {
+  const files = SWIFTSHADER_FILES[process.platform] || []
+  const folder = getAddonFolder()
+  return folder ? files.filter(file => !fs.existsSync(path.join(folder, file))) : files
+}
+
+// Lists the backends that can work in this build on this OS, 'auto' first, for error messages.
+function supportedBackendsMessage () {
+  const backends = ['auto', ...(SYSTEM_BACKENDS[process.platform] || [])]
+  if (SWIFTSHADER_FILES[process.platform] && missingSwiftShaderFiles().length === 0) {
+    backends.push('swiftshader')
+  }
+  return `This build supports ${backends.join(', ')}.`
+}
+
+function hasXDisplay () {
+  return !!process.env.DISPLAY
+}
+
+// The backends to try, in order, for a canvas's backend, which is one of BACKENDS.
+// Throws an Error saying why when none of them can work here, which the caller reports as a creation failure.
+function backendsToTry (backend) {
+  const system = SYSTEM_BACKENDS[process.platform] || []
+  const swiftShaderMissing = SWIFTSHADER_FILES[process.platform] ? missingSwiftShaderFiles() : null
+
+  if (backend === 'auto') {
+    // On Linux, ANGLE's OpenGL backend needs an X server. Without one it only prints errors, so it's left out.
+    const backends = system.filter(name => !(name === 'opengl' && process.platform === 'linux' && !hasXDisplay()))
+    if (swiftShaderMissing && swiftShaderMissing.length === 0) {
+      backends.push('swiftshader')
+    }
+    if (backends.length === 0) {
+      const reasons = []
+      if (system.includes('opengl') && process.platform === 'linux') {
+        reasons.push('the opengl backend needs an X server, and DISPLAY isn\'t set')
+      }
+      if (swiftShaderMissing && swiftShaderMissing.length > 0) {
+        reasons.push(`the swiftshader backend needs ${swiftShaderMissing.join(', ')} in ${getAddonFolder() || 'the addon\'s folder'}`)
+      }
+      throw new Error(`No backend can work here: ${reasons.join(', and ') || `there are none on ${process.platform}`}.`)
+    }
+    return backends
+  }
+
+  if (backend === 'swiftshader') {
+    if (!swiftShaderMissing) {
+      throw new Error(`The swiftshader backend isn't available on ${process.platform}. ${supportedBackendsMessage()}`)
+    }
+    if (swiftShaderMissing.length > 0) {
+      throw new Error(`The swiftshader backend isn't included in this build: ${getAddonFolder() || 'the addon\'s folder'} has no ${swiftShaderMissing.join(', ')}. ${supportedBackendsMessage()}`)
+    }
+    return [backend]
+  }
+
+  if (!system.includes(backend)) {
+    throw new Error(`The ${backend} backend isn't available on ${process.platform}. ${supportedBackendsMessage()}`)
+  }
+  if (backend === 'opengl' && process.platform === 'linux' && !hasXDisplay()) {
+    throw new Error('The opengl backend needs an X server, and DISPLAY isn\'t set.')
+  }
+  return [backend]
+}
+
+module.exports = { BACKENDS, requestedBackend, backendsToTry, supportedBackendsMessage }

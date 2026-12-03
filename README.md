@@ -73,7 +73,7 @@ const gl = createGL(width, height)
 * `width` is the width of the drawing buffer
 * `height` is the height of the drawing buffer
 * `contextAttributes` is an optional object whose properties are the [WebGL context attributes](https://www.khronos.org/registry/webgl/specs/latest/1.0/#5.2). Only `alpha`, `depth` and `stencil` change the drawing buffer, and `antialias` is always off. Nothing composites the drawing buffer in Node, so it's always preserved whatever `preserveDrawingBuffer` is. `premultipliedAlpha` says whether `gl.canvas.toDataURL()` takes the drawing buffer's colors to be premultiplied by alpha. The rest only change what `getContextAttributes` reports.
-* `options` is an optional object whose `contextType` property is the type of context to create, as `getContext` takes it: `'webgl'`, the default, for WebGL1, or `'webgl2'` for WebGL2.
+* `options` is an optional object whose `contextType` property is the type of context to create, as `getContext` takes it: `'webgl'`, the default, for WebGL1, or `'webgl2'` for WebGL2. Its `backend` property chooses what renders the context, as [Backends](#backends) describes.
 
 If `width` or `height` is larger than the GPU allows, the drawing buffer is made as large as it allows, as in browsers, and `gl.drawingBufferWidth` and `gl.drawingBufferHeight` give its size. The `STACKGL_resize_drawingbuffer` extension does the same.
 
@@ -81,7 +81,7 @@ Every context has a `canvas`, as in browsers, which [Canvases](#canvases) descri
 
 **Returns** A new `WebGLRenderingContext` object, or a `WebGL2RenderingContext` when `options.contextType` is `'webgl2'`.
 
-**Throws** an `Error` with the code `HEADLESS_GL_CONTEXT_CREATION_FAILED` if the context can't be created, for example when a library that ANGLE needs isn't installed. The error message gives the reason, such as the name of the missing library. Throws a `RangeError` if `width` or `height` is less than 1, and a `TypeError` if `options.contextType` isn't `'webgl'` or `'webgl2'`.
+**Throws** an `Error` with the code `HEADLESS_GL_CONTEXT_CREATION_FAILED` if the context can't be created, for example when a library that ANGLE needs isn't installed, or the backend can't work on this machine. The error message gives the reason, such as the name of the missing library. Throws a `RangeError` if `width` or `height` is less than 1, and a `TypeError` if `options.contextType` isn't `'webgl'` or `'webgl2'`, or the backend isn't one of the [backends](#backends).
 
 The function also has `WebGLRenderingContext` and `WebGL2RenderingContext` properties, the classes of the contexts it creates, which you can also import by name. Use them with `instanceof` to check a context's version:
 
@@ -96,7 +96,7 @@ They can't be constructed directly.
 
 ### Canvases
 
-`createCanvas(width, height)` creates a canvas without a context, for code that calls `getContext` itself, as code written for browsers does:
+`createCanvas(width, height, options)` creates a canvas without a context, for code that calls `getContext` itself, as code written for browsers does. `options` is optional, and its `backend` property chooses what renders the context, as [Backends](#backends) describes:
 
 ```javascript
 const { createCanvas } = require('gl')
@@ -109,7 +109,7 @@ const gl = canvas.getContext('webgl2', { alpha: false })
 * `getContext('webgl')`, or the legacy `'experimental-webgl'`, creates a WebGL1 context with the context attributes it's given, and `getContext('webgl2')` a WebGL2 one. Later calls return the same context, or `null` for the other version, and other context ids give `null`, as in browsers.
 * When the context can't be created, `getContext` fires a `webglcontextcreationerror` event at the canvas, whose `statusMessage` gives the reason, and returns `null`, as browsers do, where `createGL` throws. The event's class is exported as `WebGLContextEvent`.
 * As on an `OffscreenCanvas`, `width` and `height` are required, and a size that isn't an integer from 0 up throws a `TypeError`. A canvas 0 wide or high has a 1×1 drawing buffer, while `createGL` needs at least 1×1.
-* The canvas's class is exported as `HeadlessCanvas`, for `instanceof` checks, and `new HeadlessCanvas(width, height)` is the same as `createCanvas(width, height)`.
+* The canvas's class is exported as `HeadlessCanvas`, for `instanceof` checks, and `new HeadlessCanvas(width, height, options)` is the same as `createCanvas(width, height, options)`.
 
 Every context has a canvas, which `gl.canvas` returns, including contexts from `createGL`:
 
@@ -214,6 +214,48 @@ Every WebGL2 method is implemented, but WebGL2 hasn't been tested against the [W
 
 Unlike in browsers, query results and sync objects are ready as soon as the GPU finishes, which can be before control returns to the event loop, and `clientWaitSync` can wait for up to `MAX_CLIENT_WAIT_TIMEOUT_WEBGL` nanoseconds, which is `Number.MAX_SAFE_INTEGER`. Code that waits the way browsers require, by checking again in a later callback, works the same.
 
+### Backends
+
+headless-gl renders with [ANGLE](https://chromium.googlesource.com/angle/angle), which runs WebGL on one of several graphics APIs, its backends. The `backend` option chooses one, in `createGL`'s options or `createCanvas`'s:
+
+```javascript
+const gl = createGL(width, height, {}, { backend: 'swiftshader' })
+const canvas = createCanvas(width, height, { backend: 'swiftshader' })
+```
+
+| `backend` | Renders with | Where |
+|---|---|---|
+| `'metal'` | Metal | macOS |
+| `'opengl'` | the system's OpenGL | macOS, and Linux with an X server |
+| `'d3d11'` | Direct3D 11 | Windows |
+| `'swiftshader'` | [SwiftShader](https://swiftshader.googlesource.com/SwiftShader), on the CPU, with no GPU or X server | Linux |
+| `'auto'` | the first of these that works | everywhere |
+
+`'auto'` tries the system's own backends, then SwiftShader where the build includes it:
+
+* macOS: Metal, then OpenGL, for Macs without Metal.
+* Linux: OpenGL when the `DISPLAY` environment variable is set, then SwiftShader.
+* Windows: Direct3D 11.
+
+When the `backend` option is undefined, the `HEADLESS_GL_BACKEND` environment variable chooses, as it is when the canvas is created, which sets the backend for code that creates contexts itself, such as another library's tests. When the variable is unset or empty, it's `'auto'`. A `backend` option, `'auto'` included, ignores the variable.
+
+A value that isn't one of these, from the option or the variable, throws a `TypeError`. A backend that can't work on this machine makes creating the context fail: `createGL` throws an `Error` with the code `HEADLESS_GL_CONTEXT_CREATION_FAILED`, and `getContext` returns `null`, with a message that lists the backends this build supports.
+
+Backends differ in their limits, their extensions and the exact pixels of some operations, so choose one explicitly where results have to match from machine to machine, such as on servers, in CI and for pixel snapshots. In our tests, SwiftShader gave the same pixels on every machine with the same CPU architecture, on glibc and on musl, but slightly different ones on x64 and arm64. Its limits are lower than most GPUs': textures and renderbuffers up to 8192 pixels, 6 draw buffers and 1-pixel-wide lines, and it has no `WEBGL_provoking_vertex`.
+
+A context's renderer string tells which backend it got:
+
+```javascript
+const info = gl.getExtension('WEBGL_debug_renderer_info')
+gl.getParameter(info.UNMASKED_RENDERER_WEBGL)
+// 'ANGLE (Apple, ANGLE Metal Renderer: Apple M2 Pro, Unspecified Version)'
+// 'ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)'
+```
+
+Contexts on different backends work side by side in one process.
+
+Builds for macOS and Windows don't include SwiftShader, but copying its files next to the addon, in `build/Release`, adds it: `libvk_swiftshader.dylib` and `vk_swiftshader_icd.json` on macOS, and `vk_swiftshader.dll`, `vk_swiftshader_icd.json` and `vulkan-1.dll` on Windows, which is untested. Electron ships them. Rebuilding or reinstalling headless-gl replaces `build/Release`, so copy them again afterwards.
+
 ## System dependencies
 
 In most cases installing `headless-gl` from npm should just work. However, if you run into problems you might need to adjust your system configuration and make sure all your dependencies are up to date. For general information on building native modules, see the [`node-gyp`](https://github.com/nodejs/node-gyp) documentation.
@@ -242,7 +284,7 @@ Prebuilt binaries for Alpine 3.22 and later (x64 and arm64) need libX11 at runti
 $ apk add libx11
 ```
 
-To build from source, also install `build-base` and `python3`. For headless use (see [below](#how-can-headless-gl-be-used-on-a-headless-linux-machine)), install Xvfb and Mesa with `apk add xvfb-run mesa-gl mesa-dri-gallium`.
+To build from source, also install `build-base` and `python3`. SwiftShader renders without an X server, so headless use needs nothing else. The `'opengl'` backend needs an X server and an OpenGL driver (see [below](#how-can-headless-gl-be-used-on-a-headless-linux-machine)), such as Xvfb and Mesa, with `apk add xvfb-run mesa-gl mesa-dri-gallium`.
 
 #### Windows
 
@@ -254,11 +296,13 @@ To build from source, install [Python 3](https://www.python.org/) and [Visual St
 
 ### How can I use headless-gl with a continuous integration service?
 
-On macOS and Windows, `headless-gl` should work out of the box, as it does on GitHub Actions' macOS and Windows runners. On Linux, it needs an X server and an OpenGL driver, such as Xvfb and Mesa, as described [below](#how-can-headless-gl-be-used-on-a-headless-linux-machine). For an example, see the [`ci` workflow](https://github.com/stackgl/headless-gl/blob/master/.github/workflows/ci.yml), which runs this repository's tests on GitHub Actions.
+`headless-gl` should work out of the box, as it does on GitHub Actions' Linux, macOS and Windows runners. On Linux without an X server, it renders with SwiftShader. To test on Linux's OpenGL backend instead, run under Xvfb with Mesa, as described [below](#how-can-headless-gl-be-used-on-a-headless-linux-machine). For an example, see the [`ci` workflow](https://github.com/stackgl/headless-gl/blob/master/.github/workflows/ci.yml), which runs this repository's tests on GitHub Actions on both backends.
 
 ### How can `headless-gl` be used on a headless Linux machine?
 
-On Linux, `headless-gl` needs an X server and an OpenGL driver, which a minimal Linux server, such as a cloud instance or a container, usually doesn't have. Two packages provide them:
+On a Linux machine without an X server, such as a cloud instance or a container, `headless-gl` renders with SwiftShader, on the CPU, which the Linux builds include. It needs only the runtime libraries listed under [System dependencies](#system-dependencies).
+
+The `'opengl'` backend, which renders with the system's OpenGL, as `headless-gl` 9 and earlier did, needs an X server and an OpenGL driver, which such a machine usually doesn't have. Two packages provide them:
 
 1. [Xvfb](https://en.wikipedia.org/wiki/Xvfb) is a lightweight X11 server which provides a back buffer for displaying X11 applications offscreen and reading back the pixels which were drawn offscreen. It is typically used in continuous integration systems.
 2. [Mesa](https://docs.mesa3d.org) is the reference open source implementation of OpenGL. Its llvmpipe driver renders in software, which a machine without a GPU needs.

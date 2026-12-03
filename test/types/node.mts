@@ -52,6 +52,15 @@ const contextType: 'webgl' | 'webgl2' = Math.random() < 0.5 ? 'webgl' : 'webgl2'
 const either: WebGLRenderingContext | WebGL2RenderingContext = createGL(1, 1, {}, { contextType })
 // @ts-expect-error A context type that's only known at run time gives either version.
 const notEither: WebGL2RenderingContext = createGL(1, 1, {}, { contextType })
+const onSwiftShader: WebGL2RenderingContext = createGL(1, 1, {}, { contextType: 'webgl2', backend: 'swiftshader' })
+const onMetal: WebGLRenderingContext = createGL(1, 1, {}, { backend: 'metal' })
+// @ts-expect-error backend is one of the backends' names.
+createGL(1, 1, {}, { backend: 'vulkan' })
+const backend: createGL.Backend = 'auto'
+const canvasOnOpenGL: HeadlessCanvas = createCanvas(1, 1, { backend: 'opengl' })
+const constructedCanvas: HeadlessCanvas = new HeadlessCanvas(1, 1, { backend })
+// @ts-expect-error contextType is createGL's option, not the canvas's.
+createCanvas(1, 1, { contextType: 'webgl2' })
 gl2.bindVertexArray(gl2.createVertexArray())
 const provokingVertex = gl2.getExtension('WEBGL_provoking_vertex')
 provokingVertex?.provokingVertexWEBGL(provokingVertex.FIRST_VERTEX_CONVENTION_WEBGL)
@@ -71,4 +80,4 @@ document.title
 gl.getExtension('STACKGL_destroy_context').destroy()
 gl2.getExtension('STACKGL_destroy_context').destroy()
 
-export { textureCube, mirrorClamp, depthClamp, either }
+export { textureCube, mirrorClamp, depthClamp, either, onSwiftShader, onMetal, canvasOnOpenGL, constructedCanvas }

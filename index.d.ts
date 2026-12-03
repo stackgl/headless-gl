@@ -206,14 +206,17 @@ declare namespace createContext {
    */
   const HeadlessCanvas: {
     readonly prototype: HeadlessCanvas;
-    new(width: number, height: number): HeadlessCanvas;
+    /**
+     * @throws {TypeError} if `width` or `height` isn't an integer from 0 to `Number.MAX_SAFE_INTEGER`, or if `options.backend`, or `HEADLESS_GL_BACKEND` when it's undefined, isn't a backend.
+     */
+    new(width: number, height: number, options?: CanvasOptions): HeadlessCanvas;
   };
 
   /**
    * Creates a canvas without a context, which its getContext creates, as on an OffscreenCanvas.
-   * @throws {TypeError} if `width` or `height` isn't an integer from 0 to `Number.MAX_SAFE_INTEGER`.
+   * @throws {TypeError} if `width` or `height` isn't an integer from 0 to `Number.MAX_SAFE_INTEGER`, or if `options.backend`, or `HEADLESS_GL_BACKEND` when it's undefined, isn't a backend.
    */
-  function createCanvas(width: number, height: number): HeadlessCanvas;
+  function createCanvas(width: number, height: number, options?: CanvasOptions): HeadlessCanvas;
 
   interface STACKGL_destroy_context {
     destroy(): void;
@@ -292,9 +295,28 @@ declare namespace createContext {
   type ContextAttributes = WebGLContextAttributes;
 
   /**
+   * The ANGLE backend that renders a context:
+   * - `'auto'` tries this OS's own backends, then SwiftShader where this build includes it: Metal then OpenGL on macOS, OpenGL (only when `DISPLAY` is set) then SwiftShader on Linux, and Direct3D 11 on Windows.
+   * - `'opengl'` is the system's OpenGL, which needs an X server on Linux. `'metal'` is macOS's Metal, and `'d3d11'` is Windows's Direct3D 11.
+   * - `'swiftshader'` renders on the CPU with SwiftShader, with no window system or GPU. Linux builds include it.
+   * The renderer string, from WEBGL_debug_renderer_info's UNMASKED_RENDERER_WEBGL, shows which one a context got.
+   */
+  type Backend = 'auto' | 'opengl' | 'metal' | 'd3d11' | 'swiftshader';
+
+  /**
+   * How to create a canvas's context, apart from its attributes.
+   */
+  interface CanvasOptions {
+    /**
+     * The ANGLE backend for the context. When it's undefined, the `HEADLESS_GL_BACKEND` environment variable chooses, as it is when the canvas is created, and `'auto'` when that's unset or empty. A backend that can't work here makes context creation fail.
+     */
+    backend?: Backend;
+  }
+
+  /**
    * How to create the context, apart from its attributes.
    */
-  interface Options {
+  interface Options extends CanvasOptions {
     /**
      * The type of context to create, as `getContext` takes it: `'webgl'`, the default, for WebGL1, or `'webgl2'` for WebGL2.
      */
@@ -303,9 +325,9 @@ declare namespace createContext {
 }
 
 /**
- * @throws {Error} with the code `HEADLESS_GL_CONTEXT_CREATION_FAILED` if the context can't be created, for example when the ANGLE libraries can't be loaded.
+ * @throws {Error} with the code `HEADLESS_GL_CONTEXT_CREATION_FAILED` if the context can't be created, for example when the ANGLE libraries can't be loaded or the backend can't work here.
  * @throws {RangeError} if `width` or `height` is less than 1.
- * @throws {TypeError} if `options.contextType` isn't `'webgl'` or `'webgl2'`.
+ * @throws {TypeError} if `options.contextType` isn't `'webgl'` or `'webgl2'`, or if `options.backend`, or `HEADLESS_GL_BACKEND` when it's undefined, isn't a backend.
  */
 declare function createContext(
   width: number,
@@ -315,9 +337,9 @@ declare function createContext(
 ): createContext.WebGLRenderingContext;
 
 /**
- * @throws {Error} with the code `HEADLESS_GL_CONTEXT_CREATION_FAILED` if the context can't be created, for example when the ANGLE libraries can't be loaded.
+ * @throws {Error} with the code `HEADLESS_GL_CONTEXT_CREATION_FAILED` if the context can't be created, for example when the ANGLE libraries can't be loaded or the backend can't work here.
  * @throws {RangeError} if `width` or `height` is less than 1.
- * @throws {TypeError} if `options.contextType` isn't `'webgl'` or `'webgl2'`.
+ * @throws {TypeError} if `options.contextType` isn't `'webgl'` or `'webgl2'`, or if `options.backend`, or `HEADLESS_GL_BACKEND` when it's undefined, isn't a backend.
  */
 declare function createContext(
   width: number,
@@ -327,9 +349,9 @@ declare function createContext(
 ): createContext.WebGL2RenderingContext;
 
 /**
- * @throws {Error} with the code `HEADLESS_GL_CONTEXT_CREATION_FAILED` if the context can't be created, for example when the ANGLE libraries can't be loaded.
+ * @throws {Error} with the code `HEADLESS_GL_CONTEXT_CREATION_FAILED` if the context can't be created, for example when the ANGLE libraries can't be loaded or the backend can't work here.
  * @throws {RangeError} if `width` or `height` is less than 1.
- * @throws {TypeError} if `options.contextType` isn't `'webgl'` or `'webgl2'`.
+ * @throws {TypeError} if `options.contextType` isn't `'webgl'` or `'webgl2'`, or if `options.backend`, or `HEADLESS_GL_BACKEND` when it's undefined, isn't a backend.
  */
 declare function createContext(
   width: number,

@@ -1,0 +1,228 @@
+'use strict'
+
+const { execFileSync } = require('child_process')
+const path = require('path')
+const tape = require('tape')
+const createContext = require('../index')
+const { createCanvas, HeadlessCanvas } = createContext
+
+const RENDERERS = {
+  opengl: /OpenGL/,
+  metal: /Metal/,
+  d3d11: /Direct3D11/,
+  swiftshader: /SwiftShader/
+}
+
+// A backend that this OS never has.
+const UNAVAILABLE = process.platform === 'darwin' ? 'd3d11' : 'metal'
+
+function renderer (gl) {
+  return gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL)
+}
+
+function destroy (gl) {
+  gl.getExtension('STACKGL_destroy_context').destroy()
+}
+
+// Runs a function with HEADLESS_GL_BACKEND set to a value, or unset for undefined, and puts it back afterwards, since CI runs the suite with it set.
+function withBackendVariable (value, fn) {
+  const saved = process.env.HEADLESS_GL_BACKEND
+  if (value === undefined) {
+    delete process.env.HEADLESS_GL_BACKEND
+  } else {
+    process.env.HEADLESS_GL_BACKEND = value
+  }
+  try {
+    return fn()
+  } finally {
+    if (saved === undefined) {
+      delete process.env.HEADLESS_GL_BACKEND
+    } else {
+      process.env.HEADLESS_GL_BACKEND = saved
+    }
+  }
+}
+
+// Whether this machine should be able to create a context on a backend, as far as the tests can tell.
+function shouldWork (backend) {
+  switch (backend) {
+    case 'metal':
+      // Apple silicon always has Metal. Intel Macs may not, as GitHub's Intel runners don't.
+      return process.platform === 'darwin' && process.arch === 'arm64'
+    case 'opengl':
+      return process.platform === 'darwin' || (process.platform === 'linux' && !!process.env.DISPLAY)
+    case 'd3d11':
+      return process.platform === 'win32'
+    case 'swiftshader':
+      // Linux builds include SwiftShader. Other builds only have it when its files are copied next to the addon.
+      return process.platform === 'linux'
+  }
+}
+
+tape('backend: values that aren\'t backends throw a TypeError', function (t) {
+  for (const backend of ['vulkan', 'Metal', '', 3, null]) {
+    t.throws(() => createContext(1, 1, {}, { backend }), /The backend option must be one of auto, opengl, metal, d3d11, swiftshader/, `createGL with ${JSON.stringify(backend)}`)
+    t.throws(() => createCanvas(1, 1, { backend }), TypeError, `createCanvas with ${JSON.stringify(backend)}`)
+    t.throws(() => new HeadlessCanvas(1, 1, { backend }), TypeError, `new HeadlessCanvas with ${JSON.stringify(backend)}`)
+  }
+  t.end()
+})
+
+tape('backend: HEADLESS_GL_BACKEND chooses when the option is undefined', function (t) {
+  withBackendVariable('metl', function () {
+    t.throws(() => createCanvas(1, 1), /HEADLESS_GL_BACKEND must be one of auto, opengl, metal, d3d11, swiftshader, got metl/, 'a mistyped value throws a TypeError from createCanvas')
+    t.throws(() => createContext(1, 1), TypeError, 'and from createGL')
+    t.throws(() => createCanvas(1, 1, { backend: undefined }), TypeError, 'and when the option is undefined')
+    t.ok(createCanvas(1, 1, { backend: 'auto' }), 'an explicit \'auto\' ignores it')
+    t.ok(createCanvas(1, 1, { backend: UNAVAILABLE }), 'and so does any other explicit value')
+  })
+  withBackendVariable('', function () {
+    const gl = createCanvas(1, 1).getContext('webgl')
+    t.ok(gl, 'an empty value means \'auto\'')
+    if (gl) {
+      destroy(gl)
+    }
+  })
+  withBackendVariable(UNAVAILABLE, function () {
+    const canvas = createCanvas(1, 1)
+    t.equal(canvas.getContext('webgl'), null, 'a backend that isn\'t available here makes getContext return null')
+  })
+  // The canvas keeps the backend the variable had when the canvas was created.
+  const canvas = withBackendVariable(UNAVAILABLE, () => createCanvas(1, 1))
+  t.equal(canvas.getContext('webgl'), null, 'a later change to the variable doesn\'t change a canvas\'s backend')
+  t.end()
+})
+
+tape('backend: a backend that can\'t work here is a creation failure', function (t) {
+  try {
+    createContext(1, 1, {}, { backend: UNAVAILABLE })
+    t.fail('createGL should throw')
+  } catch (error) {
+    t.equal(error.code, 'HEADLESS_GL_CONTEXT_CREATION_FAILED', 'createGL throws a creation error')
+    t.ok(error.message.includes(`The ${UNAVAILABLE} backend isn't available on ${process.platform}.`), 'which names the backend')
+    t.ok(/This build supports auto, /.test(error.message), 'and lists the backends this build supports')
+  }
+
+  const canvas = createCanvas(1, 1, { backend: UNAVAILABLE })
+  let statusMessage = null
+  canvas.addEventListener('webglcontextcreationerror', event => {
+    statusMessage = event.statusMessage
+  })
+  t.equal(canvas.getContext('webgl2'), null, 'getContext returns null')
+  t.ok(statusMessage && statusMessage.includes(`The ${UNAVAILABLE} backend isn't available`), 'after firing webglcontextcreationerror with the reason')
+  t.end()
+})
+
+tape('backend: each backend renders on what it names', function (t) {
+  for (const backend of Object.keys(RENDERERS)) {
+    let gl = null
+    let error = null
+    try {
+      gl = createContext(1, 1, {}, { backend })
+    } catch (e) {
+      error = e
+    }
+    if (gl) {
+      t.match(renderer(gl), RENDERERS[backend], `${backend}: ${renderer(gl)}`)
+      gl.clearColor(0, 1, 0, 1)
+      gl.clear(gl.COLOR_BUFFER_BIT)
+      const pixel = new Uint8Array(4)
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
+      t.deepEqual(Array.from(pixel), [0, 255, 0, 255], `${backend} draws`)
+      destroy(gl)
+    } else if (shouldWork(backend)) {
+      t.fail(`${backend} should work here: ${error.message}`)
+    } else {
+      t.equal(error.code, 'HEADLESS_GL_CONTEXT_CREATION_FAILED', `${backend} isn't available here: ${error.message}`)
+    }
+  }
+  t.end()
+})
+
+// The tests run in one process, so a test that can't create a context fails an assertion rather than throwing, which would end the whole run.
+tape('backend: \'auto\' tries the system backend first', function (t) {
+  let gl
+  try {
+    gl = createContext(1, 1, {}, { backend: 'auto' })
+  } catch (error) {
+    t.fail(error.message)
+    t.end()
+    return
+  }
+  const expected = process.platform === 'darwin'
+    ? (process.arch === 'arm64' ? RENDERERS.metal : /Metal|OpenGL/)
+    : process.platform === 'win32'
+      ? RENDERERS.d3d11
+      : (process.env.DISPLAY ? RENDERERS.opengl : RENDERERS.swiftshader)
+  t.match(renderer(gl), expected, renderer(gl))
+  destroy(gl)
+  t.end()
+})
+
+tape('backend: \'auto\' on Linux without an X server is SwiftShader', { skip: process.platform !== 'linux' }, function (t) {
+  const env = Object.assign({}, process.env)
+  delete env.DISPLAY
+  delete env.HEADLESS_GL_BACKEND
+  const script = 'const gl = require(process.argv[1])(1, 1); process.stdout.write(gl.getParameter(gl.getExtension("WEBGL_debug_renderer_info").UNMASKED_RENDERER_WEBGL))'
+  const output = execFileSync(process.execPath, ['-e', script, path.join(__dirname, '..')], { env, encoding: 'utf8' })
+  t.match(output, RENDERERS.swiftshader, output)
+  t.end()
+})
+
+tape('backend: two backends in one process', function (t) {
+  const working = Object.keys(RENDERERS).filter(shouldWork)
+  if (working.length < 2) {
+    t.skip(`only ${working.join(', ')} works here`)
+    t.end()
+    return
+  }
+  const [first, second] = working
+  const a = createCanvas(2, 2, { backend: first }).getContext('webgl')
+  const b = createCanvas(2, 2, { backend: second }).getContext('webgl2')
+  if (!a || !b) {
+    t.fail(`couldn't create a context on ${!a ? first : second}`)
+    for (const gl of [a, b]) {
+      if (gl) {
+        destroy(gl)
+      }
+    }
+    t.end()
+    return
+  }
+  t.match(renderer(a), RENDERERS[first], `the first context is on ${first}`)
+  t.match(renderer(b), RENDERERS[second], `the second context is on ${second}`)
+
+  function draw (gl, r, g, b) {
+    gl.clearColor(r, g, b, 1)
+    gl.clear(gl.COLOR_BUFFER_BIT)
+    const pixel = new Uint8Array(4)
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
+    return Array.from(pixel)
+  }
+  let interleaved = true
+  for (let i = 0; i < 10; i++) {
+    interleaved = interleaved &&
+      draw(a, 1, 0, 0).join() === '255,0,0,255' &&
+      draw(b, 0, 0, 1).join() === '0,0,255,255'
+  }
+  t.ok(interleaved, 'draws on each, interleaved, land on each')
+
+  // An upload from the other backend's canvas copies its pixels.
+  draw(a, 0, 1, 0)
+  const texture = b.createTexture()
+  b.bindTexture(b.TEXTURE_2D, texture)
+  b.texImage2D(b.TEXTURE_2D, 0, b.RGBA, b.RGBA, b.UNSIGNED_BYTE, a.canvas)
+  const framebuffer = b.createFramebuffer()
+  b.bindFramebuffer(b.FRAMEBUFFER, framebuffer)
+  b.framebufferTexture2D(b.FRAMEBUFFER, b.COLOR_ATTACHMENT0, b.TEXTURE_2D, texture, 0)
+  const pixel = new Uint8Array(4)
+  b.readPixels(0, 0, 1, 1, b.RGBA, b.UNSIGNED_BYTE, pixel)
+  t.deepEqual(Array.from(pixel), [0, 255, 0, 255], `a texture on ${second} from ${first}'s canvas`)
+  t.equal(b.getError(), b.NO_ERROR, 'no GL errors')
+
+  destroy(a)
+  b.bindFramebuffer(b.FRAMEBUFFER, null)
+  t.deepEqual(draw(b, 1, 1, 0), [255, 255, 0, 255], 'destroying one leaves the other working')
+  destroy(b)
+  t.end()
+})

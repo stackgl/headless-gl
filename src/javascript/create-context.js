@@ -1,4 +1,5 @@
 const bits = require('bit-twiddle')
+const { backendsToTry, supportedBackendsMessage } = require('./backend')
 const { WebGLContextAttributes } = require('./webgl-context-attributes')
 const { WebGLRenderingContextHelper, wrapContext } = require('./webgl-rendering-context')
 const { WebGLTextureUnit } = require('./webgl-texture-unit')
@@ -27,10 +28,39 @@ function enumOption (options, name, values) {
   return value
 }
 
-// Creates a context with a drawing buffer of the canvas's size, at least 1x1 and no larger than the GPU allows, and makes it the canvas's context.
-// backend names the ANGLE backend to create it on, or is empty for ANGLE's default display.
+function creationError (message) {
+  const error = new Error(message)
+  error.code = 'HEADLESS_GL_CONTEXT_CREATION_FAILED'
+  return error
+}
+
+// Creates the native context on the first of the backends that the canvas's backend allows that works, which for 'auto' can be one of several.
+// When none works, the error gives each one's reason.
+function createNativeContext (canvas, createWebGL2Context) {
+  let backends
+  try {
+    backends = backendsToTry(canvas._backend || 'auto')
+  } catch (error) {
+    throw creationError(`Error creating WebGLContext: ${error.message}`)
+  }
+  const failures = []
+  for (const backend of backends) {
+    try {
+      return new WebGLRenderingContextHelper(1, 1, createWebGL2Context, backend)
+    } catch (error) {
+      failures.push({ backend, message: error.message })
+    }
+  }
+  if (failures.length === 1) {
+    throw creationError(`${failures[0].message} ${supportedBackendsMessage()}`)
+  }
+  const reasons = failures.map(({ backend, message }) => `${backend}: ${message.replace(/^Error creating WebGLContext: /, '')}`)
+  throw creationError(`Error creating WebGLContext on any backend. ${reasons.join(' ')} ${supportedBackendsMessage()}`)
+}
+
+// Creates a context with a drawing buffer of the canvas's size, at least 1x1 and no larger than the GPU allows, on the canvas's backend, and makes it the canvas's context.
 // It throws an Error with the code HEADLESS_GL_CONTEXT_CREATION_FAILED when the context can't be created, and a TypeError for an invalid powerPreference.
-function createContextFor (canvas, attributes, createWebGL2Context, backend = '') {
+function createContextFor (canvas, attributes, createWebGL2Context) {
   const contextAttributes = new WebGLContextAttributes(
     flag(attributes, 'alpha', true),
     flag(attributes, 'depth', true),
@@ -47,13 +77,7 @@ function createContextFor (canvas, attributes, createWebGL2Context, backend = ''
   contextAttributes.premultipliedAlpha =
     contextAttributes.premultipliedAlpha && contextAttributes.alpha
 
-  let ctx
-  try {
-    ctx = new WebGLRenderingContextHelper(1, 1, createWebGL2Context, backend)
-  } catch (e) {
-    e.code = 'HEADLESS_GL_CONTEXT_CREATION_FAILED'
-    throw e
-  }
+  const ctx = createNativeContext(canvas, createWebGL2Context)
 
   ctx._ = CONTEXT_COUNTER++
 

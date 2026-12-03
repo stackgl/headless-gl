@@ -8,13 +8,14 @@ function createContext (width, height, attributes, options) {
     throw new RangeError(`Error creating WebGLContext: width and height must be at least 1, got ${width} and ${height}.`)
   }
   const isWebGL2 = enumOption(options, 'contextType', CONTEXT_TYPES) === 'webgl2'
-  const canvas = new HeadlessCanvas(width | 0, height | 0)
+  // The canvas takes the backend option, or HEADLESS_GL_BACKEND.
+  const canvas = new HeadlessCanvas(width | 0, height | 0, options)
   return createContextFor(canvas, attributes, isWebGL2)
 }
 
-// Creates a canvas without a context, which getContext gives it, as on an OffscreenCanvas.
-function createCanvas (width, height) {
-  return new HeadlessCanvas(width, height)
+// Creates a canvas without a context, which getContext gives it, as on an OffscreenCanvas. options.backend picks the ANGLE backend for that context.
+function createCanvas (width, height, options) {
+  return new HeadlessCanvas(width, height, options)
 }
 
 module.exports = createContext
