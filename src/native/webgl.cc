@@ -407,6 +407,8 @@ WebGLRenderingContext::WebGLRenderingContext(int width, int height, bool createW
     eglDestroySurface(display, surface);
     eglDestroyContext(display, context);
     state = GLCONTEXT_STATE_ERROR;
+    // The context that was current may not be any more, so the next call makes its context current again rather than trusting ACTIVE.
+    ACTIVE = NULL;
     return;
   }
 
@@ -538,6 +540,8 @@ bool WebGLRenderingContext::setActive() {
   }
   if (!eglMakeCurrent(display, surface, surface, context)) {
     state = GLCONTEXT_STATE_ERROR;
+    // As in the constructor, the context that was current may not be any more.
+    ACTIVE = NULL;
     return false;
   }
   ACTIVE = this;
