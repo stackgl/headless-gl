@@ -1,0 +1,156 @@
+#!/bin/sh
+# Builds ANGLE's libEGL.so and libGLESv2.so for musl with Alpine's clang, the way Alpine's chromium package does.
+# build.sh runs this in an alpine:3.23 container, with the work folder at /work, this folder at /scripts, and the deps/ folder for the container's architecture at /dist.
+# The source is Electron 43.8.6's ANGLE plus the 74 ANGLE patches Electron applies on top, so musl gets the same ANGLE as the other platforms in deps/.
+set -eu
+
+# Electron 43.8.6's ANGLE: Chromium 150.0.7871.250's DEPS pin.
+ANGLE_REV=c5bf49e78850a5335a8fa2a7bfb53b559fbfc927
+# Electron v43.8.6, for the patches in patches/angle.
+ELECTRON_REV=294458de94162d6f71ab2d740cdd5d5643d32aad
+# ANGLE's DEPS paths that gn needs to generate the build, fetched at the revisions DEPS pins.
+# Some are only there because gn reads their build files: tools/rust and third_party/rust even with Rust off, vulkan-tools for the mock ICD, and from SwiftShader just src/Vulkan/vulkan.gni (see musl.patch).
+DEPS_PATHS="build buildtools testing tools/clang tools/rust third_party/rust third_party/abseil-cpp third_party/zlib
+  third_party/vulkan-deps third_party/vulkan-headers/src third_party/vulkan-loader/src third_party/vulkan-tools/src third_party/vulkan-utility-libraries/src
+  third_party/spirv-headers/src third_party/spirv-tools/src third_party/glslang/src third_party/vulkan_memory_allocator third_party/astc-encoder/src
+  third_party/libc++/src third_party/libc++abi/src third_party/llvm-libc/src third_party/libunwind/src third_party/jsoncpp third_party/rapidjson/src
+  third_party/libdrm/src third_party/EGL-Registry/src third_party/OpenGL-Registry/src third_party/googletest/src third_party/wayland/src
+  third_party/wayland-protocols/src third_party/SwiftShader"
+LLVM=21
+
+apk add -q --no-cache clang$LLVM clang$LLVM-rtlib lld$LLVM llvm$LLVM samurai python3 git patch binutils linux-headers pkgconf \
+  libx11-dev libxext-dev libxcb-dev libxi-dev libdrm-dev glib-dev mesa-dev pciutils-dev expat-dev >/dev/null
+ARCH=$(uname -m)
+echo "Alpine $(cat /etc/alpine-release) $ARCH, $(/usr/lib/llvm$LLVM/bin/clang --version | head -1)"
+
+# Shallow-fetches one revision of a git repository into a folder, unless it's already there. An optional fourth argument checks out only that path.
+fetch () {
+  dir="$1"; url="$2"; rev="$3"; only="${4:-}"
+  if [ -d "$dir/.git" ]; then return; fi
+  mkdir -p "$dir"
+  git -C "$dir" init -q
+  if [ -n "$only" ]; then
+    git -C "$dir" sparse-checkout set --no-cone "$only"
+    git -C "$dir" fetch -q --depth 1 --filter=blob:none "$url" "$rev"
+  else
+    git -C "$dir" fetch -q --depth 1 "$url" "$rev"
+  fi
+  git -C "$dir" -c advice.detachedHead=false checkout -q FETCH_HEAD
+  echo "Fetched $dir at $rev"
+}
+
+SRC=/work/src
+if [ -d "$SRC/.git" ] && [ "$(git -C "$SRC" rev-parse HEAD)" != "$ANGLE_REV" ]; then
+  echo "$SRC has ANGLE at a different revision. Delete the work folder and rerun." >&2
+  exit 1
+fi
+fetch "$SRC" https://chromium.googlesource.com/angle/angle "$ANGLE_REV"
+cd "$SRC"
+# Lists "path url revision" for each DEPS path, resolving DEPS's Var() references, so plain git can fetch them without depot_tools.
+python3 -I - DEPS $DEPS_PATHS > /tmp/deps.txt <<'EOF'
+import re, sys
+scope = {'Var': lambda name: '{%s}' % name, 'Str': lambda s: s}
+exec(open(sys.argv[1]).read(), scope)
+def resolve(s):
+    for _ in range(5):
+        s = re.sub(r'\{(\w+)\}', lambda m: str(scope['vars'].get(m.group(1), m.group(0))), s)
+    return s
+for path in sys.argv[2:]:
+    dep = scope['deps'][path]
+    url, rev = resolve(dep if isinstance(dep, str) else dep['url']).rsplit('@', 1)
+    print(path, url, rev)
+EOF
+while read -r path url rev; do
+  case "$path" in
+    third_party/SwiftShader) fetch "$path" "$url" "$rev" /src/Vulkan/vulkan.gni ;;
+    *) fetch "$path" "$url" "$rev" ;;
+  esac
+done < /tmp/deps.txt
+
+fetch /work/electron https://github.com/electron/electron "$ELECTRON_REV" /patches/angle/
+
+# The patches go on once per work folder. After changing musl.patch or a revision here, or if applying them fails partway, delete the work folder and rerun.
+if [ ! -f /work/.patched ]; then
+  # Electron's patches, in Electron's order. Their changes to ANGLE's tests and docs are left out, since neither is built here.
+  while read -r name; do
+    [ -n "$name" ] || continue
+    git apply --exclude='src/tests/*' --exclude='doc/*' "/work/electron/patches/angle/$name"
+  done < /work/electron/patches/angle/.patches
+  echo "Applied $(wc -l < /work/electron/patches/angle/.patches) Electron patches"
+  patch -p1 -s --no-backup-if-mismatch < /scripts/musl.patch
+  # gclient writes this file. Without gclient, these are the values it would write for a standalone ANGLE checkout.
+  printf '%s\n' \
+    'android_ndk_version = "2@30.0.14608247"' \
+    'checkout_angle_cl_deps = false' \
+    'checkout_angle_dawn_deps = false' \
+    'checkout_angle_internal = false' \
+    'checkout_angle_mesa = false' \
+    'checkout_angle_partition_alloc = false' \
+    'checkout_angle_restricted_traces = false' \
+    'generate_location_tags = false' > build/config/gclient_args.gni
+  touch /work/.patched
+fi
+
+# Chromium's "unbundle" toolchain, and gn's own bootstrap below, take the compiler from these variables.
+export CC=/usr/lib/llvm$LLVM/bin/clang CXX=/usr/lib/llvm$LLVM/bin/clang++ AR=/usr/lib/llvm$LLVM/bin/llvm-ar NM=/usr/lib/llvm$LLVM/bin/llvm-nm
+export BUILD_CC="$CC" BUILD_CXX="$CXX" BUILD_AR="$AR" BUILD_NM="$NM"
+# HEADLESS_GL_MUSL is for musl.patch's __config_site change. The warning flags quiet warnings from flags and code newer than clang 21.
+export CFLAGS="-DHEADLESS_GL_MUSL -Wno-unknown-warning-option -Wno-builtin-macro-redefined -Wno-deprecated-declarations"
+export CXXFLAGS="$CFLAGS"
+
+# Alpine 3.23's gn is too old for Chromium 150's build files, so build the gn that ANGLE's DEPS pins.
+GN_REV=$(python3 -I -c "scope = {'Var': str, 'Str': str}; exec(open('DEPS').read(), scope); print(scope['deps']['buildtools/linux64']['packages'][0]['version'].split(':')[1])")
+GN_DIR=/work/gn-$ARCH-$GN_REV
+if [ ! -x "$GN_DIR/out/gn" ]; then
+  rm -rf "$GN_DIR"
+  fetch "$GN_DIR" https://gn.googlesource.com/gn "$GN_REV"
+  (cd "$GN_DIR" && python3 build/gen.py --no-last-commit-position --no-strip > /dev/null)
+  # With --no-last-commit-position, gen.py expects this header to exist already.
+  printf '%s\n' '#ifndef OUT_LAST_COMMIT_POSITION_H_' '#define OUT_LAST_COMMIT_POSITION_H_' '#define LAST_COMMIT_POSITION_NUM 0' "#define LAST_COMMIT_POSITION \"$GN_REV\"" '#endif' > "$GN_DIR/out/last_commit_position.h"
+  samu -C "$GN_DIR/out" gn > /dev/null
+  echo "Built gn at $GN_REV"
+fi
+
+OUT=/work/out/$ARCH
+"$GN_DIR/out/gn" gen "$OUT" --args="
+  is_debug=false
+  is_component_build=false
+  is_official_build=true
+  chrome_pgo_phase=0
+  use_thin_lto=false
+  is_cfi=false
+  symbol_level=0
+  strip_debug_info=true
+  treat_warnings_as_errors=false
+  fatal_linker_warnings=false
+  is_clang=true
+  clang_base_path=\"/usr/lib/llvm$LLVM\"
+  clang_version=\"$LLVM\"
+  clang_use_chrome_plugins=false
+  custom_toolchain=\"//build/toolchain/linux/unbundle:default\"
+  host_toolchain=\"//build/toolchain/linux/unbundle:default\"
+  use_sysroot=false
+  use_custom_libcxx=true
+  use_lld=true
+  enable_rust=false
+  use_libpci=false
+  ozone_platform_wayland=false
+  angle_build_tests=false
+  angle_enable_gl=true
+  angle_enable_vulkan=true
+  angle_enable_swiftshader=true
+  angle_enable_vulkan_validation_layers=false
+  angle_enable_null=false
+  angle_enable_wgpu=false
+  angle_enable_trace=false
+  angle_use_wayland=false
+"
+start=$(date +%s)
+samu -C "$OUT" libEGL.so libGLESv2.so
+echo "Built in $(( $(date +%s) - start )) s"
+
+for name in libEGL.so libGLESv2.so; do
+  strip --strip-unneeded -o "/dist/$name" "$OUT/$name"
+  chown "$(stat -c %u:%g /dist)" "/dist/$name"
+  echo "$name: $(stat -c %s "/dist/$name") bytes, needs $(readelf -d "/dist/$name" | sed -n -E 's/.*NEEDED.*\[(.*)\]/\1/p' | tr '\n' ' ')"
+done

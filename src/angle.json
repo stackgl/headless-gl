@@ -1,5 +1,5 @@
 {
-  "release": "angle-electron-43.8.6",
+  "release": "angle-electron-43.8.6-1",
   "libraries": {
     "darwin/dylib": {
       "libEGL.dylib": "868183fa74b3528225ec69b23d153e25c626a47608a2c9074cef2b5e0597183c",
@@ -14,12 +14,12 @@
       "libGLESv2.so": "6e23db491b603b886574190d9a4e48d4fabc557e142c2aa945a4f80deea55c7a"
     },
     "linuxmusl/so": {
-      "libEGL.so": "a64392346e4d964faa16b16ff0b5871f8e8c986c8f709f710d19467f87682ae4",
-      "libGLESv2.so": "b32a2de17c297a2954a2b0527cdc8576274d530bf5ea672922ac8942dfa3955b"
+      "libEGL.so": "f965fe46815289d9ab263ea999251f561120f7640d68a73eeabd888f75d3844b",
+      "libGLESv2.so": "f4f9021dedbfeff9898db4a32b64f45aecac298755f5682276c1a1265f4f3528"
     },
     "linuxmusl-arm64/so": {
-      "libEGL.so": "5d134160d87cff3d43f58fbbe142fe72b507871df0f10e111e57c1dd0b43cea6",
-      "libGLESv2.so": "fe5ae310619c505e5e0561f950013c259a80bce9e3a8b66091c268aaa26d30d6"
+      "libEGL.so": "af45acba75f60ee3db18ee939e5f49be3a130d2cd6017463452d3db7ad8415d7",
+      "libGLESv2.so": "bddebba6247343784eddc07880c8f16af3e5056a3183f7c0d9f28f102b73c4c0"
     },
     "windows/dll": {
       "libEGL.dll": "c8d3089aabde9e9f080fe0ebbf7ab0dba50202e8003ad290fa809f2842841758",
