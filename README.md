@@ -236,10 +236,10 @@ To build from source, also install `build-essential` and `python3`. For headless
 
 #### Alpine Linux
 
-Prebuilt binaries for Alpine 3.22 and later (x64 and arm64) need these libraries at runtime:
+Prebuilt binaries for Alpine 3.22 and later (x64 and arm64) need libX11 at runtime:
 
 ```
-$ apk add libx11 libxext libxcb libdrm zlib
+$ apk add libx11
 ```
 
 To build from source, also install `build-base` and `python3`. For headless use (see [below](#how-can-headless-gl-be-used-on-a-headless-linux-machine)), install Xvfb and Mesa with `apk add xvfb-run mesa-gl mesa-dri-gallium`.
