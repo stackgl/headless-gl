@@ -34,12 +34,22 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - run: npm run rebuild
+      # The default backend: OpenGL under Xvfb on Linux, Metal on macOS and Direct3D 11 on Windows.
       - if: runner.os == 'Linux'
         run: xvfb-run glxinfo
       - if: runner.os == 'Linux'
         run: xvfb-run npm test
       - if: runner.os != 'Linux'
         run: npm test
+      # The other backend: SwiftShader on Linux, with no X server, and OpenGL on macOS.
+      - if: runner.os == 'Linux'
+        run: npm test
+        env:
+          HEADLESS_GL_BACKEND: swiftshader
+      - if: runner.os == 'macOS'
+        run: npm test
+        env:
+          HEADLESS_GL_BACKEND: opengl
   alpine:
     runs-on: ${{ matrix.os }}
     permissions:
@@ -61,6 +71,7 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - run: >
           docker run --rm --init -v "$PWD:/src" -w "/src" node:${{ matrix.node-version }}-alpine sh -c
-          'apk add --no-cache build-base python3 libx11 libxext libxcb libdrm zlib mesa-gl mesa-dri-gallium xvfb-run &&
+          'apk add --no-cache build-base python3 libx11 mesa-gl mesa-dri-gallium xvfb-run &&
           npm run rebuild &&
-          xvfb-run npm test'
+          xvfb-run npm test &&
+          HEADLESS_GL_BACKEND=swiftshader npm test'
