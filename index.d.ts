@@ -296,7 +296,7 @@ declare namespace createContext {
 
   /**
    * The ANGLE backend that renders a context:
-   * - `'auto'` tries this OS's own backends, then SwiftShader where this build includes it: Metal then OpenGL on macOS, OpenGL (only when `DISPLAY` is set) then SwiftShader on Linux, and Direct3D 11 on Windows.
+   * - `'auto'` tries this OS's own backends, then SwiftShader where this build includes it: Metal then OpenGL on macOS, OpenGL (when `DISPLAY` is set and OpenGL works there) then SwiftShader on Linux, and Direct3D 11 on Windows.
    * - `'opengl'` is the system's OpenGL, which needs an X server on Linux. `'metal'` is macOS's Metal, and `'d3d11'` is Windows's Direct3D 11.
    * - `'swiftshader'` renders on the CPU with SwiftShader, with no window system or GPU. Linux builds include it.
    * The renderer string, from WEBGL_debug_renderer_info's UNMASKED_RENDERER_WEBGL, shows which one a context got.

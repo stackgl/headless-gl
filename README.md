@@ -56,7 +56,7 @@ When `gl` builds from source, it downloads the ANGLE libraries for your platform
 
 ## Supported platforms and Node.js versions
 
-gl runs on Linux (including Alpine), macOS, and Windows.
+gl runs on Linux (including Alpine), macOS, and Windows, on x64 and arm64.
 
 Node.js versions 22 and up are tested and supported.
 
@@ -96,7 +96,7 @@ They can't be constructed directly.
 
 ### Canvases
 
-`createCanvas(width, height, options)` creates a canvas without a context, for code that calls `getContext` itself, as code written for browsers does. `options` is optional, and its `backend` property chooses what renders the context, as [Backends](#backends) describes:
+`createCanvas(width, height, options)` creates a canvas without a context, for code that calls `getContext` itself, as code written for browsers, and libraries that expect a browser's canvas, do. `options` is optional, and its `backend` property chooses what renders the context, as [Backends](#backends) describes:
 
 ```javascript
 const { createCanvas } = require('gl')
@@ -234,7 +234,7 @@ const canvas = createCanvas(width, height, { backend: 'swiftshader' })
 `'auto'` tries the system's own backends, then SwiftShader where the build includes it:
 
 * macOS: Metal, then OpenGL, for Macs without Metal.
-* Linux: OpenGL when the `DISPLAY` environment variable is set, then SwiftShader.
+* Linux: OpenGL, when the `DISPLAY` environment variable is set and OpenGL works there, then SwiftShader.
 * Windows: Direct3D 11.
 
 When the `backend` option is undefined, the `HEADLESS_GL_BACKEND` environment variable chooses, as it is when the canvas is created, which sets the backend for code that creates contexts itself, such as another library's tests. When the variable is unset or empty, it's `'auto'`. A `backend` option, `'auto'` included, ignores the variable.
@@ -262,7 +262,7 @@ In most cases installing `headless-gl` from npm should just work. However, if yo
 
 #### macOS
 
-Prebuilt binaries (arm64 and x64) need nothing else. To build from source, install [Python 3](https://www.python.org/) and the [Xcode](https://developer.apple.com/xcode/) Command Line Tools, with `xcode-select --install`.
+Prebuilt binaries (arm64 and x64) need macOS 12 or later, and nothing else. To build from source, install [Python 3](https://www.python.org/) and the [Xcode](https://developer.apple.com/xcode/) Command Line Tools, with `xcode-select --install`.
 
 #### Ubuntu/Debian
 
