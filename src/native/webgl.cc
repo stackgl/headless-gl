@@ -640,7 +640,12 @@ GL_METHOD(DisposeAll) {
 GL_METHOD(New) {
   Nan::HandleScope();
 
-  bool createWebGL2Context = Nan::To<bool>(info[2]).ToChecked();
+  // The type of context, as createGL's contextType option names it. The JavaScript checks it, so another value is a bug.
+  std::string contextType = info[2]->IsString() ? *Nan::Utf8String(info[2]) : "";
+  if (contextType != "webgl" && contextType != "webgl2") {
+    return Nan::ThrowTypeError(("Unknown context type " + contextType + ".").c_str());
+  }
+  bool createWebGL2Context = contextType == "webgl2";
   // The backend's name, or an empty string or undefined for ANGLE's default display.
   std::string backend = info[3]->IsString() ? *Nan::Utf8String(info[3]) : "";
 

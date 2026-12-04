@@ -46,8 +46,7 @@ function createNativeContext (canvas, contextType) {
   const failures = []
   for (const backend of backends) {
     try {
-      // The native constructor takes whether to make a WebGL2 context, and the backend's name.
-      return new WebGLRenderingContextHelper(1, 1, contextType === 'webgl2', backend)
+      return new WebGLRenderingContextHelper(1, 1, contextType, backend)
     } catch (error) {
       failures.push({ backend, message: error.message })
     }
