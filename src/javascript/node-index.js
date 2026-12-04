@@ -7,10 +7,10 @@ function createContext (width, height, attributes, options) {
   if (!((width | 0) > 0 && (height | 0) > 0)) {
     throw new RangeError(`Error creating WebGLContext: width and height must be at least 1, got ${width} and ${height}.`)
   }
-  const isWebGL2 = enumOption(options, 'contextType', CONTEXT_TYPES) === 'webgl2'
+  const contextType = enumOption(options, 'contextType', CONTEXT_TYPES)
   // The canvas takes the backend option, or HEADLESS_GL_BACKEND.
   const canvas = new HeadlessCanvas(width | 0, height | 0, options)
-  return createContextFor(canvas, attributes, isWebGL2)
+  return createContextFor(canvas, attributes, contextType)
 }
 
 // Creates a canvas without a context, which getContext gives it, as on an OffscreenCanvas. options.backend picks the ANGLE backend for that context.

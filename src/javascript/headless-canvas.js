@@ -4,8 +4,8 @@ const { createContextFor } = require('./create-context')
 const { encodePNG, encodePNGAsync } = require('./png')
 const { WebGL2RenderingContext, canvasImage, transparentImage, unwrapContext } = require('./webgl-rendering-context')
 
-// The context ids getContext takes, as a <canvas> does, and whether each makes a WebGL2 context.
-const CONTEXT_IDS = new Map([['webgl', false], ['experimental-webgl', false], ['webgl2', true]])
+// The context ids getContext takes, as a <canvas> does, and the type of context each creates, as createGL's contextType names it.
+const CONTEXT_IDS = new Map([['webgl', 'webgl'], ['experimental-webgl', 'webgl'], ['webgl2', 'webgl2']])
 
 // Converts a size as WebIDL's [EnforceRange] unsigned long long does, which is how OffscreenCanvas takes them: NaN, the infinities and sizes out of range throw a TypeError, and other numbers are truncated.
 function toCanvasSize (value, name) {
@@ -76,15 +76,16 @@ class HeadlessCanvas extends EventTarget {
     if (arguments.length === 0) {
       throw new TypeError('HeadlessCanvas getContext needs a context id.')
     }
-    const createWebGL2Context = CONTEXT_IDS.get(`${contextId}`)
-    if (createWebGL2Context === undefined) {
+    const contextType = CONTEXT_IDS.get(`${contextId}`)
+    if (contextType === undefined) {
       return null
     }
     if (this._context) {
-      return (this._context instanceof WebGL2RenderingContext) === createWebGL2Context ? this._context : null
+      const existingType = this._context instanceof WebGL2RenderingContext ? 'webgl2' : 'webgl'
+      return existingType === contextType ? this._context : null
     }
     try {
-      return this._createContext(attributes, createWebGL2Context)
+      return this._createContext(attributes, contextType)
     } catch (error) {
       if (error.code !== 'HEADLESS_GL_CONTEXT_CREATION_FAILED') {
         throw error
@@ -149,8 +150,8 @@ class HeadlessCanvas extends EventTarget {
   }
 
   // Throws an Error with the code HEADLESS_GL_CONTEXT_CREATION_FAILED when the context can't be created.
-  _createContext (attributes, createWebGL2Context) {
-    return createContextFor(this, attributes, createWebGL2Context)
+  _createContext (attributes, contextType) {
+    return createContextFor(this, attributes, contextType)
   }
 
   // The canvas's pixels as ImageData holds them, for the image exports and texture uploads: its context's drawing buffer, or transparent black before it has a context or once that's destroyed.

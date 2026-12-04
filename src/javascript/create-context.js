@@ -36,7 +36,7 @@ function creationError (message) {
 
 // Creates the native context on the first of the backends that the canvas's backend allows that works, which for 'auto' can be one of several.
 // When none works, the error gives each one's reason.
-function createNativeContext (canvas, createWebGL2Context) {
+function createNativeContext (canvas, contextType) {
   let backends
   try {
     backends = backendsToTry(canvas._backend || 'auto')
@@ -46,7 +46,8 @@ function createNativeContext (canvas, createWebGL2Context) {
   const failures = []
   for (const backend of backends) {
     try {
-      return new WebGLRenderingContextHelper(1, 1, createWebGL2Context, backend)
+      // The native constructor takes whether to make a WebGL2 context, and the backend's name.
+      return new WebGLRenderingContextHelper(1, 1, contextType === 'webgl2', backend)
     } catch (error) {
       failures.push({ backend, message: error.message })
     }
@@ -58,9 +59,9 @@ function createNativeContext (canvas, createWebGL2Context) {
   throw creationError(`Error creating WebGLContext on any backend. ${reasons.join(' ')} ${supportedBackendsMessage()}`)
 }
 
-// Creates a context with a drawing buffer of the canvas's size, at least 1x1 and no larger than the GPU allows, on the canvas's backend, and makes it the canvas's context.
+// Creates a context of the type contextType names, 'webgl' or 'webgl2', with a drawing buffer of the canvas's size, at least 1x1 and no larger than the GPU allows, on the canvas's backend, and makes it the canvas's context.
 // It throws an Error with the code HEADLESS_GL_CONTEXT_CREATION_FAILED when the context can't be created, and a TypeError for an invalid powerPreference.
-function createContextFor (canvas, attributes, createWebGL2Context) {
+function createContextFor (canvas, attributes, contextType) {
   const contextAttributes = new WebGLContextAttributes(
     flag(attributes, 'alpha', true),
     flag(attributes, 'depth', true),
@@ -77,7 +78,7 @@ function createContextFor (canvas, attributes, createWebGL2Context) {
   contextAttributes.premultipliedAlpha =
     contextAttributes.premultipliedAlpha && contextAttributes.alpha
 
-  const ctx = createNativeContext(canvas, createWebGL2Context)
+  const ctx = createNativeContext(canvas, contextType)
 
   ctx._ = CONTEXT_COUNTER++
 
@@ -99,7 +100,7 @@ function createContextFor (canvas, attributes, createWebGL2Context) {
   ctx._checkStencil = false
   ctx._stencilState = true
 
-  if (createWebGL2Context) {
+  if (contextType === 'webgl2') {
     ctx._vaos = {}
     ctx._activeVertexArrayObject = null
     ctx._queries = {}
