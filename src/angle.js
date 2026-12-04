@@ -12,8 +12,8 @@ function getFolder (os, arch, libc) {
   if (os === 'mac' && (arch === 'x64' || arch === 'arm64')) {
     return `darwin${arch === 'arm64' ? '-arm64' : ''}/dylib`
   }
-  if (os === 'win') {
-    return 'windows/dll'
+  if (os === 'win' && (arch === 'x64' || arch === 'arm64')) {
+    return `windows${arch === 'arm64' ? '-arm64' : ''}/dll`
   }
   if (os === 'linux' && (arch === 'x64' || arch === 'arm64')) {
     return `linux${libc === 'musl' ? 'musl' : ''}${arch === 'arm64' ? '-arm64' : ''}/so`

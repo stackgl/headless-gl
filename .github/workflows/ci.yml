@@ -18,7 +18,7 @@ jobs:
       matrix:
         node-version: [22.x, 24.x, 26.x]
         # macos-15-intel tests the x64 build, and the 'auto' fallback from Metal to OpenGL, since GitHub's Intel Macs have no Metal.
-        os: [ubuntu-24.04, ubuntu-24.04-arm, windows-2025, macos-15, macos-26, macos-15-intel]
+        os: [ubuntu-24.04, ubuntu-24.04-arm, windows-2025, windows-11-arm, macos-15, macos-26, macos-15-intel]
         # macOS runners are scarce, so macOS only tests the latest Node. What differs between Node versions is the same on every OS, which Linux and Windows test, and release.yml still builds the macOS prebuilds for every version.
         exclude:
           - { os: macos-15, node-version: 22.x }

@@ -68,6 +68,7 @@ jobs:
           node "src/angle.js" mac x64 ""
           node "src/angle.js" mac arm64 ""
           node "src/angle.js" win x64 ""
+          node "src/angle.js" win arm64 ""
           for ARCH in x64 arm64; do
             for LIBC in glibc musl; do
               node "src/angle.js" linux "$ARCH" "$LIBC"

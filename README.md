@@ -288,9 +288,9 @@ To build from source, also install `build-base` and `python3`. SwiftShader rende
 
 #### Windows
 
-Prebuilt binaries (x64) need nothing else. ANGLE's Direct3D 11 backend compiles shaders with `d3dcompiler_47.dll`, which Windows 10 and later include.
+Prebuilt binaries (x64 and arm64) need nothing else. ANGLE's Direct3D 11 backend compiles shaders with `d3dcompiler_47.dll`, which Windows 10 and later include.
 
-To build from source, install [Python 3](https://www.python.org/) and [Visual Studio](https://visualstudio.microsoft.com/downloads/) with the "Desktop development with C++" workload.
+To build from source, install [Python 3](https://www.python.org/) and [Visual Studio](https://visualstudio.microsoft.com/downloads/) with the "Desktop development with C++" workload, and on arm64 its ARM64 build tools.
 
 ## FAQ
 

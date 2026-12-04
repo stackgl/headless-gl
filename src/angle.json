@@ -40,6 +40,10 @@
     "windows/dll": {
       "libEGL.dll": "c8d3089aabde9e9f080fe0ebbf7ab0dba50202e8003ad290fa809f2842841758",
       "libGLESv2.dll": "91acdc0649325d52c3619f9376156f00adeca89114fadaf9c51595fe52cbd707"
+    },
+    "windows-arm64/dll": {
+      "libEGL.dll": "d02c2bd971a34445a906669af33b4136e22ca17a05d4e7427d6ed5e8fca3c869",
+      "libGLESv2.dll": "3b1df2a04230adae614cb50d853e60df028e0d10f43f2b405a82b545f19ea2d2"
     }
   }
 }
