@@ -72,7 +72,7 @@ const gl = createGL(width, height)
 
 * `width` is the width of the drawing buffer
 * `height` is the height of the drawing buffer
-* `contextAttributes` is an optional object whose properties are the [WebGL context attributes](https://www.khronos.org/registry/webgl/specs/latest/1.0/#5.2). Only `alpha`, `depth` and `stencil` change the drawing buffer, and `antialias` is always off. Nothing composites the drawing buffer in Node, so it's always preserved whatever `preserveDrawingBuffer` is. `premultipliedAlpha` says whether `gl.canvas.toDataURL()` takes the drawing buffer's colors to be premultiplied by alpha. The rest only change what `getContextAttributes` reports.
+* `contextAttributes` is an optional object whose properties are the [WebGL context attributes](https://www.khronos.org/registry/webgl/specs/latest/1.0/#5.2). Only `alpha`, `depth` and `stencil` change the drawing buffer, and `antialias` is always off. Nothing composites the drawing buffer in Node, so it's always preserved whatever `preserveDrawingBuffer` is. `premultipliedAlpha` says whether uploading `gl.canvas` as a texture takes the drawing buffer's colors to be premultiplied by alpha. The rest only change what `getContextAttributes` reports.
 * `options` is an optional object whose `contextType` property is the type of context to create, as `getContext` takes it: `'webgl'`, the default, for WebGL1, or `'webgl2'` for WebGL2. Its `backend` property chooses what renders the context, as [Backends](#backends) describes.
 
 If `width` or `height` is larger than the GPU allows, the drawing buffer is made as large as it allows, as in browsers, and `gl.drawingBufferWidth` and `gl.drawingBufferHeight` give its size. The `STACKGL_resize_drawingbuffer` extension does the same.
@@ -114,19 +114,32 @@ const gl = canvas.getContext('webgl2', { alpha: false })
 Every context has a canvas, which `gl.canvas` returns, including contexts from `createGL`:
 
 * Setting its `width` or `height` resizes the drawing buffer and clears it, even when the size doesn't change.
-* `toDataURL()` encodes the drawing buffer as a PNG data URL, with the top row first and alpha not premultiplied. Other image types give a PNG too, as browsers do for types they don't support. A canvas without a context gives a transparent image, and one 0 wide or high gives `"data:,"`.
-* `toBlob(callback)` calls back with the same PNG in a `Blob`, as a `<canvas>` does, and `convertToBlob()` resolves to one, as an `OffscreenCanvas` does. Both take the canvas as it is when they're called and compress it without blocking the event loop, which `toDataURL` blocks. A canvas 0 wide or high calls back with `null` or rejects with an `IndexSizeError`.
 * Texture uploads take the canvas as an image of its drawing buffer, as browsers do, and so does another library's canvas whose `getContext` returns a headless-gl context. Either can be another context's canvas or the uploading context's own.
 * Its `style` is an object that nothing reads, for code that styles a canvas as it resizes it, as three.js's `setSize` does.
 * Assigning `gl.canvas` replaces what it returns, for libraries that wrap a context in a canvas of their own.
 * Posting it to a worker throws a `DataCloneError`, in Node 22.10 and later, since a context can't move to another thread. Create the canvas in the worker instead.
 * Its `[Symbol.dispose]()` destroys its context, as `STACKGL_destroy_context` does, so `using canvas = createCanvas(width, height)` frees the context when the block ends, in Node versions with `using` declarations (24 and later). Browsers' canvases don't have it.
 
+Canvases have no `toDataURL`, `toBlob` or `convertToBlob`. To save what a context has drawn as an image, read its pixels with `readPixels` and encode them with an image library, such as [sharp](https://sharp.pixelplumbing.com):
+
+```javascript
+const sharp = require('sharp')
+
+const width = gl.drawingBufferWidth
+const height = gl.drawingBufferHeight
+const pixels = new Uint8Array(width * height * 4)
+gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
+
+// readPixels gives the bottom row first, so flip the image to put the top row first.
+await sharp(pixels, { raw: { width, height, channels: 4 } }).flip().toFile('image.png')
+```
+
 ### TypeScript
 
 headless-gl includes TypeScript types for its contexts, so projects don't need TypeScript's DOM types. They follow the DOM's WebGL types, except that a context's `canvas` is headless-gl's own, the contexts have no color space members, and texture uploads take an object with pixel data, like `ImageData`, an object with a 2D context, like a node-canvas `Canvas`, or a headless-gl canvas, instead of DOM elements.
 
-To pass a context to code that expects the DOM's `WebGLRenderingContext`, such as three.js, cast it with `gl as WebGLRenderingContext`. That's why `gl.canvas` is typed without `convertToBlob`, which a DOM `<canvas>` doesn't have; cast it to `HeadlessCanvas` to call that. To type every context as the DOM's, add this to your project:
+To pass a context to code that expects the DOM's `WebGLRenderingContext`, such as three.js, cast it with `gl as WebGLRenderingContext`. That's why `gl.canvas` is typed without `[Symbol.dispose]`, which a DOM `<canvas>` doesn't have; cast it to `HeadlessCanvas` to call that. To type every context as the DOM's, add this to your project:
 
 ```ts
 declare module 'gl' {
@@ -325,7 +338,7 @@ Yes, with [browserify](http://browserify.org/). The `STACKGL_destroy_context` an
 
 In a browser, `createGL` creates a canvas, or an `OffscreenCanvas` in a worker, and calls its `getContext`, and throws the same errors as in Node. The reason in the error message comes from the browser, which often gives little or no detail.
 
-`createCanvas` returns the same kind of canvas without a context, and `WebGLContextEvent` is the browser's. These are the browser's own canvases, not `HeadlessCanvas`es, which the browser build doesn't have. So a `<canvas>` has no `convertToBlob`, and an `OffscreenCanvas` has no `toDataURL` or `toBlob`. Their sizes follow the browser's rules, so an invalid size becomes 0 on a `<canvas>`.
+`createCanvas` returns the same kind of canvas without a context, and `WebGLContextEvent` is the browser's. These are the browser's own canvases, not `HeadlessCanvas`es, which the browser build doesn't have. So they have the browser's image exports, such as `toDataURL`, and no `[Symbol.dispose]`. Their sizes follow the browser's rules, so an invalid size becomes 0 on a `<canvas>`.
 
 ### How are `<img>` and `<video>` elements implemented?
 

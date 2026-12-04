@@ -134,15 +134,6 @@ declare namespace createContext {
   type CanvasAbortSignal = typeof globalThis extends { AbortSignal: { prototype: infer S } } ? S : { readonly aborted: boolean };
 
   /**
-   * A Blob, as the DOM's or Node's types declare it, or the members toBlob and convertToBlob's results have when the project has neither.
-   */
-  type CanvasBlob = typeof globalThis extends { Blob: { prototype: infer B } } ? B : {
-    readonly size: number;
-    readonly type: string;
-    arrayBuffer(): Promise<ArrayBuffer>;
-  };
-
-  /**
    * [Symbol.dispose], when the project's types declare Symbol.dispose, as TypeScript's esnext.disposable library and Node's types do.
    */
   type CanvasDisposal = SymbolConstructor extends { readonly dispose: infer D extends symbol } ? { [K in D]: () => void } : {};
@@ -150,7 +141,7 @@ declare namespace createContext {
   type CanvasEventListenerOptions = boolean | { capture?: boolean; once?: boolean; passive?: boolean; signal?: CanvasAbortSignal };
 
   /**
-   * A context's canvas, as `gl.canvas` types it. It's a HeadlessCanvas, typed without convertToBlob, which a DOM `<canvas>` doesn't have, so that contexts can still be cast to the DOM's context types. Cast it to HeadlessCanvas to call convertToBlob. It's an EventTarget.
+   * A context's canvas, as `gl.canvas` types it. It's a HeadlessCanvas, typed without [Symbol.dispose], which a DOM `<canvas>` doesn't have, so that contexts can still be cast to the DOM's context types. Cast it to HeadlessCanvas to call [Symbol.dispose]. It's an EventTarget.
    */
   interface ContextCanvas {
     /**
@@ -175,14 +166,6 @@ declare namespace createContext {
     getContext(contextId: "webgl" | "experimental-webgl", contextAttributes?: ContextAttributes): WebGLRenderingContext | null;
     getContext(contextId: "webgl2", contextAttributes?: ContextAttributes): WebGL2RenderingContext | null;
     getContext(contextId: string, contextAttributes?: ContextAttributes): WebGLRenderingContext | WebGL2RenderingContext | null;
-    /**
-     * Encodes the drawing buffer as a PNG data URL, top row first and with alpha not premultiplied. Other image types give a PNG too, as browsers do for types they don't support. A canvas with no pixels gives `"data:,"`.
-     */
-    toDataURL(type?: string, quality?: unknown): string;
-    /**
-     * Calls back on a later turn of the event loop with the same PNG as toDataURL's in a Blob, as a `<canvas>` does, encoded without blocking the event loop. It takes the canvas as it is when called. A canvas with no pixels gives null.
-     */
-    toBlob(callback: (blob: CanvasBlob | null) => void, type?: string, quality?: unknown): void;
     addEventListener(type: "webglcontextcreationerror" | "webglcontextlost" | "webglcontextrestored", listener: WebGLContextEventListener | null, options?: CanvasEventListenerOptions): void;
     addEventListener(type: string, listener: CanvasEventListener | null, options?: CanvasEventListenerOptions): void;
     removeEventListener(type: "webglcontextcreationerror" | "webglcontextlost" | "webglcontextrestored", listener: WebGLContextEventListener | null, options?: boolean | { capture?: boolean }): void;
@@ -194,12 +177,7 @@ declare namespace createContext {
    * A canvas for a WebGL context, from createCanvas. Contexts' canvases are HeadlessCanvases too.
    * Its [Symbol.dispose] destroys its context, so `using canvas = createCanvas(width, height)` frees the context when the block ends.
    */
-  interface HeadlessCanvas extends ContextCanvas, CanvasDisposal {
-    /**
-     * Resolves to the same PNG as toDataURL's in a Blob, as an OffscreenCanvas does, encoded without blocking the event loop. It takes the canvas as it is when called. A canvas with no pixels rejects with an `IndexSizeError` DOMException.
-     */
-    convertToBlob(options?: { type?: string; quality?: number }): Promise<CanvasBlob>;
-  }
+  interface HeadlessCanvas extends ContextCanvas, CanvasDisposal {}
 
   /**
    * The class of canvases, for instanceof checks. Constructing one is the same as calling createCanvas.

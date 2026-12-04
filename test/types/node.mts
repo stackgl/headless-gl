@@ -18,10 +18,11 @@ gl.getExtension('EXT_texture_mirror_clamp_to_edge').MIRROR_CLAMP_TO_EDGE_EXT
 gl.canvas.width = 2
 gl.canvas.style.width = '2px'
 const canvasHeight: number = gl.canvas.height
-const dataURL: string = gl.canvas.toDataURL()
 gl.canvas.addEventListener('webglcontextlost', (event) => event.preventDefault())
 // @ts-expect-error The canvas has no DOM layout members.
 gl.canvas.getBoundingClientRect()
+// @ts-expect-error Or image exports.
+gl.canvas.toDataURL()
 
 const canvas: HeadlessCanvas = createCanvas(2, 2)
 const fromCanvas: WebGL2RenderingContext | null = canvas.getContext('webgl2', { alpha: false })
@@ -35,8 +36,6 @@ const isCanvas: boolean = canvas instanceof HeadlessCanvas
 const event: WebGLContextEvent = new WebGLContextEvent('webglcontextcreationerror', { statusMessage: 'No GPU.' })
 canvas.dispatchEvent(event)
 gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas)
-canvas.toBlob((blob) => blob?.type)
-const png: Promise<ArrayBuffer> = canvas.convertToBlob({ type: 'image/png' }).then((blob) => blob.arrayBuffer())
 gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, gl.canvas)
 // @ts-expect-error WebGL1 contexts have no WebGL2 methods.
 gl.createVertexArray()

@@ -651,7 +651,7 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     this.drawingBufferHeight = height
   }
 
-  // Reads the drawing buffer as a canvas holds it for toDataURL and texture uploads: RGBA with 8 bits per channel, the top row first and alpha not premultiplied, as in ImageData.
+  // Reads the drawing buffer as a canvas holds it for texture uploads: RGBA with 8 bits per channel, the top row first and alpha not premultiplied, as in ImageData.
   // Whatever framebuffer, read buffer, pixel pack buffer and pack parameters are set stay set, and so do GL errors.
   _drawingBufferImage () {
     const width = this.drawingBufferWidth

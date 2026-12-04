@@ -2,7 +2,6 @@
 
 const tape = require('tape')
 const createContext = require('../index')
-const decodePNG = require('./util/decode-png')
 
 function destroy (gl) {
   gl.getExtension('STACKGL_destroy_context').destroy()
@@ -12,19 +11,6 @@ function readPixel (gl, x, y) {
   const pixel = new Uint8Array(4)
   gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
   return [...pixel]
-}
-
-// Decodes the image in a data URL from toDataURL, after checking that it's a PNG.
-function decodeDataURL (t, url) {
-  const prefix = 'data:image/png;base64,'
-  t.equal(url.slice(0, prefix.length), prefix, 'toDataURL gives a PNG data URL')
-  return decodePNG(Buffer.from(url.slice(prefix.length), 'base64'))
-}
-
-// The RGBA values of the pixel at x and y in an image, counting rows from the top.
-function imagePixel (image, x, y) {
-  const i = (y * image.width + x) * 4
-  return [...image.data.subarray(i, i + 4)]
 }
 
 tape('canvas: every context has one', function (t) {
@@ -66,7 +52,6 @@ tape('canvas: a size of 0 gives a 1x1 drawing buffer', function (t) {
   t.equal(gl.drawingBufferWidth, 1, 'with a drawing buffer 1 wide')
   gl.canvas.height = 0
   t.equal(gl.drawingBufferHeight, 1, 'and 1 high when it\'s 0 high')
-  t.equal(gl.canvas.toDataURL(), 'data:,', 'toDataURL gives "data:," when it has no pixels, as in browsers')
   destroy(gl)
   t.end()
 })
@@ -125,96 +110,6 @@ tape('canvas: gl.canvas is an accessor on the prototype that assigning replaces'
   t.end()
 })
 
-tape('canvas: toDataURL encodes the drawing buffer as a PNG, top row first', function (t) {
-  const gl = createContext(2, 2)
-  gl.clearColor(0, 0, 1, 1)
-  gl.clear(gl.COLOR_BUFFER_BIT)
-  gl.enable(gl.SCISSOR_TEST)
-  gl.scissor(0, 1, 2, 1)
-  gl.clearColor(1, 0, 0, 1)
-  gl.clear(gl.COLOR_BUFFER_BIT)
-
-  const image = decodeDataURL(t, gl.canvas.toDataURL())
-  t.deepEqual([image.width, image.height], [2, 2], 'the image is the drawing buffer\'s size')
-  t.deepEqual([imagePixel(image, 1, 0), imagePixel(image, 1, 1)], [[255, 0, 0, 255], [0, 0, 255, 255]], 'and starts with the top row')
-  t.ok(gl.canvas.toDataURL('image/jpeg', 0.5).startsWith('data:image/png;base64,'), 'other image types give a PNG, as browsers do for types they don\'t support')
-  t.equal(gl.getError(), gl.NO_ERROR, 'no GL errors')
-  destroy(gl)
-  t.end()
-})
-
-tape('canvas: toDataURL gives colors that aren\'t premultiplied by alpha', function (t) {
-  function encodedPixel (attributes, r, g, b, a) {
-    const gl = createContext(1, 1, attributes)
-    gl.clearColor(r, g, b, a)
-    gl.clear(gl.COLOR_BUFFER_BIT)
-    const pixel = imagePixel(decodeDataURL(t, gl.canvas.toDataURL()), 0, 0)
-    destroy(gl)
-    return pixel
-  }
-
-  t.deepEqual(encodedPixel({}, 0.5, 0, 0, 0.5), [255, 0, 0, 128], 'with premultipliedAlpha, the drawing buffer\'s colors are divided by alpha')
-  t.deepEqual(encodedPixel({}, 0.5, 0, 0, 0), [0, 0, 0, 0], 'which makes them 0 where alpha is 0')
-  t.deepEqual(encodedPixel({ premultipliedAlpha: false }, 0.5, 0, 0, 0.5), [128, 0, 0, 128], 'without it, they\'re as drawn')
-  t.deepEqual(encodedPixel({ alpha: false }, 1, 0, 0, 0), [255, 0, 0, 255], 'and without alpha, alpha is 255')
-  t.end()
-})
-
-tape('canvas: toDataURL keeps the GL state as it was', function (t) {
-  // A 1x1 framebuffer cleared to green, so reading it instead of the drawing buffer shows.
-  function greenFramebuffer (gl) {
-    const framebuffer = gl.createFramebuffer()
-    gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer)
-    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture())
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, gl.getParameter(gl.TEXTURE_BINDING_2D), 0)
-    gl.clearColor(0, 1, 0, 1)
-    gl.clear(gl.COLOR_BUFFER_BIT)
-    return framebuffer
-  }
-
-  const gl = createContext(1, 1)
-  gl.clearColor(1, 0, 0, 1)
-  gl.clear(gl.COLOR_BUFFER_BIT)
-  const framebuffer = greenFramebuffer(gl)
-  gl.pixelStorei(gl.PACK_ALIGNMENT, 8)
-  gl.enable(0)
-  t.deepEqual(imagePixel(decodeDataURL(t, gl.canvas.toDataURL()), 0, 0), [255, 0, 0, 255], 'it encodes the drawing buffer while a framebuffer is bound')
-  t.equal(gl.getParameter(gl.FRAMEBUFFER_BINDING), framebuffer, 'which stays bound')
-  t.equal(gl.getParameter(gl.PACK_ALIGNMENT), 8, 'PACK_ALIGNMENT is kept')
-  t.equal(gl.getError(), gl.INVALID_ENUM, 'and so is an earlier error')
-  t.equal(gl.getError(), gl.NO_ERROR, 'without adding any')
-  gl.clearColor(0, 0, 1, 1)
-  gl.clear(gl.COLOR_BUFFER_BIT)
-  t.deepEqual(readPixel(gl, 0, 0), [0, 0, 255, 255], 'drawing afterwards goes to the bound framebuffer')
-  t.deepEqual(imagePixel(decodeDataURL(t, gl.canvas.toDataURL()), 0, 0), [255, 0, 0, 255], 'and not the drawing buffer')
-  destroy(gl)
-
-  const gl2 = createContext(1, 1, {}, { contextType: 'webgl2' })
-  gl2.clearColor(1, 0, 0, 1)
-  gl2.clear(gl2.COLOR_BUFFER_BIT)
-  const readFramebuffer = greenFramebuffer(gl2)
-  gl2.bindFramebuffer(gl2.DRAW_FRAMEBUFFER, null)
-  const packBuffer = gl2.createBuffer()
-  gl2.bindBuffer(gl2.PIXEL_PACK_BUFFER, packBuffer)
-  gl2.pixelStorei(gl2.PACK_ROW_LENGTH, 7)
-  gl2.pixelStorei(gl2.PACK_SKIP_PIXELS, 1)
-  gl2.pixelStorei(gl2.PACK_SKIP_ROWS, 2)
-  t.deepEqual(imagePixel(decodeDataURL(t, gl2.canvas.toDataURL()), 0, 0), [255, 0, 0, 255], 'in WebGL2, it encodes the drawing buffer while a read framebuffer and a pixel pack buffer are bound')
-  t.equal(gl2.getParameter(gl2.READ_FRAMEBUFFER_BINDING), readFramebuffer, 'the read framebuffer stays bound')
-  t.equal(gl2.getParameter(gl2.DRAW_FRAMEBUFFER_BINDING), null, 'and the draw framebuffer stays the default')
-  t.equal(gl2.getParameter(gl2.PIXEL_PACK_BUFFER_BINDING), packBuffer, 'the pixel pack buffer stays bound')
-  t.deepEqual([gl2.PACK_ROW_LENGTH, gl2.PACK_SKIP_PIXELS, gl2.PACK_SKIP_ROWS].map(pname => gl2.getParameter(pname)), [7, 1, 2], 'the pack parameters are kept')
-
-  gl2.bindFramebuffer(gl2.FRAMEBUFFER, null)
-  gl2.readBuffer(gl2.NONE)
-  t.deepEqual(imagePixel(decodeDataURL(t, gl2.canvas.toDataURL()), 0, 0), [255, 0, 0, 255], 'it encodes the drawing buffer when its read buffer is NONE')
-  t.equal(gl2.getParameter(gl2.READ_BUFFER), gl2.NONE, 'which it stays')
-  t.equal(gl2.getError(), gl2.NO_ERROR, 'no GL errors')
-  destroy(gl2)
-  t.end()
-})
-
 tape('canvas: createCanvas makes a canvas without a context', function (t) {
   const { createCanvas, HeadlessCanvas } = createContext
   const canvas = createCanvas(3, 2)
@@ -227,11 +122,6 @@ tape('canvas: createCanvas makes a canvas without a context', function (t) {
 
   canvas.width = 4
   t.equal(canvas.width, 4, 'its size can be set before it has a context')
-  const image = decodeDataURL(t, canvas.toDataURL())
-  t.deepEqual([image.width, image.height], [4, 2], 'and toDataURL gives an image of its size')
-  t.ok(image.data.every(value => value === 0), 'which is transparent black')
-  t.equal(createCanvas(0, 2).toDataURL(), 'data:,', 'or "data:," when it has no pixels')
-  t.equal(createCanvas(Number.MAX_SAFE_INTEGER, 2).toDataURL(), 'data:,', 'or too many to hold in memory')
   t.end()
 })
 
@@ -374,7 +264,22 @@ tape('canvas: an uploaded canvas\'s colors aren\'t premultiplied by alpha, as in
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true)
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source.canvas)
   t.deepEqual(readTexture(gl, texture, 1, 1), [128, 0, 0, 128], 'and multiplied again with UNPACK_PREMULTIPLY_ALPHA_WEBGL')
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false)
   destroy(source)
+
+  // Uploads the canvas of a context with these attributes, cleared to this color.
+  function uploaded (attributes, r, g, b, a) {
+    const source = createContext(1, 1, attributes)
+    source.clearColor(r, g, b, a)
+    source.clear(source.COLOR_BUFFER_BIT)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source.canvas)
+    destroy(source)
+    return readTexture(gl, texture, 1, 1)
+  }
+  t.deepEqual(uploaded({}, 0.5, 0, 0, 0), [0, 0, 0, 0], 'colors are 0 where alpha is 0')
+  t.deepEqual(uploaded({ premultipliedAlpha: false }, 0.5, 0, 0, 0.5), [128, 0, 0, 128], 'without premultipliedAlpha, they\'re as drawn')
+  t.deepEqual(uploaded({ alpha: false }, 1, 0, 0, 0), [255, 0, 0, 255], 'and without alpha, alpha is 255')
+  t.equal(gl.getError(), gl.NO_ERROR, 'no GL errors')
   destroy(gl)
   t.end()
 })
@@ -389,6 +294,72 @@ tape('canvas: a context can upload its own canvas', function (t) {
   t.deepEqual(readTexture(gl, texture, 1, 1), [255, 0, 0, 255], 'the texture has the drawing buffer\'s pixels')
   t.equal(gl.getError(), gl.NO_ERROR, 'no GL errors')
   destroy(gl)
+  t.end()
+})
+
+tape('canvas: uploading a canvas keeps its context\'s GL state as it was', function (t) {
+  // A 1x1 framebuffer cleared to green, so reading it instead of the drawing buffer shows.
+  function greenFramebuffer (gl) {
+    const framebuffer = gl.createFramebuffer()
+    gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer)
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture())
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, gl.getParameter(gl.TEXTURE_BINDING_2D), 0)
+    gl.clearColor(0, 1, 0, 1)
+    gl.clear(gl.COLOR_BUFFER_BIT)
+    return framebuffer
+  }
+
+  // Uploads a 1x1 canvas in another context and reads the texture back.
+  const other = createContext(1, 1)
+  const texture = other.createTexture()
+  other.bindTexture(other.TEXTURE_2D, texture)
+  function uploaded (canvas) {
+    other.texImage2D(other.TEXTURE_2D, 0, other.RGBA, other.RGBA, other.UNSIGNED_BYTE, canvas)
+    return readTexture(other, texture, 1, 1)
+  }
+
+  const gl = createContext(1, 1)
+  gl.clearColor(1, 0, 0, 1)
+  gl.clear(gl.COLOR_BUFFER_BIT)
+  const framebuffer = greenFramebuffer(gl)
+  gl.pixelStorei(gl.PACK_ALIGNMENT, 8)
+  gl.enable(0)
+  t.deepEqual(uploaded(gl.canvas), [255, 0, 0, 255], 'it uploads the drawing buffer while a framebuffer is bound')
+  t.equal(gl.getParameter(gl.FRAMEBUFFER_BINDING), framebuffer, 'which stays bound')
+  t.equal(gl.getParameter(gl.PACK_ALIGNMENT), 8, 'PACK_ALIGNMENT is kept')
+  t.equal(gl.getError(), gl.INVALID_ENUM, 'and so is an earlier error')
+  t.equal(gl.getError(), gl.NO_ERROR, 'without adding any')
+  gl.clearColor(0, 0, 1, 1)
+  gl.clear(gl.COLOR_BUFFER_BIT)
+  t.deepEqual(readPixel(gl, 0, 0), [0, 0, 255, 255], 'drawing afterwards goes to the bound framebuffer')
+  t.deepEqual(uploaded(gl.canvas), [255, 0, 0, 255], 'and not the drawing buffer')
+  destroy(gl)
+
+  const gl2 = createContext(1, 1, {}, { contextType: 'webgl2' })
+  gl2.clearColor(1, 0, 0, 1)
+  gl2.clear(gl2.COLOR_BUFFER_BIT)
+  const readFramebuffer = greenFramebuffer(gl2)
+  gl2.bindFramebuffer(gl2.DRAW_FRAMEBUFFER, null)
+  const packBuffer = gl2.createBuffer()
+  gl2.bindBuffer(gl2.PIXEL_PACK_BUFFER, packBuffer)
+  gl2.pixelStorei(gl2.PACK_ROW_LENGTH, 7)
+  gl2.pixelStorei(gl2.PACK_SKIP_PIXELS, 1)
+  gl2.pixelStorei(gl2.PACK_SKIP_ROWS, 2)
+  t.deepEqual(uploaded(gl2.canvas), [255, 0, 0, 255], 'in WebGL2, it uploads the drawing buffer while a read framebuffer and a pixel pack buffer are bound')
+  t.equal(gl2.getParameter(gl2.READ_FRAMEBUFFER_BINDING), readFramebuffer, 'the read framebuffer stays bound')
+  t.equal(gl2.getParameter(gl2.DRAW_FRAMEBUFFER_BINDING), null, 'and the draw framebuffer stays the default')
+  t.equal(gl2.getParameter(gl2.PIXEL_PACK_BUFFER_BINDING), packBuffer, 'the pixel pack buffer stays bound')
+  t.deepEqual([gl2.PACK_ROW_LENGTH, gl2.PACK_SKIP_PIXELS, gl2.PACK_SKIP_ROWS].map(pname => gl2.getParameter(pname)), [7, 1, 2], 'the pack parameters are kept')
+
+  gl2.bindFramebuffer(gl2.FRAMEBUFFER, null)
+  gl2.readBuffer(gl2.NONE)
+  t.deepEqual(uploaded(gl2.canvas), [255, 0, 0, 255], 'it uploads the drawing buffer when its read buffer is NONE')
+  t.equal(gl2.getParameter(gl2.READ_BUFFER), gl2.NONE, 'which it stays')
+  t.equal(gl2.getError(), gl2.NO_ERROR, 'no GL errors')
+  t.equal(other.getError(), other.NO_ERROR, 'in either context')
+  destroy(gl2)
+  destroy(other)
   t.end()
 })
 
@@ -430,64 +401,6 @@ tape('canvas: uploads take another library\'s canvas that wraps a headless-gl co
   t.end()
 })
 
-tape('canvas: toBlob calls back later with a PNG Blob of the canvas as it was', function (t) {
-  const canvas = createContext.createCanvas(1, 1)
-  const gl = canvas.getContext('webgl')
-  gl.clearColor(1, 0, 0, 1)
-  gl.clear(gl.COLOR_BUFFER_BIT)
-  let returned = false
-  canvas.toBlob(async function (blob) {
-    t.ok(returned, 'it calls back after toBlob returns, as in browsers')
-    t.ok(blob instanceof Blob, 'with a Blob')
-    t.equal(blob.type, 'image/png', 'of a PNG, even when asked for another type')
-    const image = decodePNG(Buffer.from(await blob.arrayBuffer()))
-    t.deepEqual(imagePixel(image, 0, 0), [255, 0, 0, 255], 'of the canvas when toBlob was called')
-    destroy(gl)
-    t.end()
-  }, 'image/webp')
-  returned = true
-  gl.clearColor(0, 0, 1, 1)
-  gl.clear(gl.COLOR_BUFFER_BIT)
-})
-
-tape('canvas: toBlob calls back with null when the canvas has no pixels', function (t) {
-  let returned = false
-  createContext.createCanvas(0, 1).toBlob(function (blob) {
-    t.ok(returned, 'later too')
-    t.equal(blob, null, 'as in browsers')
-    t.end()
-  })
-  returned = true
-})
-
-tape('canvas: toBlob needs a callback', function (t) {
-  t.throws(() => createContext.createCanvas(1, 1).toBlob(), TypeError, 'or throws a TypeError')
-  t.end()
-})
-
-tape('canvas: convertToBlob resolves to a PNG Blob of the canvas as it was', async function (t) {
-  const canvas = createContext.createCanvas(1, 1)
-  const gl = canvas.getContext('webgl')
-  gl.clearColor(1, 0, 0, 1)
-  gl.clear(gl.COLOR_BUFFER_BIT)
-  const pending = canvas.convertToBlob({ type: 'image/jpeg', quality: 0.5 })
-  gl.clearColor(0, 0, 1, 1)
-  gl.clear(gl.COLOR_BUFFER_BIT)
-  const blob = await pending
-  t.ok(blob instanceof Blob, 'it resolves to a Blob')
-  t.equal(blob.type, 'image/png', 'of a PNG, even when asked for another type')
-  t.deepEqual(imagePixel(decodePNG(Buffer.from(await blob.arrayBuffer())), 0, 0), [255, 0, 0, 255], 'of the canvas when convertToBlob was called')
-  destroy(gl)
-
-  try {
-    await createContext.createCanvas(0, 1).convertToBlob()
-    t.fail('a canvas without pixels should reject')
-  } catch (error) {
-    t.ok(error instanceof DOMException, 'a canvas without pixels rejects with a DOMException')
-    t.equal(error.name, 'IndexSizeError', 'named IndexSizeError, as on an OffscreenCanvas')
-  }
-})
-
 tape('canvas: style is an object that nothing reads', function (t) {
   const canvas = createContext.createCanvas(2, 2)
   const gl = canvas.getContext('webgl')
@@ -503,7 +416,7 @@ tape('canvas: style is an object that nothing reads', function (t) {
   t.end()
 })
 
-tape('canvas: a destroyed context\'s canvas can still be resized and exported', function (t) {
+tape('canvas: a destroyed context\'s canvas can still be resized and uploaded', function (t) {
   const gl = createContext(2, 2)
   gl.clearColor(1, 0, 0, 1)
   gl.clear(gl.COLOR_BUFFER_BIT)
@@ -511,16 +424,13 @@ tape('canvas: a destroyed context\'s canvas can still be resized and exported', 
   destroy(gl)
   canvas.width = 3
   t.equal(canvas.width, 3, 'setting its size doesn\'t throw')
-  const image = decodeDataURL(t, canvas.toDataURL())
-  t.deepEqual([image.width, image.height], [3, 2], 'and toDataURL gives an image of its size')
-  t.ok(image.data.every(value => value === 0), 'which is transparent black, as for a canvas without a context')
   t.equal(canvas.getContext('webgl'), gl, 'getContext still returns the destroyed context, as browsers return a lost one')
 
   const other = createContext(1, 1)
   const texture = other.createTexture()
   other.bindTexture(other.TEXTURE_2D, texture)
   other.texImage2D(other.TEXTURE_2D, 0, other.RGBA, other.RGBA, other.UNSIGNED_BYTE, canvas)
-  t.deepEqual(readTexture(other, texture, 3, 2), new Array(24).fill(0), 'and uploading it gives transparent black too')
+  t.deepEqual(readTexture(other, texture, 3, 2), new Array(24).fill(0), 'uploading it gives transparent black of its size, as for a canvas without a context')
   const wrapper = { width: 2, height: 2, getContext: contextId => contextId === 'webgl' ? gl : null }
   other.texImage2D(other.TEXTURE_2D, 0, other.RGBA, other.RGBA, other.UNSIGNED_BYTE, wrapper)
   t.deepEqual(readTexture(other, texture, 2, 2), new Array(16).fill(0), 'as does another library\'s canvas that wraps it')

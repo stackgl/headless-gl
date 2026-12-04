@@ -1,7 +1,6 @@
 const { markAsUncloneable } = require('worker_threads')
 const { requestedBackend } = require('./backend')
 const { createContextFor } = require('./create-context')
-const { encodePNG, encodePNGAsync } = require('./png')
 const { WebGL2RenderingContext, canvasImage, transparentImage, unwrapContext } = require('./webgl-rendering-context')
 
 // The context ids getContext takes, as a <canvas> does, and the type of context each creates, as createGL's contextType names it.
@@ -15,11 +14,6 @@ function toCanvasSize (value, name) {
   }
   // Truncating -0.5 gives -0.
   return size + 0
-}
-
-// Encodes an image as a PNG Blob, off the event loop.
-async function pngBlob (image) {
-  return new Blob([await encodePNGAsync(image.width, image.height, image.data)], { type: 'image/png' })
 }
 
 // The event a canvas fires when getContext can't create a context, as browsers' WebGLContextEvent.
@@ -95,51 +89,6 @@ class HeadlessCanvas extends EventTarget {
     }
   }
 
-  // The image exports are always PNGs, which browsers also give for an image type they don't support, so the type and quality are ignored.
-  // As in browsers, a canvas without pixels gives "data:," here, and so does one too large to hold in memory.
-  toDataURL (type, quality) {
-    const image = this._snapshot()
-    if (!image) {
-      return 'data:,'
-    }
-    return `data:image/png;base64,${encodePNG(image.width, image.height, image.data).toString('base64')}`
-  }
-
-  // As a <canvas>'s, it calls back on a later turn of the event loop with the canvas as it was when called, or with null where toDataURL gives "data:,".
-  toBlob (callback, type, quality) {
-    if (typeof callback !== 'function') {
-      throw new TypeError('HeadlessCanvas toBlob needs a callback.')
-    }
-    const image = this._snapshot()
-    const blob = image ? pngBlob(image).catch(() => null) : Promise.resolve(null)
-    // A callback that throws is reported as an uncaught exception, rather than rejecting a promise nobody handles.
-    blob.then(blob => setImmediate(callback, blob))
-  }
-
-  // As an OffscreenCanvas's, it resolves to the canvas as it was when called, and rejects with an IndexSizeError where toDataURL gives "data:,".
-  async convertToBlob (options) {
-    const image = this._snapshot()
-    if (!image) {
-      throw new DOMException('The canvas has no pixels to encode.', 'IndexSizeError')
-    }
-    return pngBlob(image)
-  }
-
-  // The canvas's pixels for the image exports, or null when it has none or too many to hold in memory.
-  _snapshot () {
-    if (this._width === 0 || this._height === 0) {
-      return null
-    }
-    try {
-      return this[canvasImage]()
-    } catch (error) {
-      if (error instanceof RangeError) {
-        return null
-      }
-      throw error
-    }
-  }
-
   // Destroys the context, as STACKGL_destroy_context does, so a using declaration frees it when its block ends. Browsers' canvases don't have this.
   // A canvas without a context, or whose context is already destroyed, is left as it is.
   [Symbol.dispose] () {
@@ -154,7 +103,7 @@ class HeadlessCanvas extends EventTarget {
     return createContextFor(this, attributes, contextType)
   }
 
-  // The canvas's pixels as ImageData holds them, for the image exports and texture uploads: its context's drawing buffer, or transparent black before it has a context or once that's destroyed.
+  // The canvas's pixels as ImageData holds them, for texture uploads: its context's drawing buffer, or transparent black before it has a context or once that's destroyed.
   [canvasImage] () {
     const ctx = this._liveContext()
     return ctx ? ctx._drawingBufferImage() : transparentImage(this._width, this._height)
