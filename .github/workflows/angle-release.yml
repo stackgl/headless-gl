@@ -66,6 +66,7 @@ jobs:
           cp "src/angle.js" "src/angle.json" "$RUNNER_TEMP/download/src/"
           cd "$RUNNER_TEMP/download"
           node "src/angle.js" mac x64 ""
+          node "src/angle.js" mac arm64 ""
           node "src/angle.js" win x64 ""
           for ARCH in x64 arm64; do
             for LIBC in glibc musl; do

@@ -2,8 +2,12 @@
   "release": "angle-electron-43.8.6-1",
   "libraries": {
     "darwin/dylib": {
-      "libEGL.dylib": "868183fa74b3528225ec69b23d153e25c626a47608a2c9074cef2b5e0597183c",
-      "libGLESv2.dylib": "14ed326531cf0258f2d5a91541fc9174fb2578af6e1e8adf3cf4f4f352c520be"
+      "libEGL.dylib": "dd89fd0f772b64a4e55a669b5fa0e838c17ee946f4364a340f05cb78e3f906e3",
+      "libGLESv2.dylib": "4f0b914390e17dc28c2dbde36a0d3c825a98cb91d00c6ed84d1bea9f1fbf7777"
+    },
+    "darwin-arm64/dylib": {
+      "libEGL.dylib": "9f3bd4d5a0e2fbc97286623599046ea1de67e65fd5d897ed8714b1595fd94dec",
+      "libGLESv2.dylib": "001363a78dbfb065b322501d665d650a71001e4a04ec399e751351f6c3b8ebb1"
     },
     "linux/so": {
       "libEGL.so": "04f401e115adbbaad0e8eb574ea95f9fb4c62a729cde6b396fd1f2eec203ef71",

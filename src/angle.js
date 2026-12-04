@@ -7,9 +7,10 @@ const path = require('path')
 const zlib = require('zlib')
 const { release, libraries } = require('./angle.json')
 
+// The folders are named as Linux's are: the x64 one has no architecture in its name.
 function getFolder (os, arch, libc) {
-  if (os === 'mac') {
-    return 'darwin/dylib'
+  if (os === 'mac' && (arch === 'x64' || arch === 'arm64')) {
+    return `darwin${arch === 'arm64' ? '-arm64' : ''}/dylib`
   }
   if (os === 'win') {
     return 'windows/dll'
