@@ -100,8 +100,7 @@ struct WebGLRenderingContext : public node::ObjectWrap {
   }
 
   // Constructor. backend names the ANGLE backend to create the context on, as the JavaScript backend option does, or is empty for ANGLE's default display.
-  WebGLRenderingContext(int width, int height, bool createWebGL2Context,
-                        const std::string &backend);
+  WebGLRenderingContext(bool createWebGL2Context, const std::string &backend);
   virtual ~WebGLRenderingContext();
 
   // Context validation

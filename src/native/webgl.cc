@@ -291,8 +291,7 @@ static EGLDisplay GetDisplay(const std::string &backend, std::string &errorMessa
   return display;
 }
 
-WebGLRenderingContext::WebGLRenderingContext(int width, int height, bool createWebGL2Context,
-                                             const std::string &backend)
+WebGLRenderingContext::WebGLRenderingContext(bool createWebGL2Context, const std::string &backend)
     : display(EGL_NO_DISPLAY), state(GLCONTEXT_STATE_INIT), unpack_flip_y(false),
       unpack_premultiply_alpha(false), unpack_colorspace_conversion(0x9244), unpack_alignment(4),
       isWebGL2(createWebGL2Context), webGLToANGLEExtensions(&CaseInsensitiveCompare),
@@ -392,7 +391,8 @@ WebGLRenderingContext::WebGLRenderingContext(int width, int height, bool createW
     return;
   }
 
-  EGLint surfaceAttribs[] = {EGL_WIDTH, (EGLint)width, EGL_HEIGHT, (EGLint)height, EGL_NONE};
+  // The context draws into the drawing buffer that the JavaScript allocates, a framebuffer, so this surface only needs to exist.
+  EGLint surfaceAttribs[] = {EGL_WIDTH, 1, EGL_HEIGHT, 1, EGL_NONE};
   surface = eglCreatePbufferSurface(display, config, surfaceAttribs);
   if (surface == EGL_NO_SURFACE) {
     errorMessage = "Error creating EGL surface.";
@@ -641,18 +641,15 @@ GL_METHOD(New) {
   Nan::HandleScope();
 
   // The type of context, as createGL's contextType option names it. The JavaScript checks it, so another value is a bug.
-  std::string contextType = info[2]->IsString() ? *Nan::Utf8String(info[2]) : "";
+  std::string contextType = info[0]->IsString() ? *Nan::Utf8String(info[0]) : "";
   if (contextType != "webgl" && contextType != "webgl2") {
     return Nan::ThrowTypeError(("Unknown context type " + contextType + ".").c_str());
   }
   bool createWebGL2Context = contextType == "webgl2";
   // The backend's name, or an empty string or undefined for ANGLE's default display.
-  std::string backend = info[3]->IsString() ? *Nan::Utf8String(info[3]) : "";
+  std::string backend = info[1]->IsString() ? *Nan::Utf8String(info[1]) : "";
 
-  WebGLRenderingContext *instance =
-      new WebGLRenderingContext(Nan::To<int32_t>(info[0]).ToChecked(), // Width
-                                Nan::To<int32_t>(info[1]).ToChecked(), // Height
-                                createWebGL2Context, backend);
+  WebGLRenderingContext *instance = new WebGLRenderingContext(createWebGL2Context, backend);
 
   if (instance->state != GLCONTEXT_STATE_OK) {
     std::string error = "Error creating WebGLContext";

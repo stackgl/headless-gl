@@ -46,7 +46,7 @@ function createNativeContext (canvas, contextType) {
   const failures = []
   for (const backend of backends) {
     try {
-      return new WebGLRenderingContextHelper(1, 1, contextType, backend)
+      return new WebGLRenderingContextHelper(contextType, backend)
     } catch (error) {
       failures.push({ backend, message: error.message })
     }
