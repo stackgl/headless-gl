@@ -1,6 +1,6 @@
 // A Node project without the DOM types, importing gl as an ES module.
 import createGL, { createCanvas, HeadlessCanvas, WebGLContextEvent, WebGLRenderingContext, WebGL2RenderingContext } from 'gl'
-import type { GLenum, WebGLTexture } from 'gl'
+import type { CanvasOptions, ContextOptions, GLenum, WebGLTexture } from 'gl'
 
 const gl = createGL(1, 1)
 gl.clearColor(1, 0, 0, 1)
@@ -57,7 +57,10 @@ const onMetal: WebGLRenderingContext = createGL(1, 1, {}, { backend: 'metal' })
 // @ts-expect-error backend is one of the backends' names.
 createGL(1, 1, {}, { backend: 'vulkan' })
 const backend: createGL.Backend = 'auto'
-const canvasOnOpenGL: HeadlessCanvas = createCanvas(1, 1, { backend: 'opengl' })
+const canvasOptions: CanvasOptions = { backend: 'opengl' }
+const canvasOnOpenGL: HeadlessCanvas = createCanvas(1, 1, canvasOptions)
+const contextOptions: ContextOptions = { contextType: 'webgl2', backend: 'swiftshader' }
+const fromContextOptions: WebGLRenderingContext | WebGL2RenderingContext = createGL(1, 1, {}, contextOptions)
 const constructedCanvas: HeadlessCanvas = new HeadlessCanvas(1, 1, { backend })
 // @ts-expect-error contextType is createGL's option, not the canvas's.
 createCanvas(1, 1, { contextType: 'webgl2' })
@@ -80,4 +83,4 @@ document.title
 gl.getExtension('STACKGL_destroy_context').destroy()
 gl2.getExtension('STACKGL_destroy_context').destroy()
 
-export { textureCube, mirrorClamp, depthClamp, either, onSwiftShader, onMetal, canvasOnOpenGL, constructedCanvas }
+export { textureCube, mirrorClamp, depthClamp, either, onSwiftShader, onMetal, canvasOnOpenGL, constructedCanvas, fromContextOptions }

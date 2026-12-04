@@ -314,9 +314,9 @@ declare namespace createContext {
   }
 
   /**
-   * How to create the context, apart from its attributes.
+   * How createGL creates the context, apart from its attributes: the type of context and its backend.
    */
-  interface Options extends CanvasOptions {
+  interface ContextOptions extends CanvasOptions {
     /**
      * The type of context to create, as `getContext` takes it: `'webgl'`, the default, for WebGL1, or `'webgl2'` for WebGL2.
      */
@@ -333,7 +333,7 @@ declare function createContext(
   width: number,
   height: number,
   contextAttributes?: createContext.ContextAttributes,
-  options?: createContext.Options & { contextType?: 'webgl' },
+  options?: createContext.ContextOptions & { contextType?: 'webgl' },
 ): createContext.WebGLRenderingContext;
 
 /**
@@ -345,7 +345,7 @@ declare function createContext(
   width: number,
   height: number,
   contextAttributes: createContext.ContextAttributes | undefined,
-  options: createContext.Options & { contextType: 'webgl2' }
+  options: createContext.ContextOptions & { contextType: 'webgl2' }
 ): createContext.WebGL2RenderingContext;
 
 /**
@@ -357,7 +357,7 @@ declare function createContext(
   width: number,
   height: number,
   contextAttributes?: createContext.ContextAttributes,
-  options?: createContext.Options
+  options?: createContext.ContextOptions
 ): createContext.WebGLRenderingContext | createContext.WebGL2RenderingContext;
 
 export = createContext;
