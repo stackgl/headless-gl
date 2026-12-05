@@ -20,6 +20,14 @@ for (const webgl2 of [false, true]) {
     t.equal(gl.getError(), gl.INVALID_ENUM, 'texParameteri sets INVALID_ENUM before it is enabled')
 
     const ext = gl.getExtension('EXT_texture_mirror_clamp_to_edge')
+    const debugInfo = gl.getExtension('WEBGL_debug_renderer_info')
+    if (!ext && /OpenGL ES/.test(gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL))) {
+      // The opengles backend has it when the system's OpenGL ES does, and Mesa 22.3's doesn't.
+      t.skip('this OpenGL ES driver has no EXT_texture_mirror_clamp_to_edge')
+      gl.getExtension('STACKGL_destroy_context').destroy()
+      t.end()
+      return
+    }
     t.ok(ext, 'available')
     t.equal(ext.MIRROR_CLAMP_TO_EDGE_EXT, MIRROR_CLAMP_TO_EDGE_EXT, 'MIRROR_CLAMP_TO_EDGE_EXT')
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, ext.MIRROR_CLAMP_TO_EDGE_EXT)

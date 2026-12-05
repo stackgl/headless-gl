@@ -72,8 +72,8 @@ tape('WEBGL_provoking_vertex: WebGL2', function (t) {
 
   const ext = gl.getExtension('WEBGL_provoking_vertex')
   const debugInfo = gl.getExtension('WEBGL_debug_renderer_info')
-  if (!ext && /SwiftShader/.test(gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL))) {
-    t.skip('SwiftShader has no WEBGL_provoking_vertex')
+  if (!ext && /SwiftShader|OpenGL ES/.test(gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL))) {
+    t.skip('SwiftShader and the opengles backend have no WEBGL_provoking_vertex')
     gl.getExtension('STACKGL_destroy_context').destroy()
     t.end()
     return

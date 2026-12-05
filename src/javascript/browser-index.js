@@ -1,6 +1,6 @@
 const CONTEXT_TYPES = ['webgl', 'webgl2']
 // The values of the backend option, as in src/javascript/backend.js, which this build doesn't load since it uses Node's modules.
-const BACKENDS = ['auto', 'opengl', 'metal', 'd3d11', 'swiftshader']
+const BACKENDS = ['auto', 'opengl', 'metal', 'd3d11', 'swiftshader', 'opengles']
 
 // The browser chooses its own backend, so the backend option is only checked, as in Node, so that code which passes one works in both. There's no HEADLESS_GL_BACKEND here.
 function checkBackend (options) {

@@ -277,9 +277,10 @@ declare namespace createContext {
    * - `'auto'` tries this OS's own backends, then SwiftShader where this build includes it: Metal then OpenGL on macOS, OpenGL (when `DISPLAY` is set and OpenGL works there) then SwiftShader on Linux, and Direct3D 11 on Windows.
    * - `'opengl'` is the system's OpenGL, which needs an X server on Linux. `'metal'` is macOS's Metal, and `'d3d11'` is Windows's Direct3D 11.
    * - `'swiftshader'` renders on the CPU with SwiftShader, with no window system or GPU. Linux builds include it.
+   * - `'opengles'` is the system's OpenGL ES through EGL, on Linux with Mesa, with no X server: on a GPU that Mesa drives, or else on the CPU with llvmpipe. It's in beta, and `'auto'` never chooses it.
    * The renderer string, from WEBGL_debug_renderer_info's UNMASKED_RENDERER_WEBGL, shows which one a context got.
    */
-  type Backend = 'auto' | 'opengl' | 'metal' | 'd3d11' | 'swiftshader';
+  type Backend = 'auto' | 'opengl' | 'metal' | 'd3d11' | 'swiftshader' | 'opengles';
 
   /**
    * How to create a canvas's context, apart from its attributes.

@@ -235,6 +235,14 @@ static bool GetBackendDisplayAttributes(const std::string &backend,
     attributes = {EGL_PLATFORM_ANGLE_TYPE_ANGLE, EGL_PLATFORM_ANGLE_TYPE_METAL_ANGLE};
   } else if (backend == "d3d11") {
     attributes = {EGL_PLATFORM_ANGLE_TYPE_ANGLE, EGL_PLATFORM_ANGLE_TYPE_D3D11_ANGLE};
+  } else if (backend == "opengles") {
+    // ANGLE's OpenGL ES backend on the system's EGL, on Mesa's surfaceless platform, so it needs no window system. Mesa renders on a GPU it drives when the process can open its render node, and otherwise on the CPU with llvmpipe.
+    attributes = {EGL_PLATFORM_ANGLE_TYPE_ANGLE,
+                  EGL_PLATFORM_ANGLE_TYPE_OPENGLES_ANGLE,
+                  EGL_PLATFORM_ANGLE_DEVICE_TYPE_ANGLE,
+                  EGL_PLATFORM_ANGLE_DEVICE_TYPE_EGL_ANGLE,
+                  EGL_PLATFORM_ANGLE_NATIVE_PLATFORM_TYPE_ANGLE,
+                  EGL_PLATFORM_SURFACELESS_MESA};
   } else if (backend == "swiftshader") {
     // ANGLE's Vulkan backend on the SwiftShader driver, with a headless display, so it needs no window system. ANGLE loads the Vulkan loader and SwiftShader from its own folder.
     attributes = {EGL_PLATFORM_ANGLE_TYPE_ANGLE,
@@ -437,7 +445,10 @@ WebGLRenderingContext::WebGLRenderingContext(bool createWebGL2Context, const std
   requestableExtensions = GetStringSetFromCString(requestableExtensionsString);
 
   // Request necessary WebGL extensions.
-  glRequestExtensionANGLE("GL_EXT_texture_storage");
+  // ANGLE's OpenGL ES backend doesn't offer it with Mesa 24.0 and earlier. Requesting an extension that isn't offered would leave an INVALID_OPERATION for the context's first getError.
+  if (requestableExtensions.count("GL_EXT_texture_storage")) {
+    glRequestExtensionANGLE("GL_EXT_texture_storage");
+  }
 
   // Select the depth of drawing buffers without stencil: 24 bits, as with stencil and in browsers. Mesa's llvmpipe computes polygon offsets in floating point, which loses small offsets of 32-bit depth.
   preferredDepth = GL_DEPTH_COMPONENT16;

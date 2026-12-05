@@ -10,7 +10,8 @@ const RENDERERS = {
   opengl: /OpenGL/,
   metal: /Metal/,
   d3d11: /Direct3D11/,
-  swiftshader: /SwiftShader/
+  swiftshader: /SwiftShader/,
+  opengles: /OpenGL ES/
 }
 
 // A backend that this OS never has.
@@ -56,12 +57,15 @@ function shouldWork (backend) {
     case 'swiftshader':
       // Linux builds include SwiftShader. Other builds only have it when its files are copied next to the addon.
       return process.platform === 'linux'
+    case 'opengles':
+      // It's in beta and needs Mesa's EGL, which the tests don't require, so it may or may not work on Linux.
+      return false
   }
 }
 
 tape('backend: values that aren\'t backends throw a TypeError', function (t) {
   for (const backend of ['vulkan', 'Metal', '', 3, null]) {
-    t.throws(() => createContext(1, 1, {}, { backend }), /The backend option must be one of auto, opengl, metal, d3d11, swiftshader/, `createGL with ${JSON.stringify(backend)}`)
+    t.throws(() => createContext(1, 1, {}, { backend }), /The backend option must be one of auto, opengl, metal, d3d11, swiftshader, opengles/, `createGL with ${JSON.stringify(backend)}`)
     t.throws(() => createCanvas(1, 1, { backend }), TypeError, `createCanvas with ${JSON.stringify(backend)}`)
     t.throws(() => new HeadlessCanvas(1, 1, { backend }), TypeError, `new HeadlessCanvas with ${JSON.stringify(backend)}`)
   }
@@ -70,7 +74,7 @@ tape('backend: values that aren\'t backends throw a TypeError', function (t) {
 
 tape('backend: HEADLESS_GL_BACKEND chooses when the option is undefined', function (t) {
   withBackendVariable('metl', function () {
-    t.throws(() => createCanvas(1, 1), /HEADLESS_GL_BACKEND must be one of auto, opengl, metal, d3d11, swiftshader, got metl/, 'a mistyped value throws a TypeError from createCanvas')
+    t.throws(() => createCanvas(1, 1), /HEADLESS_GL_BACKEND must be one of auto, opengl, metal, d3d11, swiftshader, opengles, got metl/, 'a mistyped value throws a TypeError from createCanvas')
     t.throws(() => createContext(1, 1), TypeError, 'and from createGL')
     t.throws(() => createCanvas(1, 1, { backend: undefined }), TypeError, 'and when the option is undefined')
     t.ok(createCanvas(1, 1, { backend: 'auto' }), 'an explicit \'auto\' ignores it')
@@ -155,7 +159,19 @@ tape('backend: \'auto\' tries the system backend first', function (t) {
       ? RENDERERS.d3d11
       : (process.env.DISPLAY ? RENDERERS.opengl : RENDERERS.swiftshader)
   t.match(renderer(gl), expected, renderer(gl))
+  t.doesNotMatch(renderer(gl), RENDERERS.opengles, 'and not the beta opengles')
   destroy(gl)
+  t.end()
+})
+
+tape('backend: \'opengles\' is only on Linux', { skip: process.platform === 'linux' }, function (t) {
+  try {
+    destroy(createContext(1, 1, {}, { backend: 'opengles' }))
+    t.fail('createGL should throw')
+  } catch (error) {
+    t.equal(error.code, 'HEADLESS_GL_CONTEXT_CREATION_FAILED', 'createGL throws a creation error')
+    t.ok(error.message.includes(`The opengles backend isn't available on ${process.platform}.`), error.message)
+  }
   t.end()
 })
 

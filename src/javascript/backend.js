@@ -4,13 +4,18 @@ const { NativeWebGL } = require('./native-gl')
 
 // The values of the backend option and of HEADLESS_GL_BACKEND. 'auto' tries the OS's own backends, then SwiftShader where this build includes it.
 // browser-index.js has a copy of this list, since this file uses Node's modules.
-const BACKENDS = ['auto', 'opengl', 'metal', 'd3d11', 'swiftshader']
+const BACKENDS = ['auto', 'opengl', 'metal', 'd3d11', 'swiftshader', 'opengles']
 
 // The backends each OS has without SwiftShader, in the order 'auto' tries them.
 const SYSTEM_BACKENDS = {
   darwin: ['metal', 'opengl'],
   linux: ['opengl'],
   win32: ['d3d11']
+}
+
+// The backends each OS has that are in beta, which 'auto' never tries, so they only work when they're asked for.
+const BETA_BACKENDS = {
+  linux: ['opengles']
 }
 
 // The files ANGLE's swiftshader backend loads from its own folder, which is the addon's: the SwiftShader driver, the json that names it, and on Linux and Windows the Vulkan loader. Linux builds include them, and copying them next to the addon adds SwiftShader to a build for macOS or Windows.
@@ -56,6 +61,7 @@ function supportedBackendsMessage () {
   if (SWIFTSHADER_FILES[process.platform] && missingSwiftShaderFiles().length === 0) {
     backends.push('swiftshader')
   }
+  backends.push(...(BETA_BACKENDS[process.platform] || []))
   return `This build supports ${backends.join(', ')}.`
 }
 
@@ -95,6 +101,10 @@ function backendsToTry (backend) {
     if (swiftShaderMissing.length > 0) {
       throw new Error(`The swiftshader backend isn't included in this build: ${getAddonFolder() || 'the addon\'s folder'} has no ${swiftShaderMissing.join(', ')}. ${supportedBackendsMessage()}`)
     }
+    return [backend]
+  }
+
+  if ((BETA_BACKENDS[process.platform] || []).includes(backend)) {
     return [backend]
   }
 

@@ -242,7 +242,8 @@ const canvas = createCanvas(width, height, { backend: 'swiftshader' })
 | `'opengl'` | the system's OpenGL | macOS, and Linux with an X server |
 | `'d3d11'` | Direct3D 11 | Windows |
 | `'swiftshader'` | [SwiftShader](https://swiftshader.googlesource.com/SwiftShader), on the CPU, with no GPU or X server | Linux |
-| `'auto'` | the first of these that works | everywhere |
+| `'opengles'` | the system's OpenGL ES, with no X server, in [beta](#the-opengles-backend) | Linux with Mesa |
+| `'auto'` | the first of these that works, except `'opengles'` | everywhere |
 
 `'auto'` tries the system's own backends, then SwiftShader where the build includes it:
 
@@ -265,11 +266,29 @@ const info = gl.getExtension('WEBGL_debug_renderer_info')
 gl.getParameter(info.UNMASKED_RENDERER_WEBGL)
 // 'ANGLE (Apple, ANGLE Metal Renderer: Apple M2 Pro, Unspecified Version)'
 // 'ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)'
+// 'ANGLE (Mesa, llvmpipe (LLVM 19.1.7 128 bits), OpenGL ES 3.2)'
 ```
 
 Contexts on different backends work side by side in one process.
 
 Builds for macOS and Windows don't include SwiftShader, but copying its files next to the addon, in `build/Release`, adds it: `libvk_swiftshader.dylib` and `vk_swiftshader_icd.json` on macOS, and `vk_swiftshader.dll`, `vk_swiftshader_icd.json` and `vulkan-1.dll` on Windows, which is untested. Electron ships them. Rebuilding or reinstalling headless-gl replaces `build/Release`, so copy them again afterwards.
+
+#### The `'opengles'` backend
+
+`'opengles'` renders with Mesa through EGL, on Linux, with no X server. Mesa renders on a GPU that it drives, such as Intel's or AMD's, when the process can open the GPU's render node, such as `/dev/dri/renderD128`, and otherwise on the CPU with llvmpipe. Mesa falls back to llvmpipe without an error, only printing a warning such as `libEGL warning: failed to open /dev/dri/renderD128: Permission denied`, so check the renderer string: it names the GPU, or `llvmpipe` on the CPU. It needs Mesa's EGL and drivers:
+
+* Debian and Ubuntu: `apt-get install -y libegl1 libegl-mesa0 libgl1-mesa-dri`
+* RHEL, Fedora and Amazon Linux: `dnf install -y mesa-libEGL mesa-dri-drivers`
+* Alpine: `apk add mesa-egl mesa-dri-gallium`
+
+It's in beta: `'auto'` never chooses it, and our CI doesn't test it. On llvmpipe, it passed our tests with Mesa 22.3 to 26.2, on Debian 12 and 13, Ubuntu 22.04 to 26.04, Fedora 41 to 43, AlmaLinux 9 and 10, Amazon Linux 2023 and Alpine 3.19 to 3.23, apart from these:
+
+* It has no `WEBGL_provoking_vertex`.
+* With Mesa 22.3, as on Debian 12, it has no `EXT_texture_mirror_clamp_to_edge`, in WebGL 1 or 2. Mesa 23.2 and later have it.
+* With Mesa 25.3 to 26.1, a WebGL 1 texture in `EXT_sRGB`'s `SRGB_ALPHA_EXT` format can't be rendered to, since Mesa reports its framebuffer as incomplete. sRGB renderbuffers and WebGL 2's `SRGB8_ALPHA8` textures work.
+* With a GPU, setting `LIBGL_ALWAYS_SOFTWARE=1` to force llvmpipe crashes the process inside Mesa.
+
+It hasn't been tested with NVIDIA's driver.
 
 ## System dependencies
 
@@ -315,7 +334,7 @@ To build from source, install [Python 3](https://www.python.org/) and [Visual St
 
 ### How can `headless-gl` be used on a headless Linux machine?
 
-On a Linux machine without an X server, such as a cloud instance or a container, `headless-gl` renders with SwiftShader, on the CPU, which the Linux builds include. It needs only the runtime libraries listed under [System dependencies](#system-dependencies).
+On a Linux machine without an X server, such as a cloud instance or a container, `headless-gl` renders with SwiftShader, on the CPU, which the Linux builds include. It needs only the runtime libraries listed under [System dependencies](#system-dependencies). To render on a GPU without an X server, try [the `'opengles'` backend](#the-opengles-backend), which is in beta.
 
 The `'opengl'` backend, which renders with the system's OpenGL, as `headless-gl` 9 and earlier did, needs an X server and an OpenGL driver, which such a machine usually doesn't have. Two packages provide them:
 
