@@ -256,6 +256,8 @@ A value that isn't one of these, from the option or the variable, throws a `Type
 
 Backends differ in their limits, their extensions and the exact pixels of some operations, so choose one explicitly where results have to match from machine to machine, such as on servers, in CI and for pixel snapshots. In our tests, SwiftShader gave the same pixels on every machine with the same CPU architecture, on glibc and on musl, but slightly different ones on x64 and arm64. Its limits are lower than most GPUs': textures and renderbuffers up to 8192 pixels, 6 draw buffers and 1-pixel-wide lines, and it has no `WEBGL_provoking_vertex`.
 
+SwiftShader renders on the CPU, so it's slower than a GPU: on an Apple M2 Pro, drawing took 3 to 23 times as long as on its GPU. On machines without a GPU it compares well with Mesa's llvmpipe under Xvfb: in a 4-CPU Linux arm64 container, it drew about 2.5 times as fast, though it compiled shaders and read pixels back more slowly.
+
 A context's renderer string tells which backend it got:
 
 ```javascript
