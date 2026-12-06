@@ -1,5 +1,6 @@
 const bits = require('bit-twiddle')
 const { backendsToTry, supportedBackendsMessage } = require('./backend')
+const { NativeWebGLRenderingContext } = require('./native-gl')
 const { WebGLContextAttributes } = require('./webgl-context-attributes')
 const { WebGLRenderingContextHelper, wrapContext } = require('./webgl-rendering-context')
 const { WebGLTextureUnit } = require('./webgl-texture-unit')
@@ -34,9 +35,13 @@ function creationError (message) {
   return error
 }
 
+// The renderers that render on the CPU, which failIfMajorPerformanceCaveat refuses, as browsers do: Mesa's llvmpipe and softpipe, SwiftShader, Windows's WARP, and Apple's software renderer.
+const CPU_RENDERERS = /llvmpipe|softpipe|SwiftShader|Microsoft Basic Render Driver|Apple Software Renderer/i
+
 // Creates the native context on the first of the backends that the canvas's backend allows that works, which for 'auto' can be one of several.
+// With failIfMajorPerformanceCaveat, a backend whose context would render on the CPU doesn't count as working.
 // When none works, the error gives each one's reason.
-function createNativeContext (canvas, contextType) {
+function createNativeContext (canvas, contextType, failIfMajorPerformanceCaveat) {
   let backends
   try {
     backends = backendsToTry(canvas._backend || 'auto')
@@ -45,21 +50,42 @@ function createNativeContext (canvas, contextType) {
   }
   const failures = []
   for (const backend of backends) {
+    let ctx
     try {
-      return new WebGLRenderingContextHelper(contextType, backend)
+      ctx = new WebGLRenderingContextHelper(contextType, backend)
     } catch (error) {
       failures.push({ backend, message: error.message })
+      continue
     }
+    if (failIfMajorPerformanceCaveat) {
+      // The context's own getParameter gives a fixed RENDERER, while the native one gives ANGLE's, which names the driver.
+      let renderer
+      try {
+        renderer = NativeWebGLRenderingContext.prototype.getParameter.call(ctx, ctx.RENDERER)
+      } catch (error) {
+        ctx.destroy()
+        failures.push({ backend, message: `Error creating WebGLContext: ${error.message}` })
+        continue
+      }
+      if (CPU_RENDERERS.test(renderer)) {
+        ctx.destroy()
+        failures.push({ backend, message: `Error creating WebGLContext: The ${backend} backend renders on the CPU here, with ${renderer}, and failIfMajorPerformanceCaveat is true.`, refused: true })
+        continue
+      }
+    }
+    return ctx
   }
+  // The list of the backends this build supports only helps when a backend failed for another reason than failIfMajorPerformanceCaveat.
+  const supported = failures.every(failure => failure.refused) ? '' : ` ${supportedBackendsMessage()}`
   if (failures.length === 1) {
-    throw creationError(`${failures[0].message} ${supportedBackendsMessage()}`)
+    throw creationError(`${failures[0].message}${supported}`)
   }
   const reasons = failures.map(({ backend, message }) => `${backend}: ${message.replace(/^Error creating WebGLContext: /, '')}`)
-  throw creationError(`Error creating WebGLContext on any backend. ${reasons.join(' ')} ${supportedBackendsMessage()}`)
+  throw creationError(`Error creating WebGLContext on any backend. ${reasons.join(' ')}${supported}`)
 }
 
 // Creates a context of the type contextType names, 'webgl' or 'webgl2', with a drawing buffer of the canvas's size, at least 1x1 and no larger than the GPU allows, on the canvas's backend, and makes it the canvas's context.
-// It throws an Error with the code HEADLESS_GL_CONTEXT_CREATION_FAILED when the context can't be created, and a TypeError for an invalid powerPreference.
+// It throws an Error with the code HEADLESS_GL_CONTEXT_CREATION_FAILED when the context can't be created, or with failIfMajorPerformanceCaveat would render on the CPU, and a TypeError for an invalid powerPreference.
 function createContextFor (canvas, attributes, contextType) {
   const contextAttributes = new WebGLContextAttributes(
     flag(attributes, 'alpha', true),
@@ -77,7 +103,7 @@ function createContextFor (canvas, attributes, contextType) {
   contextAttributes.premultipliedAlpha =
     contextAttributes.premultipliedAlpha && contextAttributes.alpha
 
-  const ctx = createNativeContext(canvas, contextType)
+  const ctx = createNativeContext(canvas, contextType, contextAttributes.failIfMajorPerformanceCaveat)
 
   ctx._ = CONTEXT_COUNTER++
 

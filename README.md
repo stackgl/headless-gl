@@ -72,7 +72,7 @@ const gl = createGL(width, height)
 
 * `width` is the width of the drawing buffer
 * `height` is the height of the drawing buffer
-* `contextAttributes` is an optional object whose properties are the [WebGL context attributes](https://www.khronos.org/registry/webgl/specs/latest/1.0/#5.2). Only `alpha`, `depth` and `stencil` change the drawing buffer, and `antialias` is always off. Nothing composites the drawing buffer in Node, so it's always preserved whatever `preserveDrawingBuffer` is. `premultipliedAlpha` says whether uploading `gl.canvas` as a texture takes the drawing buffer's colors to be premultiplied by alpha. The rest only change what `getContextAttributes` reports.
+* `contextAttributes` is an optional object whose properties are the [WebGL context attributes](https://www.khronos.org/registry/webgl/specs/latest/1.0/#5.2). Only `alpha`, `depth` and `stencil` change the drawing buffer, and `antialias` is always off. Nothing composites the drawing buffer in Node, so it's always preserved whatever `preserveDrawingBuffer` is. `premultipliedAlpha` says whether uploading `gl.canvas` as a texture takes the drawing buffer's colors to be premultiplied by alpha. `failIfMajorPerformanceCaveat` makes creating the context fail when it would render on the CPU, as in browsers: with Mesa's llvmpipe, SwiftShader, Windows's WARP or Apple's software renderer. `'auto'` then skips the [backends](#backends) that would, and fails only when they all would. The rest only change what `getContextAttributes` reports.
 * `options` is an optional object whose `contextType` property is the type of context to create, as `getContext` takes it: `'webgl'`, the default, for WebGL1, or `'webgl2'` for WebGL2. Its `backend` property chooses what renders the context, as [Backends](#backends) describes.
 
 If `width` or `height` is larger than the GPU allows, the drawing buffer is made as large as it allows, as in browsers, and `gl.drawingBufferWidth` and `gl.drawingBufferHeight` give its size. The `STACKGL_resize_drawingbuffer` extension does the same.
@@ -275,7 +275,7 @@ Builds for macOS and Windows don't include SwiftShader, but copying its files ne
 
 #### The `'opengles'` backend
 
-`'opengles'` renders with Mesa through EGL, on Linux, with no X server. Mesa renders on a GPU that it drives, such as Intel's or AMD's, when the process can open the GPU's render node, such as `/dev/dri/renderD128`, and otherwise on the CPU with llvmpipe. Mesa falls back to llvmpipe without an error, only printing a warning such as `libEGL warning: failed to open /dev/dri/renderD128: Permission denied`, so check the renderer string: it names the GPU, or `llvmpipe` on the CPU. It needs Mesa's EGL and drivers:
+`'opengles'` renders with Mesa through EGL, on Linux, with no X server. Mesa renders on a GPU that it drives, such as Intel's or AMD's, when the process can open the GPU's render node, such as `/dev/dri/renderD128`, and otherwise on the CPU with llvmpipe. Mesa falls back to llvmpipe without an error, only printing a warning such as `libEGL warning: failed to open /dev/dri/renderD128: Permission denied`, so check the renderer string: it names the GPU, or `llvmpipe` on the CPU. To make creating the context fail on the CPU instead, set the `failIfMajorPerformanceCaveat` context attribute. It needs Mesa's EGL and drivers:
 
 * Debian and Ubuntu: `apt-get install -y libegl1 libegl-mesa0 libgl1-mesa-dri`
 * RHEL, Fedora and Amazon Linux: `dnf install -y mesa-libEGL mesa-dri-drivers`

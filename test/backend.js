@@ -14,6 +14,9 @@ const RENDERERS = {
   opengles: /OpenGL ES/
 }
 
+// The renderers that render on the CPU, which failIfMajorPerformanceCaveat refuses.
+const CPU_RENDERERS = /llvmpipe|softpipe|SwiftShader|Microsoft Basic Render Driver|Apple Software Renderer/i
+
 // A backend that this OS never has.
 const UNAVAILABLE = process.platform === 'darwin' ? 'd3d11' : 'metal'
 
@@ -172,6 +175,64 @@ tape('backend: \'opengles\' is only on Linux', { skip: process.platform === 'lin
     t.equal(error.code, 'HEADLESS_GL_CONTEXT_CREATION_FAILED', 'createGL throws a creation error')
     t.ok(error.message.includes(`The opengles backend isn't available on ${process.platform}.`), error.message)
   }
+  t.end()
+})
+
+// Whether each backend renders on the CPU depends on the machine, so the expectations come from the renderer it gets without the attribute.
+tape('backend: failIfMajorPerformanceCaveat refuses a backend that renders on the CPU', function (t) {
+  const attributes = { failIfMajorPerformanceCaveat: true }
+  for (const backend of Object.keys(RENDERERS)) {
+    let gl
+    try {
+      gl = createContext(1, 1, {}, { backend })
+    } catch (error) {
+      continue
+    }
+    const name = renderer(gl)
+    destroy(gl)
+    if (!CPU_RENDERERS.test(name)) {
+      let withCaveat
+      try {
+        withCaveat = createContext(1, 1, attributes, { backend })
+      } catch (error) {
+        t.fail(`${backend}, on ${name}, should still create a context: ${error.message}`)
+        continue
+      }
+      t.equal(renderer(withCaveat), name, `${backend}, on ${name}: the context is created as without it`)
+      t.equal(withCaveat.getContextAttributes().failIfMajorPerformanceCaveat, true, 'and reports the attribute')
+      destroy(withCaveat)
+      continue
+    }
+    try {
+      createContext(1, 1, attributes, { backend })
+      t.fail(`${backend} renders on the CPU, with ${name}, so createGL should throw`)
+    } catch (error) {
+      t.equal(error.code, 'HEADLESS_GL_CONTEXT_CREATION_FAILED', `${backend}, on the CPU with ${name}: createGL throws a creation error`)
+      t.ok(error.message.includes(`The ${backend} backend renders on the CPU here`) && error.message.includes('failIfMajorPerformanceCaveat'), 'which says why')
+    }
+    const canvas = createCanvas(1, 1, { backend })
+    let statusMessage = null
+    canvas.addEventListener('webglcontextcreationerror', event => {
+      statusMessage = event.statusMessage
+    })
+    t.equal(canvas.getContext('webgl', attributes), null, 'getContext returns null')
+    t.ok(statusMessage && statusMessage.includes('failIfMajorPerformanceCaveat'), 'after firing webglcontextcreationerror with the reason')
+  }
+  t.end()
+})
+
+tape('backend: \'auto\' with failIfMajorPerformanceCaveat skips the backends that render on the CPU', function (t) {
+  let gl
+  try {
+    gl = createContext(1, 1, { failIfMajorPerformanceCaveat: true }, { backend: 'auto' })
+  } catch (error) {
+    t.equal(error.code, 'HEADLESS_GL_CONTEXT_CREATION_FAILED', 'createGL throws a creation error')
+    t.ok(error.message.includes('renders on the CPU here'), `when what 'auto' tries renders on the CPU here: ${error.message}`)
+    t.end()
+    return
+  }
+  t.doesNotMatch(renderer(gl), CPU_RENDERERS, `or gives a context that doesn't: ${renderer(gl)}`)
+  destroy(gl)
   t.end()
 })
 
