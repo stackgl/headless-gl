@@ -457,7 +457,7 @@ Once this is done, you should be good to go! A few more things:
 
 ### Debugging with RenderDoc
 
-To debug with RenderDoc, you can set the `RENDERDOC_ENABLED` define in the `src/native/webgl.cc` file.
+On Windows, you can debug with RenderDoc by setting the `RENDERDOC_ENABLED` define in the `src/native/webgl.cc` file. The code that uses it looks for RenderDoc's DLL, so it only works on Windows.
 
 You'll need to also install RenderDoc and attach it to the gl process when you launch your program. The easiest way to attach to the running process is to uncomment the MessageBoxA call in the `src/native/webgl.cc` file.
 
