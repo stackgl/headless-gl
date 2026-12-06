@@ -46,9 +46,11 @@ And you are good to go!
 npm 12 and later don't run the install scripts of dependencies you haven't approved, and `gl` uses its install script to download a prebuilt binary or build one from source. If `require('gl')` fails with "Could not locate the bindings file", approve the script and rebuild:
 
 ```
-npm install-scripts approve gl
+npm install-scripts approve --no-allow-scripts-pin gl
 npm rebuild gl
 ```
+
+Without `--no-allow-scripts-pin`, the approval only covers the installed version, so upgrading `gl` needs approving again. For a global install or `npx`, pass `--allow-scripts=gl`. pnpm and Bun also skip dependencies' install scripts until you allow them, with `pnpm approve-builds gl` or `bun pm trust gl`.
 
 Prebuilt binaries are generally available for LTS Node.js versions (e.g. 22, 24, 26) until they reach EOL. If your system is not supported, then please see the [system dependencies](#system-dependencies) section on how to configure your build environment. Patches to improve support are always welcome!
 
