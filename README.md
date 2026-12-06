@@ -338,7 +338,7 @@ To build from source, install [Python 3](https://www.python.org/) and [Visual St
 
 On a Linux machine without an X server, such as a cloud instance or a container, `headless-gl` renders with SwiftShader, on the CPU, which the Linux builds include. It needs only the runtime libraries listed under [System dependencies](#system-dependencies). To render on a GPU without an X server, try [the `'opengles'` backend](#the-opengles-backend), which is in beta.
 
-The `'opengl'` backend, which renders with the system's OpenGL, as `headless-gl` 9 and earlier did, needs an X server and an OpenGL driver, which such a machine usually doesn't have. Two packages provide them:
+The `'opengl'` backend, which renders with the system's OpenGL, as `headless-gl` 8 and the 9.0 release candidates did, needs an X server and an OpenGL driver, which such a machine usually doesn't have. Two packages provide them:
 
 1. [Xvfb](https://en.wikipedia.org/wiki/Xvfb) is a lightweight X11 server which provides a back buffer for displaying X11 applications offscreen and reading back the pixels which were drawn offscreen. It is typically used in continuous integration systems.
 2. [Mesa](https://docs.mesa3d.org) is the reference open source implementation of OpenGL. Its llvmpipe driver renders in software, which a machine without a GPU needs.
