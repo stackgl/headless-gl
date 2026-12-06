@@ -3,13 +3,20 @@ const { HeadlessCanvas, WebGLContextEvent } = require('./headless-canvas')
 
 const CONTEXT_TYPES = ['webgl', 'webgl2']
 
+// A size for createGL's canvas: truncated, as a canvas's size is, and no larger than a canvas takes. The drawing buffer is then no larger than the GPU allows.
+function toContextSize (value) {
+  return Math.min(Math.trunc(+value), Number.MAX_SAFE_INTEGER)
+}
+
 function createContext (width, height, attributes, options) {
-  if (!((width | 0) > 0 && (height | 0) > 0)) {
+  const canvasWidth = toContextSize(width)
+  const canvasHeight = toContextSize(height)
+  if (!(canvasWidth >= 1 && canvasHeight >= 1)) {
     throw new RangeError(`Error creating WebGLContext: width and height must be at least 1, got ${width} and ${height}.`)
   }
   const contextType = enumOption(options, 'contextType', CONTEXT_TYPES)
   // The canvas takes the backend option, or HEADLESS_GL_BACKEND.
-  const canvas = new HeadlessCanvas(width | 0, height | 0, options)
+  const canvas = new HeadlessCanvas(canvasWidth, canvasHeight, options)
   return createContextFor(canvas, attributes, contextType)
 }
 

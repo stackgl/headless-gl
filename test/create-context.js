@@ -14,6 +14,22 @@ tape('create context with an invalid size', function (t) {
   t.throws(() => createContext(0, 10), RangeError)
   t.throws(() => createContext(10, -1), RangeError)
   t.throws(() => createContext(NaN, 10), RangeError)
+  t.throws(() => createContext(0.5, 10), RangeError, 'a size that truncates to 0')
+  t.end()
+})
+
+tape('create context with sizes that need converting', function (t) {
+  const fractional = createContext(1.9, 2.9)
+  t.deepEqual([fractional.canvas.width, fractional.canvas.height], [1, 2], 'fractions are truncated')
+  fractional.getExtension('STACKGL_destroy_context').destroy()
+
+  // A 32-bit conversion would make 2 ** 31 negative, and 2 ** 32 + 5 into 5.
+  for (const width of [2 ** 31, 2 ** 32 + 5, Infinity]) {
+    const gl = createContext(width, 2)
+    t.equal(gl.canvas.width, Math.min(width, Number.MAX_SAFE_INTEGER), `a width of ${width} is kept on the canvas`)
+    t.ok(gl.drawingBufferWidth > 5 && gl.drawingBufferWidth <= gl.getParameter(gl.MAX_TEXTURE_SIZE), `and the drawing buffer is as wide as the GPU allows: ${gl.drawingBufferWidth}`)
+    gl.getExtension('STACKGL_destroy_context').destroy()
+  }
   t.end()
 })
 
