@@ -49,7 +49,13 @@ Installing `headless-gl` on a supported platform is a snap using one of the preb
 npm install gl
 ```
 
-And you are good to go!
+On Linux, also install the X11 client libraries, which ANGLE needs even when it renders without an X server:
+
+* Debian and Ubuntu: `sudo apt-get install -y libx11-6 libxext6 libxcb1`
+* RHEL, Fedora and Amazon Linux: `sudo dnf install -y libX11 libXext libxcb`
+* Alpine: `apk add libx11`
+
+macOS and Windows need nothing else.
 
 npm 12 and later don't run the install scripts of dependencies you haven't approved, and `gl` uses its install script to download a prebuilt binary or build one from source. If `require('gl')` fails with "Could not locate the bindings file", approve the script and rebuild:
 
@@ -66,9 +72,14 @@ When `gl` builds from source, it downloads the ANGLE libraries for your platform
 
 ## Supported platforms and Node.js versions
 
-gl runs on Linux (including Alpine), macOS, and Windows, on x64 and arm64.
+| Platform | Architectures | Prebuilt binaries need | Default backend |
+|---|---|---|---|
+| macOS | arm64, x64 | macOS 12 or later | Metal, or OpenGL on Macs without Metal |
+| Linux with glibc | x64, arm64 | glibc 2.34 or later, as in Debian 12, Ubuntu 22.04, RHEL 9 and Amazon Linux 2023 | OpenGL when there's an X server, otherwise SwiftShader |
+| Linux with musl | x64, arm64 | musl, as in Alpine 3.22 or later | OpenGL when there's an X server, otherwise SwiftShader |
+| Windows | x64, arm64 | Windows 10 or later | Direct3D 11 |
 
-Node.js versions 22 and up are tested and supported.
+Node.js 22, 24 and 26 are tested and have prebuilt binaries. Other versions from 22 up build from source, as [System dependencies](#system-dependencies) describes.
 
 ## API
 
