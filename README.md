@@ -357,7 +357,7 @@ In a Docker container, start the container with `docker run --init`, or `init: t
 
 ### Does headless-gl work in a browser?
 
-Yes, with [browserify](http://browserify.org/). The `STACKGL_destroy_context` and `STACKGL_resize_drawingbuffer` extensions are emulated as well.
+Yes, with a bundler that follows the `browser` field of `package.json`, such as webpack, esbuild, Vite or browserify. The `STACKGL_destroy_context` and `STACKGL_resize_drawingbuffer` extensions are emulated as well.
 
 In a browser, `createGL` creates a canvas, or an `OffscreenCanvas` in a worker, and calls its `getContext`, and throws the same errors as in Node. The reason in the error message comes from the browser, which often gives little or no detail.
 
