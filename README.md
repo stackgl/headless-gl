@@ -365,10 +365,14 @@ In a browser, `createGL` creates a canvas, or an `OffscreenCanvas` in a worker, 
 
 ### How are `<img>` and `<video>` elements implemented?
 
-They aren't. Texture uploads take a typed array, an object with pixel data like `ImageData`, an object with a 2D context like a node-canvas `Canvas`, or a canvas with a headless-gl context. The RGBA pixels of the last three are converted to the upload's format and type, as browsers convert images. In WebGL2 contexts, an upload's width and height, with `UNPACK_SKIP_PIXELS` and `UNPACK_SKIP_ROWS`, select a rectangle of the image, and 3D uploads take slices of it, as in browsers. To help reading and saving images, you should check out the following modules:
+They aren't. Texture uploads take a typed array, an object with pixel data like `ImageData`, an object with a 2D context like a node-canvas `Canvas`, or a canvas with a headless-gl context. The RGBA pixels of the last three are converted to the upload's format and type, as browsers convert images. In WebGL2 contexts, an upload's width and height, with `UNPACK_SKIP_PIXELS` and `UNPACK_SKIP_ROWS`, select a rectangle of the image, and 3D uploads take slices of it, as in browsers. To upload an image file, decode it to RGBA pixels with an image library, such as [sharp](https://sharp.pixelplumbing.com), which can also save what you've drawn, as [Canvases](#canvases) shows:
 
-* [`get-pixels`](https://www.npmjs.com/package/get-pixels)
-* [`save-pixels`](https://www.npmjs.com/package/save-pixels)
+```javascript
+import sharp from 'sharp'
+
+const { data, info } = await sharp('image.png').ensureAlpha().raw().toBuffer({ resolveWithObject: true })
+gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, info.width, info.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, data)
+```
 
 ### Which typed arrays can pixel data be in?
 
