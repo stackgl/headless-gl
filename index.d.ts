@@ -146,12 +146,12 @@ declare namespace createContext {
   interface ContextCanvas {
     /**
      * Setting it resizes the context's drawing buffer and clears it, even when the width doesn't change, as in browsers. A canvas 0 wide has a drawing buffer 1 wide.
-     * @throws {TypeError} when set to something that isn't an integer from 0 to `Number.MAX_SAFE_INTEGER`, as on an OffscreenCanvas.
+     * @throws {TypeError} when set to something that converts to NaN, an infinite number, a negative number, or a number above `Number.MAX_SAFE_INTEGER`, as on an OffscreenCanvas. Fractions are truncated.
      */
     width: number;
     /**
      * Setting it resizes the context's drawing buffer and clears it, even when the height doesn't change, as in browsers. A canvas 0 high has a drawing buffer 1 high.
-     * @throws {TypeError} when set to something that isn't an integer from 0 to `Number.MAX_SAFE_INTEGER`, as on an OffscreenCanvas.
+     * @throws {TypeError} when set to something that converts to NaN, an infinite number, a negative number, or a number above `Number.MAX_SAFE_INTEGER`, as on an OffscreenCanvas. Fractions are truncated.
      */
     height: number;
     /**
@@ -185,14 +185,14 @@ declare namespace createContext {
   const HeadlessCanvas: {
     readonly prototype: HeadlessCanvas;
     /**
-     * @throws {TypeError} if `width` or `height` isn't an integer from 0 to `Number.MAX_SAFE_INTEGER`, or if `options.backend`, or `HEADLESS_GL_BACKEND` when it's undefined, isn't a backend.
+     * @throws {TypeError} if `width` or `height` converts to NaN, an infinite number, a negative number, or a number above `Number.MAX_SAFE_INTEGER`, or if `options.backend`, or `HEADLESS_GL_BACKEND` when it's undefined, isn't a backend.
      */
     new(width: number, height: number, options?: CanvasOptions): HeadlessCanvas;
   };
 
   /**
    * Creates a canvas without a context, which its getContext creates, as on an OffscreenCanvas.
-   * @throws {TypeError} if `width` or `height` isn't an integer from 0 to `Number.MAX_SAFE_INTEGER`, or if `options.backend`, or `HEADLESS_GL_BACKEND` when it's undefined, isn't a backend.
+   * @throws {TypeError} if `width` or `height` converts to NaN, an infinite number, a negative number, or a number above `Number.MAX_SAFE_INTEGER`, or if `options.backend`, or `HEADLESS_GL_BACKEND` when it's undefined, isn't a backend.
    */
   function createCanvas(width: number, height: number, options?: CanvasOptions): HeadlessCanvas;
 

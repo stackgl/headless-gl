@@ -108,7 +108,7 @@ const gl = canvas.getContext('webgl2', { alpha: false })
 
 * `getContext('webgl')`, or the legacy `'experimental-webgl'`, creates a WebGL1 context with the context attributes it's given, and `getContext('webgl2')` a WebGL2 one. Later calls return the same context, or `null` for the other version, and other context ids give `null`, as in browsers.
 * When the context can't be created, `getContext` fires a `webglcontextcreationerror` event at the canvas, whose `statusMessage` gives the reason, and returns `null`, as browsers do, where `createGL` throws. The event's class is exported as `WebGLContextEvent`.
-* As on an `OffscreenCanvas`, `width` and `height` are required, and a size that isn't an integer from 0 up throws a `TypeError`. A canvas 0 wide or high has a 1×1 drawing buffer, while `createGL` needs at least 1×1.
+* As on an `OffscreenCanvas`, `width` and `height` are required, and fractions are truncated. A size that's missing, negative, infinite or above `Number.MAX_SAFE_INTEGER` throws a `TypeError`. A width or height of 0 makes the drawing buffer 1 pixel in that direction, while `createGL` needs at least 1×1.
 * The canvas's class is exported as `HeadlessCanvas`, for `instanceof` checks, and `new HeadlessCanvas(width, height, options)` is the same as `createCanvas(width, height, options)`.
 
 Every context has a canvas, which `gl.canvas` returns, including contexts from `createGL`:
