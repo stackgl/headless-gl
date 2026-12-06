@@ -15,33 +15,6 @@ It aspires to fully conform to the [WebGL 1.0.3 specification](https://www.khron
 
 Every WebGL2 method is implemented, but WebGL2 hasn't been tested against the official [WebGL 2.0 conformance suite](https://www.khronos.org/registry/webgl/conformance-suites/2.0.0/webgl-conformance-tests.html) yet.
 
-## Example
-
-```javascript
-// Create context
-const createGL = require('gl')
-
-const width = 64
-const height = 64
-
-const gl = createGL(width, height)
-
-//Clear screen to red
-gl.clearColor(1, 0, 0, 1)
-gl.clear(gl.COLOR_BUFFER_BIT)
-
-//Write output as a PPM formatted image
-const pixels = new Uint8Array(width * height * 4)
-gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
-process.stdout.write(['P3\n# gl.ppm\n', width, " ", height, '\n255\n'].join(''))
-
-for(let i = 0; i < pixels.length; i += 4) {
-  for(let j = 0; j < 3; ++j) {
-    process.stdout.write(pixels[i + j] + ' ')
-  }
-}
-```
-
 ## Install
 Installing `headless-gl` on a supported platform is a snap using one of the prebuilt binaries. Using [npm](https://www.npmjs.com/), run the command
 
@@ -80,6 +53,26 @@ When `gl` builds from source, it downloads the ANGLE libraries for your platform
 | Windows | x64, arm64 | Windows 10 or later | Direct3D 11 |
 
 Node.js 22, 24 and 26 are tested and have prebuilt binaries. Other versions from 22 up build from source, as [System dependencies](#system-dependencies) describes.
+
+## Quick start
+
+```javascript
+import createGL from 'gl'
+
+// A 64×64 WebGL context, with nothing shown on screen.
+const gl = createGL(64, 64)
+
+// Clear it to red, and read back one pixel.
+gl.clearColor(1, 0, 0, 1)
+gl.clear(gl.COLOR_BUFFER_BIT)
+const pixel = new Uint8Array(4)
+gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
+console.log(pixel) // Uint8Array(4) [ 255, 0, 0, 255 ]
+```
+
+* For WebGL2, create the context with `createGL(64, 64, {}, { contextType: 'webgl2' })`.
+* For libraries that take a canvas, such as three.js, use [`createCanvas`](#canvases).
+* To save what you've drawn as an image, see the [sharp example](#canvases) under Canvases.
 
 ## API
 
