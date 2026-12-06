@@ -125,7 +125,7 @@ Every context has a canvas, which `gl.canvas` returns, including contexts from `
 Canvases have no `toDataURL`, `toBlob` or `convertToBlob`. To save what a context has drawn as an image, read its pixels with `readPixels` and encode them with an image library, such as [sharp](https://sharp.pixelplumbing.com):
 
 ```javascript
-const sharp = require('sharp')
+import sharp from 'sharp'
 
 const width = gl.drawingBufferWidth
 const height = gl.drawingBufferHeight
