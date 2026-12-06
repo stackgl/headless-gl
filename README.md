@@ -5,7 +5,15 @@
 
 `gl` lets you create a WebGL context in [Node.js](https://nodejs.org/en/) without making a window or loading a full browser environment.
 
+* **WebGL 1 and WebGL 2**, with [most of their extensions](#what-extensions-are-supported).
+* **Rendered by [ANGLE](https://chromium.googlesource.com/angle/angle)**, which Chrome and Safari render WebGL with: on the GPU with Metal on macOS and Direct3D 11 on Windows, and on Linux with OpenGL when there's an X server, or otherwise on the CPU with SwiftShader, which needs no X server or GPU. See [Backends](#backends).
+* **Prebuilt binaries** for Node.js 22, 24 and 26 on macOS, Windows and Linux (glibc, and musl as on Alpine), on x64 and arm64.
+* **Canvases:** [`createCanvas`](#canvases) makes a canvas whose `getContext` creates the context, for code written for browsers, such as three.js.
+* **TypeScript types** are included.
+
 It aspires to fully conform to the [WebGL 1.0.3 specification](https://www.khronos.org/registry/webgl/specs/1.0.3/). Of the 623 tests in the [WebGL 1.0.3 conformance suite](https://www.khronos.org/registry/webgl/conformance-suites/1.0.3/webgl-conformance-tests.html) that can run outside a browser, it runs 618, and they all pass on every backend our CI tests: Metal and OpenGL on macOS, OpenGL and SwiftShader on Linux, and Direct3D 11 on Windows. One more is skipped with Direct3D 11, and one with Apple's software OpenGL renderer. The other five need a browser's compositing, a 2D canvas that can draw WebGL canvases, or the browser's own context classes. The suite's remaining 55 tests need a browser, for example for image and video elements, workers or a page to show the canvas on.
+
+Every WebGL2 method is implemented, but WebGL2 hasn't been tested against the official [WebGL 2.0 conformance suite](https://www.khronos.org/registry/webgl/conformance-suites/2.0.0/webgl-conformance-tests.html) yet.
 
 ## Example
 
@@ -225,7 +233,7 @@ To create a WebGL2 context, set the `contextType` property to `'webgl2'` in the 
 const gl = createGL(width, height, {}, { contextType: 'webgl2' })
 ```
 
-Every WebGL2 method is implemented, but WebGL2 hasn't been tested against the [WebGL 2.0 conformance suite](https://www.khronos.org/registry/webgl/conformance-suites/2.0.0/webgl-conformance-tests.html) yet.
+Every WebGL2 method is implemented, but WebGL2 hasn't been tested against the official [WebGL 2.0 conformance suite](https://www.khronos.org/registry/webgl/conformance-suites/2.0.0/webgl-conformance-tests.html) yet.
 
 Unlike in browsers, query results and sync objects are ready as soon as the GPU finishes, which can be before control returns to the event loop, and `clientWaitSync` can wait for up to `MAX_CLIENT_WAIT_TIMEOUT_WEBGL` nanoseconds, which is `Number.MAX_SAFE_INTEGER`. Code that waits the way browsers require, by checking again in a later callback, works the same.
 
