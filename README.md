@@ -5,7 +5,7 @@
 
 `gl` lets you create a WebGL context in [Node.js](https://nodejs.org/en/) without making a window or loading a full browser environment.
 
-It aspires to fully conform to the [WebGL 1.0.3 specification](https://www.khronos.org/registry/webgl/specs/1.0.3/). On Linux and macOS, it passes 617 (99.5%) of the 620 tests in the [WebGL 1.0.3 conformance suite](https://www.khronos.org/registry/webgl/conformance-suites/1.0.3/webgl-conformance-tests.html) that can run outside a browser. The other three need features that headless-gl or Node don't have. The suite's remaining 55 tests need a browser, for example for image and video elements, workers or a page to show the canvas on.
+It aspires to fully conform to the [WebGL 1.0.3 specification](https://www.khronos.org/registry/webgl/specs/1.0.3/). Of the 623 tests in the [WebGL 1.0.3 conformance suite](https://www.khronos.org/registry/webgl/conformance-suites/1.0.3/webgl-conformance-tests.html) that can run outside a browser, it runs 618, and they all pass on every backend our CI tests: Metal and OpenGL on macOS, OpenGL and SwiftShader on Linux, and Direct3D 11 on Windows. One more is skipped with Direct3D 11, and one with Apple's software OpenGL renderer. The other five need a browser's compositing, a 2D canvas that can draw WebGL canvases, or the browser's own context classes. The suite's remaining 55 tests need a browser, for example for image and video elements, workers or a page to show the canvas on.
 
 ## Example
 
