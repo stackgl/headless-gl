@@ -117,7 +117,7 @@ Every context has a canvas, which `gl.canvas` returns, including contexts from `
 * Texture uploads take the canvas as an image of its drawing buffer, as browsers do, and so does another library's canvas whose `getContext` returns a headless-gl context. Either can be another context's canvas or the uploading context's own.
 * Its `style` is an object that nothing reads, for code that styles a canvas as it resizes it, as three.js's `setSize` does.
 * Assigning `gl.canvas` replaces what it returns, for libraries that wrap a context in a canvas of their own.
-* Posting it to a worker throws a `DataCloneError`, in Node 22.10 and later, since a context can't move to another thread. Create the canvas in the worker instead.
+* Posting it to a worker throws a `DataCloneError`, in Node 22.10 and later, since a context can't move to another thread. To draw in a worker, load `gl` only in that worker, never in the main thread, and create the canvas there. `gl` works in only one thread per process: once a thread has loaded it, loading it in another thread throws "Module did not self-register".
 * Its `[Symbol.dispose]()` destroys its context, as `STACKGL_destroy_context` does, so `using canvas = createCanvas(width, height)` frees the context when the block ends, in Node versions with `using` declarations (24 and later). Browsers' canvases don't have it.
 
 Canvases have no `toDataURL`, `toBlob` or `convertToBlob`. To save what a context has drawn as an image, read its pixels with `readPixels` and encode them with an image library, such as [sharp](https://sharp.pixelplumbing.com):
