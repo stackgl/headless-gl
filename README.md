@@ -438,10 +438,15 @@ Float textures are built into WebGL2, but rendering to them still needs `EXT_col
 
 After you have your [system dependencies installed](#system-dependencies), do the following:
 
-1. Clone this repo: `git clone git@github.com:stackgl/headless-gl.git`
-1. Switch to the headless gl directory: `cd headless-gl`
-1. Install npm dependencies: `npm install`
-1. Run node-gyp to generate build scripts: `npm run rebuild`
+1. Clone this repo: `git clone https://github.com/stackgl/headless-gl.git`
+1. Switch to its directory: `cd headless-gl`
+1. Give npm a token for GitHub Packages, where the `@stackgl/gl-conformance` dev dependency is hosted. GitHub Packages needs one to install any package, even a public one. Create a personal access token (classic) with the `read:packages` scope, and add it to the `.npmrc` file in your home directory:
+
+   ```
+   //npm.pkg.github.com/:_authToken=<your token>
+   ```
+1. Install the npm dependencies without running headless-gl's own install script, which would download a released prebuilt binary instead of building yours: `npm ci --ignore-scripts`
+1. Build the addon from your checkout: `npm run rebuild`
 
 Once this is done, you should be good to go! A few more things:
 
@@ -449,12 +454,6 @@ Once this is done, you should be good to go! A few more things:
 * On a Unix-like platform, you can do incremental rebuilds by going into the `build/` directory and running `make`. This is **way faster** than running `npm run rebuild` each time you make a change.
 * `webgl.d.ts` holds WebGL declarations copied from TypeScript's DOM types. After updating the `typescript` dev dependency, run `node scripts/webgl-types.js` to copy them again.
 * When you replace the ANGLE libraries in `deps/`, run `node scripts/angle-assets.js <release tag> <folder>` with a new release tag, and commit the updated `src/angle.json` with the libraries. When the change reaches master, the ANGLE release workflow creates that release for source builds to download from.
-
-Note: the `@stackgl/gl-conformance` dev dependency is hosted on GitHub Packages, which needs a token to install any package, even a public one. Create a personal access token (classic) with the `read:packages` scope, and add it to the `.npmrc` file in your home directory:
-
-```
-//npm.pkg.github.com/:_authToken=<your token>
-```
 
 ### Debugging with RenderDoc
 
