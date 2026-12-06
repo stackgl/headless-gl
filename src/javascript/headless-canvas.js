@@ -10,7 +10,7 @@ const CONTEXT_IDS = new Map([['webgl', 'webgl'], ['experimental-webgl', 'webgl']
 function toCanvasSize (value, name) {
   const size = Math.trunc(+value)
   if (!(size >= 0 && size <= Number.MAX_SAFE_INTEGER)) {
-    throw new TypeError(`HeadlessCanvas ${name} must be an integer from 0 to ${Number.MAX_SAFE_INTEGER}, got ${String(value)}.`)
+    throw new TypeError(`HeadlessCanvas ${name} must be a number from 0 to ${Number.MAX_SAFE_INTEGER}, got ${String(value)}.`)
   }
   // Truncating -0.5 gives -0.
   return size + 0
