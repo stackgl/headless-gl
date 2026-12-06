@@ -13,6 +13,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     permissions:
       packages: read
+    env:
+      # GitHub's Linux and Windows runners have no GPU, so test/backend.js checks that failIfMajorPerformanceCaveat counts every renderer there as a CPU renderer. macOS runners have a virtual GPU for Metal.
+      HEADLESS_GL_TEST_NO_GPU: ${{ !startsWith(matrix.os, 'macos') && '1' || '' }}
     strategy:
       fail-fast: false
       matrix:
@@ -79,7 +82,7 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - run: >
-          docker run --rm --init -v "$PWD:/src" -w "/src" node:${{ matrix.node-version }}-alpine sh -c
+          docker run --rm --init -e HEADLESS_GL_TEST_NO_GPU=1 -v "$PWD:/src" -w "/src" node:${{ matrix.node-version }}-alpine sh -c
           'apk add --no-cache build-base python3 libx11 mesa-gl mesa-dri-gallium xvfb-run &&
           npm run rebuild &&
           xvfb-run npm test &&

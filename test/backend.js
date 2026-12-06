@@ -17,6 +17,9 @@ const RENDERERS = {
 // The renderers that render on the CPU, which failIfMajorPerformanceCaveat refuses.
 const CPU_RENDERERS = /llvmpipe|softpipe|SwiftShader|Microsoft Basic Render Driver|Apple Software Renderer/i
 
+// CI sets HEADLESS_GL_TEST_NO_GPU on runners without a GPU, where every backend renders on the CPU. There, the tests check that CPU_RENDERERS knows each renderer's name, rather than taking its word for which ones are on the CPU.
+const NO_GPU = !!process.env.HEADLESS_GL_TEST_NO_GPU
+
 // A backend that this OS never has.
 const UNAVAILABLE = process.platform === 'darwin' ? 'd3d11' : 'metal'
 
@@ -190,6 +193,9 @@ tape('backend: failIfMajorPerformanceCaveat refuses a backend that renders on th
     }
     const name = renderer(gl)
     destroy(gl)
+    if (NO_GPU) {
+      t.match(name, CPU_RENDERERS, `${backend} renders on the CPU on this machine without a GPU, so its renderer should count as a CPU renderer: ${name}`)
+    }
     if (!CPU_RENDERERS.test(name)) {
       let withCaveat
       try {
@@ -232,6 +238,7 @@ tape('backend: \'auto\' with failIfMajorPerformanceCaveat skips the backends tha
     return
   }
   t.doesNotMatch(renderer(gl), CPU_RENDERERS, `or gives a context that doesn't: ${renderer(gl)}`)
+  t.notOk(NO_GPU, 'which can\'t happen on a machine without a GPU')
   destroy(gl)
   t.end()
 })
