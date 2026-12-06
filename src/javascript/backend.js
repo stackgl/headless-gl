@@ -117,4 +117,19 @@ function backendsToTry (backend) {
   return [backend]
 }
 
-module.exports = { BACKENDS, requestedBackend, backendsToTry, supportedBackendsMessage }
+// Calls create, which creates a context on backend, with what the Vulkan loader needs to find SwiftShader on Windows.
+// There, ANGLE sets VK_ICD_FILENAMES to the folder and the relative path .\vk_swiftshader_icd.json. The loader opens that as an extended-length path, in which Windows doesn't resolve '.', so it can't open the manifest. VK_DRIVER_FILES takes precedence over VK_ICD_FILENAMES, so it's set to the manifest's full path while the context is created, unless it's set already, and then removed. The loader only reads it when ANGLE first sets up the backend's display.
+function withSwiftShaderDriverFiles (backend, create) {
+  const folder = getAddonFolder()
+  if (backend !== 'swiftshader' || process.platform !== 'win32' || !folder || process.env.VK_DRIVER_FILES !== undefined) {
+    return create()
+  }
+  process.env.VK_DRIVER_FILES = path.join(folder, 'vk_swiftshader_icd.json')
+  try {
+    return create()
+  } finally {
+    delete process.env.VK_DRIVER_FILES
+  }
+}
+
+module.exports = { BACKENDS, requestedBackend, backendsToTry, supportedBackendsMessage, withSwiftShaderDriverFiles }

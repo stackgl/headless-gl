@@ -1,5 +1,5 @@
 const bits = require('bit-twiddle')
-const { backendsToTry, supportedBackendsMessage } = require('./backend')
+const { backendsToTry, supportedBackendsMessage, withSwiftShaderDriverFiles } = require('./backend')
 const { NativeWebGLRenderingContext } = require('./native-gl')
 const { WebGLContextAttributes } = require('./webgl-context-attributes')
 const { WebGLRenderingContextHelper, wrapContext } = require('./webgl-rendering-context')
@@ -52,7 +52,7 @@ function createNativeContext (canvas, contextType, failIfMajorPerformanceCaveat)
   for (const backend of backends) {
     let ctx
     try {
-      ctx = new WebGLRenderingContextHelper(contextType, backend)
+      ctx = withSwiftShaderDriverFiles(backend, () => new WebGLRenderingContextHelper(contextType, backend))
     } catch (error) {
       failures.push({ backend, message: error.message })
       continue

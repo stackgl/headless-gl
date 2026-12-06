@@ -271,7 +271,7 @@ gl.getParameter(info.UNMASKED_RENDERER_WEBGL)
 
 Contexts on different backends work side by side in one process.
 
-Builds for macOS and Windows don't include SwiftShader, but copying its files next to the addon, in `build/Release`, adds it: `libvk_swiftshader.dylib` and `vk_swiftshader_icd.json` on macOS, and `vk_swiftshader.dll`, `vk_swiftshader_icd.json` and `vulkan-1.dll` on Windows, which is untested. Electron ships them. Rebuilding or reinstalling headless-gl replaces `build/Release`, so copy them again afterwards.
+Builds for macOS and Windows don't include SwiftShader, but copying its files next to the addon, in `build/Release`, adds it: `libvk_swiftshader.dylib` and `vk_swiftshader_icd.json` on macOS, and `vk_swiftshader.dll`, `vk_swiftshader_icd.json` and `vulkan-1.dll` on Windows. Electron ships them. On Windows, headless-gl sets `VK_DRIVER_FILES` to the manifest's full path while it creates a SwiftShader context, unless it's set already, since the Vulkan loader can't open the path that ANGLE gives it. Rebuilding or reinstalling headless-gl replaces `build/Release`, so copy them again afterwards.
 
 #### The `'opengles'` backend
 
