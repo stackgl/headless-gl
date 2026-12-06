@@ -300,7 +300,7 @@ In most cases installing `headless-gl` from npm should just work. However, if yo
 
 Prebuilt binaries (arm64 and x64) need macOS 12 or later, and nothing else. To build from source, install [Python 3](https://www.python.org/) and the [Xcode](https://developer.apple.com/xcode/) Command Line Tools, with `xcode-select --install`.
 
-#### Ubuntu/Debian
+#### Linux (glibc)
 
 Prebuilt binaries for glibc 2.34 and later (x64 and arm64), such as Debian 12, Ubuntu 22.04, RHEL 9 and Amazon Linux 2023, need these libraries at runtime:
 
