@@ -30,7 +30,7 @@ On Linux, also install the X11 client libraries, which ANGLE needs even when it 
 
 macOS and Windows need nothing else.
 
-npm 12 and later don't run the install scripts of dependencies you haven't approved, and `gl` uses its install script to download a prebuilt binary or build one from source. If `require('gl')` fails with "Could not locate the bindings file", approve the script and rebuild:
+npm 12 and later don't run the install scripts of dependencies you haven't approved, and `gl` uses its install script to download a prebuilt binary or build one from source. If loading `gl` fails with "Could not locate the bindings file", approve the script and rebuild:
 
 ```
 npm install-scripts approve --no-allow-scripts-pin gl
@@ -74,12 +74,14 @@ console.log(pixel) // Uint8Array(4) [ 255, 0, 0, 255 ]
 * For libraries that take a canvas, such as three.js, use [`createCanvas`](#canvases).
 * To save what you've drawn as an image, see the [sharp example](#canvases) under Canvases.
 
+The examples in this README are ES modules, so put them in a `.mjs` file, or in a package whose `package.json` has `"type": "module"`. In CommonJS, `const createGL = require('gl')` loads the same function, with the other exports, such as `createCanvas`, as its properties.
+
 ## API
 
 `headless-gl` exports a function which you can use to create a WebGL context with the given context attributes, and [`createCanvas`](#canvases), which creates a canvas whose `getContext` creates one, as in browsers:
 
 ```javascript
-const createGL = require('gl')
+import createGL from 'gl'
 
 const gl = createGL(width, height)
 ```
@@ -100,8 +102,7 @@ Every context has a `canvas`, as in browsers, which [Canvases](#canvases) descri
 The function also has `WebGLRenderingContext` and `WebGL2RenderingContext` properties, the classes of the contexts it creates, which you can also import by name. Use them with `instanceof` to check a context's version:
 
 ```javascript
-const { WebGL2RenderingContext } = require('gl')
-// or: import createGL, { WebGL2RenderingContext } from 'gl'
+import { WebGL2RenderingContext } from 'gl'
 
 gl instanceof WebGL2RenderingContext
 ```
@@ -113,8 +114,7 @@ They can't be constructed directly.
 `createCanvas(width, height, options)` creates a canvas without a context, for code that calls `getContext` itself, as code written for browsers, and libraries that expect a browser's canvas, do. `options` is optional, and its `backend` property chooses what renders the context, as [Backends](#backends) describes:
 
 ```javascript
-const { createCanvas } = require('gl')
-// or: import { createCanvas } from 'gl'
+import { createCanvas } from 'gl'
 
 const canvas = createCanvas(256, 256)
 const gl = canvas.getContext('webgl2', { alpha: false })
@@ -179,8 +179,10 @@ It sets the canvas's size, like setting `gl.canvas.width` and `gl.canvas.height`
 ##### Example
 
 ```javascript
-const assert = require('assert')
-const gl = require('gl')(10, 10)
+import assert from 'node:assert'
+import createGL from 'gl'
+
+const gl = createGL(10, 10)
 assert(gl.drawingBufferHeight === 10 && gl.drawingBufferWidth === 10)
 
 const ext = gl.getExtension('STACKGL_resize_drawingbuffer')
@@ -211,7 +213,9 @@ For long-running jobs, garbage collection of contexts is often not fast enough. 
 ##### Example
 
 ```javascript
-const gl = require('gl')(10, 10)
+import createGL from 'gl'
+
+const gl = createGL(10, 10)
 
 const ext = gl.getExtension('STACKGL_destroy_context')
 ext.destroy()
