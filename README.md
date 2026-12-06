@@ -304,6 +304,16 @@ It's in beta: `'auto'` never chooses it, and our CI doesn't test it. On llvmpipe
 
 It hasn't been tested with NVIDIA's driver.
 
+## Limitations
+
+* **No context loss.** There's no `WEBGL_lose_context`, so `isContextLost()` always returns `false`, and `webglcontextlost` never fires. To free a context, use [`STACKGL_destroy_context`](#stackgl_destroy_context).
+* **No 2D context.** `getContext('2d')` returns `null`. For 2D drawing, use a library such as [node-canvas](https://github.com/Automattic/node-canvas), whose canvases headless-gl can upload as textures.
+* **No antialiasing.** The `antialias` attribute is ignored. In WebGL2, you can draw into a multisampled renderbuffer and resolve it into the drawing buffer with `blitFramebuffer`. The renderbuffer's format has to match the drawing buffer's: `RGBA8`, or `RGB8` with `alpha: false`.
+* **No image export.** Canvases have no `toDataURL` or `toBlob`. Read the pixels and encode them, as [Canvases](#canvases) shows.
+* **No `<img>` or `<video>` elements.** Texture uploads take pixel data, as the [FAQ](#how-are-img-and-video-elements-implemented) describes.
+* **One thread per process.** `gl` works only in the first thread that loads it.
+* **WebGL2 conformance.** WebGL2 hasn't been tested against the official [WebGL 2.0 conformance suite](https://www.khronos.org/registry/webgl/conformance-suites/2.0.0/webgl-conformance-tests.html) yet.
+
 ## System dependencies
 
 In most cases installing `headless-gl` from npm should just work. However, if you run into problems you might need to adjust your system configuration and make sure all your dependencies are up to date. For general information on building native modules, see the [`node-gyp`](https://github.com/nodejs/node-gyp) documentation.
