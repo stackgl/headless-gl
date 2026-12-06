@@ -332,7 +332,7 @@ To build from source, install [Python 3](https://www.python.org/) and [Visual St
 
 ### How can I use headless-gl with a continuous integration service?
 
-`headless-gl` should work out of the box, as it does on GitHub Actions' Linux, macOS and Windows runners. On Linux without an X server, it renders with SwiftShader. To test on Linux's OpenGL backend instead, run under Xvfb with Mesa, as described [below](#how-can-headless-gl-be-used-on-a-headless-linux-machine). For an example, see the [`ci` workflow](https://github.com/stackgl/headless-gl/blob/master/.github/workflows/ci.yml), which runs this repository's tests on GitHub Actions on both backends.
+`headless-gl` should work out of the box, as it does on GitHub Actions' Linux, macOS and Windows runners. On Linux without an X server, it renders with SwiftShader. To test on Linux's OpenGL backend instead, run under Xvfb with Mesa, as described [below](#how-can-headless-gl-be-used-on-a-headless-linux-machine). For an example, see the [`ci` workflow](https://github.com/stackgl/headless-gl/blob/master/.github/workflows/ci.yml), which runs this repository's tests on GitHub Actions: with OpenGL under Xvfb and with SwiftShader on Linux, with Metal and OpenGL on macOS, and with Direct3D 11 on Windows.
 
 ### How can `headless-gl` be used on a headless Linux machine?
 
