@@ -184,8 +184,10 @@ for (const webgl2 of [false, true]) {
   tape(`compressed textures: WebGL${webgl2 ? 2 : 1} EXT_texture_compression_bptc`, function (t) {
     const gl = createContext(1, 1, {}, { contextType: webgl2 ? 'webgl2' : 'webgl' })
     const ext = gl.getExtension('EXT_texture_compression_bptc')
-    if (!ext && process.platform === 'darwin') {
-      t.skip('ANGLE\'s OpenGL backend on macOS has no BPTC textures')
+    // Apple's OpenGL, which ANGLE's OpenGL backend uses on macOS, has no BPTC textures. Metal has them, so the test runs there.
+    const debugInfo = gl.getExtension('WEBGL_debug_renderer_info')
+    if (!ext && process.platform === 'darwin' && /OpenGL/.test(gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL))) {
+      t.skip('Apple\'s OpenGL has no BPTC textures')
       gl.getExtension('STACKGL_destroy_context').destroy()
       t.end()
       return
