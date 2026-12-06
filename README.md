@@ -215,7 +215,7 @@ interface STACKGL_destroy_context {
 ```
 
 ##### `gl.getExtension('STACKGL_destroy_context').destroy()`
-Immediately destroys the context and all associated resources.
+Immediately destroys the context and all associated resources. After that, the methods that reach the GPU throw an `Error` ("Invalid GL context"), and so does calling `destroy()` again, while `isContextLost()` still returns `false`. A canvas's `[Symbol.dispose]()` destroys its context the same way.
 
 ### WebGL2
 
