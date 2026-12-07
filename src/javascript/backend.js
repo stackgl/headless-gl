@@ -132,4 +132,4 @@ function withSwiftShaderDriverFiles (backend, create) {
   }
 }
 
-module.exports = { BACKENDS, requestedBackend, backendsToTry, supportedBackendsMessage, withSwiftShaderDriverFiles }
+module.exports = { BACKENDS, requestedBackend, backendsToTry, withSwiftShaderDriverFiles }

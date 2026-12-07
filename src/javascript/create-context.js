@@ -1,5 +1,5 @@
 const bits = require('bit-twiddle')
-const { backendsToTry, supportedBackendsMessage, withSwiftShaderDriverFiles } = require('./backend')
+const { backendsToTry, withSwiftShaderDriverFiles } = require('./backend')
 const { NativeWebGLRenderingContext } = require('./native-gl')
 const { WebGLContextAttributes } = require('./webgl-context-attributes')
 const { WebGLRenderingContextHelper, wrapContext } = require('./webgl-rendering-context')
@@ -69,19 +69,18 @@ function createNativeContext (canvas, contextType, failIfMajorPerformanceCaveat)
       }
       if (CPU_RENDERERS.test(renderer)) {
         ctx.destroy()
-        failures.push({ backend, message: `Error creating WebGLContext: The ${backend} backend renders on the CPU here, with ${renderer}, and failIfMajorPerformanceCaveat is true.`, refused: true })
+        failures.push({ backend, message: `Error creating WebGLContext: The ${backend} backend renders on the CPU here, with ${renderer}, and failIfMajorPerformanceCaveat is true.` })
         continue
       }
     }
     return ctx
   }
-  // The list of the backends this build supports only helps when a backend failed for another reason than failIfMajorPerformanceCaveat.
-  const supported = failures.every(failure => failure.refused) ? '' : ` ${supportedBackendsMessage()}`
+  // backendsToTry has already ruled out the backends that aren't available here, and its error lists the ones that are, so these failures come from the system, such as an X server that can't be used, and their messages say why.
   if (failures.length === 1) {
-    throw creationError(`${failures[0].message}${supported}`)
+    throw creationError(failures[0].message)
   }
   const reasons = failures.map(({ backend, message }) => `${backend}: ${message.replace(/^Error creating WebGLContext: /, '')}`)
-  throw creationError(`Error creating WebGLContext on any backend. ${reasons.join(' ')}${supported}`)
+  throw creationError(`Error creating WebGLContext on any backend. ${reasons.join(' ')}`)
 }
 
 // Creates a context of the type contextType names, 'webgl' or 'webgl2', with a drawing buffer of the canvas's size, at least 1x1 and no larger than the GPU allows, on the canvas's backend, and makes it the canvas's context.
