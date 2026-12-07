@@ -57,7 +57,7 @@ function main () {
   utils.bufferToFile(gl, width, height, filename)
   log.info(__line, 'finished rendering ' + filename)
 
-  gl.destroy()
+  gl.getExtension('STACKGL_destroy_context').destroy()
 }
 
 main()

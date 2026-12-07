@@ -1,47 +1,31 @@
 /* globals  __stack */
 
-const log4js = require('log4js')
-// var path = require('path')
-
-function getLogger (category, level) {
-  if (level == null) {
-    level = 'INFO'
-  }
-
-  log4js.configure({
-    appenders: {
-      console: {
-        type: 'console'
-      }
-    },
-    categories: {
-      default: {
-        appenders: ['console'],
-        level
-      }
-    }
-  })
-
-  return log4js.getLogger(category)
-}
+// Logs a line with its level, file, and line number to the console, when its level is at least the Log's.
+const LEVELS = ['DEBUG', 'INFO', 'WARN', 'ERROR']
 
 function Log (filename, level) {
-  this.log = getLogger('', level)
   this.filename = filename
+  this.level = LEVELS.indexOf(String(level || 'INFO').toUpperCase())
+}
+
+function write (log, level, line, text) {
+  if (LEVELS.indexOf(level) >= log.level) {
+    console.log(`[${level}] (${log.filename}:${line}) ${text}`)
+  }
 }
 
 Log.prototype = {
   error: function (line, text) {
-    this.log.error('(' + this.filename + ':' + line + ') ' + text)
+    write(this, 'ERROR', line, text)
   },
   info: function (line, text) {
-    this.log.info('(' + this.filename + ':' + line + ') ' + text)
+    write(this, 'INFO', line, text)
   },
   warn: function (line, text) {
-    this.log.warn('(' + this.filename + ':' + line + ') ' + text)
+    write(this, 'WARN', line, text)
   },
   debug: function (line, text) {
-    this.log.debug('(' + this.filename + ':' + line + ') ' + text)
+    write(this, 'DEBUG', line, text)
   }
 }
 
