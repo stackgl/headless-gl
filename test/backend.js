@@ -5,6 +5,7 @@ const path = require('path')
 const tape = require('tape')
 const createContext = require('../index')
 const { createCanvas, HeadlessCanvas } = createContext
+const { WebGLRenderingContextHelper } = require('../src/javascript/webgl-rendering-context')
 
 const RENDERERS = {
   opengl: /OpenGL/,
@@ -167,6 +168,18 @@ tape('backend: \'auto\' tries the system backend first', function (t) {
   t.match(renderer(gl), expected, renderer(gl))
   t.doesNotMatch(renderer(gl), RENDERERS.opengles, 'and not the beta opengles')
   destroy(gl)
+  t.end()
+})
+
+tape('backend: when ANGLE can\'t set up a backend, the error gives ANGLE\'s reason', function (t) {
+  // createGL never asks ANGLE for a backend that this OS doesn't have, so this asks the native context for one directly. ANGLE rejects it, and says why through EGL_KHR_debug.
+  try {
+    // eslint-disable-next-line no-new
+    new WebGLRenderingContextHelper('webgl', UNAVAILABLE)
+    t.fail('the native context should throw')
+  } catch (error) {
+    t.ok(/^Error creating WebGLContext: Error (retrieving|initializing) the \w+ display: .+ \(EGL error 0x[0-9A-F]+\)\.$/.test(error.message), `the native context throws with ANGLE's reason before the EGL error code: ${error.message}`)
+  }
   t.end()
 })
 

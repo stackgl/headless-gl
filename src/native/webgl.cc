@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <bit>
+#include <cctype>
 #include <cmath>
 #include <cstring>
 #include <fstream>
@@ -258,9 +259,30 @@ static bool GetBackendDisplayAttributes(const std::string &backend,
   return true;
 }
 
-static std::string EGLErrorString() {
+// The last message ANGLE gave through EGL_KHR_debug on this thread, which says why an EGL call failed, such as "Could not open the default X display."
+// The EGL error code alone doesn't, and ANGLE otherwise only prints the message to stderr.
+static thread_local std::string lastEGLMessage;
+
+static void EGLAPIENTRY RecordEGLMessage(EGLenum error, const char *command, EGLint messageType,
+                                         EGLLabelKHR threadLabel, EGLLabelKHR objectLabel,
+                                         const char *message) {
+  lastEGLMessage = message ? message : "";
+}
+
+// Describes a failed EGL call with what failed, ANGLE's message about it when it gave one, and the EGL error code.
+// lastEGLMessage is cleared before each call whose failure this describes, so the message is that call's.
+static std::string EGLFailure(const std::string &what) {
+  std::string detail = lastEGLMessage;
+  while (!detail.empty() &&
+         (detail.back() == '.' || std::isspace(static_cast<unsigned char>(detail.back())))) {
+    detail.pop_back();
+  }
   std::ostringstream message;
-  message << "EGL error 0x" << std::hex << std::uppercase << eglGetError();
+  message << what;
+  if (!detail.empty()) {
+    message << ": " << detail;
+  }
+  message << " (EGL error 0x" << std::hex << std::uppercase << eglGetError() << ").";
   return message.str();
 }
 
@@ -273,6 +295,7 @@ static EGLDisplay GetDisplay(const std::string &backend, std::string &errorMessa
   }
 
   EGLDisplay display;
+  lastEGLMessage.clear();
   if (backend.empty()) {
     display = eglGetDisplay(EGL_DEFAULT_DISPLAY);
   } else {
@@ -287,11 +310,12 @@ static EGLDisplay GetDisplay(const std::string &backend, std::string &errorMessa
   std::string displayName =
       backend.empty() ? "the EGL default display" : "the " + backend + " display";
   if (display == EGL_NO_DISPLAY) {
-    errorMessage = "Error retrieving " + displayName + " (" + EGLErrorString() + ").";
+    errorMessage = EGLFailure("Error retrieving " + displayName);
     return EGL_NO_DISPLAY;
   }
+  lastEGLMessage.clear();
   if (!eglInitialize(display, NULL, NULL)) {
-    errorMessage = "Error initializing " + displayName + " (" + EGLErrorString() + ").";
+    errorMessage = EGLFailure("Error initializing " + displayName);
     return EGL_NO_DISPLAY;
   }
 
@@ -330,13 +354,13 @@ WebGLRenderingContext::WebGLRenderingContext(bool createWebGL2Context, const std
     // libEGL loads libGLESv2 on first use and crashes if that fails, for example when a library that libGLESv2 needs isn't installed.
     // Loading it here first turns that into an error.
     if (!glesLibrary.open("libGLESv2")) {
-      errorMessage = "Error opening ANGLE shared library: " + glesLibrary.getError();
+      errorMessage = "Error opening ANGLE shared library: " + glesLibrary.getError() + ".";
       state = GLCONTEXT_STATE_ERROR;
       return;
     }
 
     if (!eglLibrary.open("libEGL")) {
-      errorMessage = "Error opening ANGLE shared library: " + eglLibrary.getError();
+      errorMessage = "Error opening ANGLE shared library: " + eglLibrary.getError() + ".";
       state = GLCONTEXT_STATE_ERROR;
       return;
     }
@@ -348,6 +372,11 @@ WebGLRenderingContext::WebGLRenderingContext(bool createWebGL2Context, const std
       return;
     }
     ::LoadEGL(getProcAddress);
+
+    // ANGLE says why an EGL call failed only through EGL_KHR_debug, so the errors here include it.
+    if (eglDebugMessageControlKHR) {
+      eglDebugMessageControlKHR(RecordEGLMessage, nullptr);
+    }
   }
 
   display = GetDisplay(backend, errorMessage);
@@ -376,8 +405,16 @@ WebGLRenderingContext::WebGLRenderingContext(bool createWebGL2Context, const std
                           renderableTypeBit,
                           EGL_NONE};
   EGLint num_config;
-  if (!eglChooseConfig(display, attrib_list, &config, 1, &num_config) || num_config != 1) {
-    errorMessage = "Error choosing EGL config.";
+  lastEGLMessage.clear();
+  if (!eglChooseConfig(display, attrib_list, &config, 1, &num_config)) {
+    errorMessage = EGLFailure("Error choosing EGL config");
+    state = GLCONTEXT_STATE_ERROR;
+    return;
+  }
+  if (num_config != 1) {
+    errorMessage = std::string("Error choosing EGL config: none supports OpenGL ES ") +
+                   (createWebGL2Context ? "3" : "2") +
+                   " with 8-bit color, 24-bit depth and 8-bit stencil.";
     state = GLCONTEXT_STATE_ERROR;
     return;
   }
@@ -392,26 +429,29 @@ WebGLRenderingContext::WebGLRenderingContext(bool createWebGL2Context, const std
                              EGL_ROBUST_RESOURCE_INITIALIZATION_ANGLE,
                              EGL_TRUE,
                              EGL_NONE};
+  lastEGLMessage.clear();
   context = eglCreateContext(display, config, EGL_NO_CONTEXT, contextAttribs);
   if (context == EGL_NO_CONTEXT) {
-    errorMessage = "Error creating EGL context.";
+    errorMessage = EGLFailure("Error creating EGL context");
     state = GLCONTEXT_STATE_ERROR;
     return;
   }
 
   // The context draws into the drawing buffer that the JavaScript allocates, a framebuffer, so this surface only needs to exist.
   EGLint surfaceAttribs[] = {EGL_WIDTH, 1, EGL_HEIGHT, 1, EGL_NONE};
+  lastEGLMessage.clear();
   surface = eglCreatePbufferSurface(display, config, surfaceAttribs);
   if (surface == EGL_NO_SURFACE) {
-    errorMessage = "Error creating EGL surface.";
+    errorMessage = EGLFailure("Error creating EGL surface");
     eglDestroyContext(display, context);
     state = GLCONTEXT_STATE_ERROR;
     return;
   }
 
   // Set active
+  lastEGLMessage.clear();
   if (!eglMakeCurrent(display, surface, surface, context)) {
-    errorMessage = "Error making context current.";
+    errorMessage = EGLFailure("Error making context current");
     eglDestroySurface(display, surface);
     eglDestroyContext(display, context);
     state = GLCONTEXT_STATE_ERROR;
