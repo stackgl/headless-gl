@@ -125,6 +125,31 @@ std::optional<std::span<T>> GetArrayBufferViewContentsOrThrow(v8::Local<v8::Valu
   return GetArrayBufferViewContents<T>(value);
 }
 
+// Sets a uniform, or an array of them, from info[1], a Uint32Array of vectors with size components each, as the uniform[1234]uiv methods do.
+// setter is the matching ANGLE entry point, such as glUniform2uiv. ANGLE's entry points are function pointers loaded at run time, so they're arguments here, not template parameters.
+void SetUniformUiv(Nan::NAN_METHOD_ARGS_TYPE info, const char *method, GLsizei size,
+                   void(GL_APIENTRYP setter)(GLint, GLsizei, const GLuint *)) {
+  GLint location = Nan::To<int32_t>(info[0]).ToChecked();
+  auto data = GetArrayBufferViewContentsOrThrow<GLuint>(info[1], method);
+  if (!data) {
+    return;
+  }
+  setter(location, data->size() / size, data->data());
+}
+
+// Sets a matrix uniform, or an array of them, from info[2], a Float32Array of matrices with size values each, as the uniformMatrix*fv methods do.
+// setter is the matching ANGLE entry point, as for SetUniformUiv.
+void SetUniformMatrices(Nan::NAN_METHOD_ARGS_TYPE info, const char *method, GLsizei size,
+                        void(GL_APIENTRYP setter)(GLint, GLsizei, GLboolean, const GLfloat *)) {
+  GLint location = Nan::To<int32_t>(info[0]).ToChecked();
+  GLboolean transpose = Nan::To<bool>(info[1]).ToChecked();
+  auto data = GetArrayBufferViewContentsOrThrow<GLfloat>(info[2], method);
+  if (!data) {
+    return;
+  }
+  setter(location, data->size() / size, transpose, data->data());
+}
+
 // Returns the sized 32-bit floating point format for an unsized format such as GL_RGBA.
 GLenum SizeFloatingPointFormat(GLenum format) {
   switch (format) {
@@ -929,32 +954,17 @@ GL_METHOD(DrawArrays) {
 
 GL_METHOD(UniformMatrix2fv) {
   GL_BOILERPLATE;
-
-  GLint location = Nan::To<int32_t>(info[0]).ToChecked();
-  GLboolean transpose = (Nan::To<bool>(info[1]).ToChecked());
-  std::span<GLfloat> data = GetArrayBufferViewContents<GLfloat>(info[2]);
-
-  glUniformMatrix2fv(location, data.size() / 4, transpose, data.data());
+  SetUniformMatrices(info, "UniformMatrix2fv", 4, glUniformMatrix2fv);
 }
 
 GL_METHOD(UniformMatrix3fv) {
   GL_BOILERPLATE;
-
-  GLint location = Nan::To<int32_t>(info[0]).ToChecked();
-  GLboolean transpose = (Nan::To<bool>(info[1]).ToChecked());
-  std::span<GLfloat> data = GetArrayBufferViewContents<GLfloat>(info[2]);
-
-  glUniformMatrix3fv(location, data.size() / 9, transpose, data.data());
+  SetUniformMatrices(info, "UniformMatrix3fv", 9, glUniformMatrix3fv);
 }
 
 GL_METHOD(UniformMatrix4fv) {
   GL_BOILERPLATE;
-
-  GLint location = Nan::To<int32_t>(info[0]).ToChecked();
-  GLboolean transpose = (Nan::To<bool>(info[1]).ToChecked());
-  std::span<GLfloat> data = GetArrayBufferViewContents<GLfloat>(info[2]);
-
-  glUniformMatrix4fv(location, data.size() / 16, transpose, data.data());
+  SetUniformMatrices(info, "UniformMatrix4fv", 16, glUniformMatrix4fv);
 }
 
 GL_METHOD(GenerateMipmap) {
@@ -3145,118 +3155,52 @@ GL_METHOD(Uniform4ui) {
 
 GL_METHOD(Uniform1uiv) {
   GL_BOILERPLATE;
-  GLuint location = Nan::To<uint32_t>(info[0]).ToChecked();
-  auto data = GetArrayBufferViewContentsOrThrow<GLuint>(info[1], "Uniform1uiv");
-  if (!data) {
-    return;
-  }
-  GLsizei count = data->size();
-  glUniform1uiv(location, count, data->data());
+  SetUniformUiv(info, "Uniform1uiv", 1, glUniform1uiv);
 }
 
 GL_METHOD(Uniform2uiv) {
   GL_BOILERPLATE;
-  GLuint location = Nan::To<uint32_t>(info[0]).ToChecked();
-  auto data = GetArrayBufferViewContentsOrThrow<GLuint>(info[1], "Uniform2uiv");
-  if (!data) {
-    return;
-  }
-  GLsizei count = data->size() / 2;
-  glUniform2uiv(location, count, data->data());
+  SetUniformUiv(info, "Uniform2uiv", 2, glUniform2uiv);
 }
 
 GL_METHOD(Uniform3uiv) {
   GL_BOILERPLATE;
-  GLuint location = Nan::To<uint32_t>(info[0]).ToChecked();
-  auto data = GetArrayBufferViewContentsOrThrow<GLuint>(info[1], "Uniform3uiv");
-  if (!data) {
-    return;
-  }
-  GLsizei count = data->size() / 3;
-  glUniform3uiv(location, count, data->data());
+  SetUniformUiv(info, "Uniform3uiv", 3, glUniform3uiv);
 }
 
 GL_METHOD(Uniform4uiv) {
   GL_BOILERPLATE;
-  GLuint location = Nan::To<uint32_t>(info[0]).ToChecked();
-  auto data = GetArrayBufferViewContentsOrThrow<GLuint>(info[1], "Uniform4uiv");
-  if (!data) {
-    return;
-  }
-  GLsizei count = data->size() / 4;
-  glUniform4uiv(location, count, data->data());
+  SetUniformUiv(info, "Uniform4uiv", 4, glUniform4uiv);
 }
 
 GL_METHOD(UniformMatrix3x2fv) {
   GL_BOILERPLATE;
-  GLuint location = Nan::To<uint32_t>(info[0]).ToChecked();
-  GLboolean transpose = Nan::To<bool>(info[1]).ToChecked();
-  auto data = GetArrayBufferViewContentsOrThrow<GLfloat>(info[2], "UniformMatrix3x2fv");
-  if (!data) {
-    return;
-  }
-  GLsizei count = data->size() / 6;
-  glUniformMatrix3x2fv(location, count, transpose, data->data());
+  SetUniformMatrices(info, "UniformMatrix3x2fv", 6, glUniformMatrix3x2fv);
 }
 
 GL_METHOD(UniformMatrix4x2fv) {
   GL_BOILERPLATE;
-  GLuint location = Nan::To<uint32_t>(info[0]).ToChecked();
-  GLboolean transpose = Nan::To<bool>(info[1]).ToChecked();
-  auto data = GetArrayBufferViewContentsOrThrow<GLfloat>(info[2], "UniformMatrix4x2fv");
-  if (!data) {
-    return;
-  }
-  GLsizei count = data->size() / 8;
-  glUniformMatrix4x2fv(location, count, transpose, data->data());
+  SetUniformMatrices(info, "UniformMatrix4x2fv", 8, glUniformMatrix4x2fv);
 }
 
 GL_METHOD(UniformMatrix2x3fv) {
   GL_BOILERPLATE;
-  GLuint location = Nan::To<uint32_t>(info[0]).ToChecked();
-  GLboolean transpose = Nan::To<bool>(info[1]).ToChecked();
-  auto data = GetArrayBufferViewContentsOrThrow<GLfloat>(info[2], "UniformMatrix2x3fv");
-  if (!data) {
-    return;
-  }
-  GLsizei count = data->size() / 6;
-  glUniformMatrix2x3fv(location, count, transpose, data->data());
+  SetUniformMatrices(info, "UniformMatrix2x3fv", 6, glUniformMatrix2x3fv);
 }
 
 GL_METHOD(UniformMatrix4x3fv) {
   GL_BOILERPLATE;
-  GLuint location = Nan::To<uint32_t>(info[0]).ToChecked();
-  GLboolean transpose = Nan::To<bool>(info[1]).ToChecked();
-  auto data = GetArrayBufferViewContentsOrThrow<GLfloat>(info[2], "UniformMatrix4x3fv");
-  if (!data) {
-    return;
-  }
-  GLsizei count = data->size() / 12;
-  glUniformMatrix4x3fv(location, count, transpose, data->data());
+  SetUniformMatrices(info, "UniformMatrix4x3fv", 12, glUniformMatrix4x3fv);
 }
 
 GL_METHOD(UniformMatrix2x4fv) {
   GL_BOILERPLATE;
-  GLuint location = Nan::To<uint32_t>(info[0]).ToChecked();
-  GLboolean transpose = Nan::To<bool>(info[1]).ToChecked();
-  auto data = GetArrayBufferViewContentsOrThrow<GLfloat>(info[2], "UniformMatrix2x4fv");
-  if (!data) {
-    return;
-  }
-  GLsizei count = data->size() / 8;
-  glUniformMatrix2x4fv(location, count, transpose, data->data());
+  SetUniformMatrices(info, "UniformMatrix2x4fv", 8, glUniformMatrix2x4fv);
 }
 
 GL_METHOD(UniformMatrix3x4fv) {
   GL_BOILERPLATE;
-  GLuint location = Nan::To<uint32_t>(info[0]).ToChecked();
-  GLboolean transpose = Nan::To<bool>(info[1]).ToChecked();
-  auto data = GetArrayBufferViewContentsOrThrow<GLfloat>(info[2], "UniformMatrix3x4fv");
-  if (!data) {
-    return;
-  }
-  GLsizei count = data->size() / 12;
-  glUniformMatrix3x4fv(location, count, transpose, data->data());
+  SetUniformMatrices(info, "UniformMatrix3x4fv", 12, glUniformMatrix3x4fv);
 }
 
 GL_METHOD(VertexAttribI4i) {
