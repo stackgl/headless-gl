@@ -41,6 +41,8 @@ Without `--no-allow-scripts-pin`, the approval only covers the installed version
 
 Prebuilt binaries are generally available for LTS Node.js versions (e.g. 22, 24, 26) until they reach EOL. If your system is not supported, then please see the [system dependencies](#system-dependencies) section on how to configure your build environment. Patches to improve support are always welcome!
 
+To build from source even where a prebuilt binary exists, set the environment variable `npm_config_build_from_source` to `gl` when installing or rebuilding it, for example `npm_config_build_from_source=gl npm rebuild gl`. Setting it to `true` instead also builds from source any other dependency that downloads prebuilt binaries the same way.
+
 When `gl` builds from source, it downloads the ANGLE libraries for your platform from this repository's [GitHub releases](https://github.com/stackgl/headless-gl/releases), since the npm package doesn't include them. To build without access to GitHub, set `HEADLESS_GL_ANGLE_MIRROR` to a URL or a local folder with the same `.gz` files.
 
 ## Supported platforms and Node.js versions
