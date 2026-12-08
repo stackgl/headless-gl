@@ -4,7 +4,10 @@ const childProcess = require('child_process')
 const path = require('path')
 const tape = require('tape')
 
-tape('getExtension: unsupported extensions return null without printing anything', function (t) {
+// In Electron on macOS, Electron's framework and gl's libGLESv2 both contain ANGLE, so the Objective-C runtime warns on stderr about the duplicate class ANGLESwapCGLLayer when the child process loads gl, and these tests, which expect nothing else there, are skipped.
+const skip = !!process.versions.electron && process.platform === 'darwin'
+
+tape('getExtension: unsupported extensions return null without printing anything', { skip }, function (t) {
   // The native side prints with printf, which a test in this process can't capture, so run the calls in a child process.
   const script = `
     const createContext = require(${JSON.stringify(path.join(__dirname, '..', 'index'))})
@@ -23,7 +26,7 @@ tape('getExtension: unsupported extensions return null without printing anything
   t.end()
 })
 
-tape('getExtension: supported extensions are enabled without printing anything', function (t) {
+tape('getExtension: supported extensions are enabled without printing anything', { skip }, function (t) {
   const script = `
     const createContext = require(${JSON.stringify(path.join(__dirname, '..', 'index'))})
     for (const webgl2 of [false, true]) {

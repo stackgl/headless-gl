@@ -1,0 +1,42 @@
+# A check, run by hand, that gl builds against Electron's headers and passes the tests in Electron.
+# Electron's V8 uses Chromium's own libc++, in the namespace std::__Cr, while add-ons use MSVC's standard library on Windows, the system's libc++ on macOS, and libstdc++ on Linux, so gl can't call a V8 function with a standard-library type in its signature. On Windows such a call fails to link, since MSVC puts return types in symbol names (#291); on macOS and Linux it only fails, or misbehaves, when it runs.
+name: ci-electron
+on:
+  workflow_dispatch:
+    inputs:
+      electron-version:
+        description: The Electron version to build against
+        default: '45.6.1'
+jobs:
+  electron:
+    runs-on: ${{ matrix.os }}
+    permissions:
+      packages: read
+    env:
+      # As in ci.yml: GitHub's Linux and Windows runners have no GPU, and its macOS runners have a virtual GPU for Metal.
+      HEADLESS_GL_TEST_NO_GPU: ${{ !startsWith(matrix.os, 'macos') && '1' || '' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025, windows-11-arm, macos-15]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24.x
+          cache: 'npm'
+          registry-url: 'https://npm.pkg.github.com'
+      # The libraries Electron's binary needs, which bring the rest with them. There's no X server, so gl renders with SwiftShader.
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libnss3 libgbm1 libasound2t64 libgtk-3-0t64
+      - run: npm ci --ignore-scripts
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # Electron's own install script downloads its binary; --ignore-scripts keeps npm from running anyone else's.
+      - run: npm install --no-save --ignore-scripts --registry=https://registry.npmjs.org electron@${{ inputs.electron-version }}
+      - run: node "node_modules/electron/install.js"
+      - run: npm run rebuild -- --target=${{ inputs.electron-version }} --dist-url=https://electronjs.org/headers
+      # ELECTRON_RUN_AS_NODE runs Electron as Node, with Electron's V8, so the tests load the add-on as an Electron app would.
+      - run: npx electron "node_modules/tape/bin/tape" "test/*.js"
+        env:
+          ELECTRON_RUN_AS_NODE: '1'
