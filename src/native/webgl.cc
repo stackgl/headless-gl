@@ -1052,15 +1052,13 @@ GL_METHOD(GetShaderInfoLog) {
 
   GLint id = Nan::To<int32_t>(info[0]).ToChecked();
 
-  GLint infoLogLength;
+  GLint infoLogLength = 0;
   glGetShaderiv(id, GL_INFO_LOG_LENGTH, &infoLogLength);
 
-  char *error = new char[infoLogLength + 1];
-  glGetShaderInfoLog(id, infoLogLength + 1, &infoLogLength, error);
+  std::vector<char> error(infoLogLength + 1);
+  glGetShaderInfoLog(id, infoLogLength + 1, &infoLogLength, error.data());
 
-  info.GetReturnValue().Set(Nan::New<v8::String>(error).ToLocalChecked());
-
-  delete[] error;
+  info.GetReturnValue().Set(Nan::New<v8::String>(error.data()).ToLocalChecked());
 }
 
 GL_METHOD(CreateProgram) {
@@ -2252,14 +2250,14 @@ GL_METHOD(GetActiveAttrib) {
   GLuint program = Nan::To<int32_t>(info[0]).ToChecked();
   GLuint index = Nan::To<int32_t>(info[1]).ToChecked();
 
-  GLint maxLength;
+  GLint maxLength = 0;
   glGetProgramiv(program, GL_ACTIVE_ATTRIBUTE_MAX_LENGTH, &maxLength);
 
-  char *name = new char[maxLength];
+  std::vector<char> name(maxLength);
   GLsizei length = 0;
   GLenum type;
   GLsizei size;
-  glGetActiveAttrib(program, index, maxLength, &length, &size, &type, name);
+  glGetActiveAttrib(program, index, maxLength, &length, &size, &type, name.data());
 
   if (length > 0) {
     v8::Local<v8::Object> activeInfo = Nan::New<v8::Object>();
@@ -2268,13 +2266,11 @@ GL_METHOD(GetActiveAttrib) {
     Nan::Set(activeInfo, Nan::New<v8::String>("type").ToLocalChecked(),
              Nan::New<v8::Integer>(type));
     Nan::Set(activeInfo, Nan::New<v8::String>("name").ToLocalChecked(),
-             Nan::New<v8::String>(name).ToLocalChecked());
+             Nan::New<v8::String>(name.data()).ToLocalChecked());
     info.GetReturnValue().Set(activeInfo);
   } else {
     info.GetReturnValue().SetNull();
   }
-
-  delete[] name;
 }
 
 GL_METHOD(GetActiveUniform) {
@@ -2283,14 +2279,14 @@ GL_METHOD(GetActiveUniform) {
   GLuint program = Nan::To<int32_t>(info[0]).ToChecked();
   GLuint index = Nan::To<int32_t>(info[1]).ToChecked();
 
-  GLint maxLength;
+  GLint maxLength = 0;
   glGetProgramiv(program, GL_ACTIVE_UNIFORM_MAX_LENGTH, &maxLength);
 
-  char *name = new char[maxLength];
+  std::vector<char> name(maxLength);
   GLsizei length = 0;
   GLenum type;
   GLsizei size;
-  glGetActiveUniform(program, index, maxLength, &length, &size, &type, name);
+  glGetActiveUniform(program, index, maxLength, &length, &size, &type, name.data());
 
   if (length > 0) {
     v8::Local<v8::Object> activeInfo = Nan::New<v8::Object>();
@@ -2299,13 +2295,11 @@ GL_METHOD(GetActiveUniform) {
     Nan::Set(activeInfo, Nan::New<v8::String>("type").ToLocalChecked(),
              Nan::New<v8::Integer>(type));
     Nan::Set(activeInfo, Nan::New<v8::String>("name").ToLocalChecked(),
-             Nan::New<v8::String>(name).ToLocalChecked());
+             Nan::New<v8::String>(name.data()).ToLocalChecked());
     info.GetReturnValue().Set(activeInfo);
   } else {
     info.GetReturnValue().SetNull();
   }
-
-  delete[] name;
 }
 
 GL_METHOD(GetAttachedShaders) {
@@ -2313,12 +2307,13 @@ GL_METHOD(GetAttachedShaders) {
 
   GLuint program = Nan::To<int32_t>(info[0]).ToChecked();
 
-  GLint numAttachedShaders;
+  GLint numAttachedShaders = 0;
   glGetProgramiv(program, GL_ATTACHED_SHADERS, &numAttachedShaders);
 
-  GLuint *shaders = new GLuint[numAttachedShaders];
-  GLsizei count;
-  glGetAttachedShaders(program, numAttachedShaders, &count, shaders);
+  // ANGLE sets INVALID_VALUE for a null array even when there's nothing to write, so the vector, whose data() is null when it's empty, always has an element.
+  std::vector<GLuint> shaders(std::max(numAttachedShaders, 1));
+  GLsizei count = 0;
+  glGetAttachedShaders(program, numAttachedShaders, &count, shaders.data());
 
   v8::Local<v8::Array> shadersArr = Nan::New<v8::Array>(count);
   for (int i = 0; i < count; i++) {
@@ -2326,8 +2321,6 @@ GL_METHOD(GetAttachedShaders) {
   }
 
   info.GetReturnValue().Set(shadersArr);
-
-  delete[] shaders;
 }
 
 template <typename T>
@@ -2533,15 +2526,13 @@ GL_METHOD(GetProgramInfoLog) {
 
   GLuint program = Nan::To<int32_t>(info[0]).ToChecked();
 
-  GLint infoLogLength;
+  GLint infoLogLength = 0;
   glGetProgramiv(program, GL_INFO_LOG_LENGTH, &infoLogLength);
 
-  char *error = new char[infoLogLength + 1];
-  glGetProgramInfoLog(program, infoLogLength + 1, &infoLogLength, error);
+  std::vector<char> error(infoLogLength + 1);
+  glGetProgramInfoLog(program, infoLogLength + 1, &infoLogLength, error.data());
 
-  info.GetReturnValue().Set(Nan::New<v8::String>(error).ToLocalChecked());
-
-  delete[] error;
+  info.GetReturnValue().Set(Nan::New<v8::String>(error.data()).ToLocalChecked());
 }
 
 GL_METHOD(GetShaderPrecisionFormat) {
@@ -2708,7 +2699,7 @@ GL_METHOD(DrawBuffersWEBGL) {
 
   v8::Local<v8::Array> buffersArray = v8::Local<v8::Array>::Cast(info[0]);
   GLuint numBuffers = buffersArray->Length();
-  GLenum *buffers = new GLenum[numBuffers];
+  std::vector<GLenum> buffers(numBuffers);
 
   for (GLuint i = 0; i < numBuffers; i++) {
     buffers[i] = Nan::Get(buffersArray, i)
@@ -2717,9 +2708,7 @@ GL_METHOD(DrawBuffersWEBGL) {
                      .ToChecked();
   }
 
-  glDrawBuffersEXT(numBuffers, buffers);
-
-  delete[] buffers;
+  glDrawBuffersEXT(numBuffers, buffers.data());
 }
 
 GL_METHOD(EXTWEBGL_draw_buffers) {
@@ -2902,11 +2891,10 @@ GL_METHOD(InvalidateFramebuffer) {
   GLenum target = Nan::To<int32_t>(info[0]).ToChecked();
   auto attachments = info[1].As<v8::Array>();
   GLsizei count = attachments->Length();
-  GLenum *attachmentList = new GLenum[count];
+  std::vector<GLenum> attachmentList(count);
   for (GLsizei i = 0; i < count; i++)
     attachmentList[i] = Nan::To<int32_t>(Nan::Get(attachments, i).ToLocalChecked()).ToChecked();
-  glInvalidateFramebuffer(target, count, attachmentList);
-  delete[] attachmentList;
+  glInvalidateFramebuffer(target, count, attachmentList.data());
 }
 
 GL_METHOD(InvalidateSubFramebuffer) {
@@ -2914,15 +2902,14 @@ GL_METHOD(InvalidateSubFramebuffer) {
   GLenum target = Nan::To<int32_t>(info[0]).ToChecked();
   auto attachments = info[1].As<v8::Array>();
   GLsizei count = attachments->Length();
-  GLenum *attachmentList = new GLenum[count];
+  std::vector<GLenum> attachmentList(count);
   for (GLsizei i = 0; i < count; i++)
     attachmentList[i] = Nan::To<int32_t>(Nan::Get(attachments, i).ToLocalChecked()).ToChecked();
   GLint x = Nan::To<int32_t>(info[2]).ToChecked();
   GLint y = Nan::To<int32_t>(info[3]).ToChecked();
   GLsizei width = Nan::To<int32_t>(info[4]).ToChecked();
   GLsizei height = Nan::To<int32_t>(info[5]).ToChecked();
-  glInvalidateSubFramebuffer(target, count, attachmentList, x, y, width, height);
-  delete[] attachmentList;
+  glInvalidateSubFramebuffer(target, count, attachmentList.data(), x, y, width, height);
 }
 
 GL_METHOD(ReadBuffer) {
@@ -3297,13 +3284,12 @@ GL_METHOD(DrawBuffers) {
   GL_BOILERPLATE;
   auto buffers = info[0].As<v8::Array>();
   GLsizei count = buffers->Length();
-  GLenum *bufferList = new GLenum[count];
+  std::vector<GLenum> bufferList(count);
   for (GLsizei i = 0; i < count; i++) {
     GLenum buffer = Nan::To<int32_t>(Nan::Get(buffers, i).ToLocalChecked()).ToChecked();
     bufferList[i] = OverrideDrawBufferEnum(buffer);
   }
-  glDrawBuffers(count, bufferList);
-  delete[] bufferList;
+  glDrawBuffers(count, bufferList.data());
 }
 
 GL_METHOD(ClearBufferfv) {
