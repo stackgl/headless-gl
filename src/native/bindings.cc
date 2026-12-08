@@ -135,7 +135,6 @@ NAN_MODULE_INIT(Init) {
   JS_GL_METHOD("isShader", IsShader);
   JS_GL_METHOD("isTexture", IsTexture);
   JS_GL_METHOD("renderbufferStorage", RenderbufferStorage);
-  JS_GL_METHOD("getShaderSource", GetShaderSource);
   JS_GL_METHOD("validateProgram", ValidateProgram);
   JS_GL_METHOD("texSubImage2D", TexSubImage2D);
   JS_GL_METHOD("compressedTexImage2D", CompressedTexImage2D);

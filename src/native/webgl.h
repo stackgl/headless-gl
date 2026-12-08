@@ -244,7 +244,6 @@ struct WebGLRenderingContext : public node::ObjectWrap {
   static NAN_METHOD(IsTexture);
 
   static NAN_METHOD(RenderbufferStorage);
-  static NAN_METHOD(GetShaderSource);
   static NAN_METHOD(ValidateProgram);
 
   static NAN_METHOD(TexSubImage2D);

@@ -2199,22 +2199,6 @@ GL_METHOD(RenderbufferStorage) {
   glRenderbufferStorage(target, internalformat, width, height);
 }
 
-GL_METHOD(GetShaderSource) {
-  GL_BOILERPLATE;
-
-  GLint shader = Nan::To<int32_t>(info[0]).ToChecked();
-
-  GLint len;
-  glGetShaderiv(shader, GL_SHADER_SOURCE_LENGTH, &len);
-
-  GLchar *source = new GLchar[len];
-  glGetShaderSource(shader, len, NULL, source);
-  v8::Local<v8::String> str = Nan::New<v8::String>(source).ToLocalChecked();
-  delete[] source;
-
-  info.GetReturnValue().Set(str);
-}
-
 GL_METHOD(ReadPixels) {
   GL_BOILERPLATE;
 
