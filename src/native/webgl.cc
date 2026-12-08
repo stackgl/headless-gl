@@ -6,6 +6,8 @@
 #include <cstring>
 #include <fstream>
 #include <iostream>
+#include <optional>
+#include <span>
 #include <sstream>
 #include <vector>
 
@@ -101,39 +103,26 @@ void EnableDebugCallback(const void *userParam) {
   glDebugMessageCallbackKHR(DebugMessageCallback, userParam);
 }
 
-// Returns a pointer to an ArrayBufferView's first byte, which is ByteOffset() bytes into its ArrayBuffer.
-// It uses ArrayBuffer::Data(), not GetBackingStore()->Data(): GetBackingStore() returns a std::shared_ptr, and MSVC puts return types in symbol names, so an add-on that calls it can't link on Windows against Electron, whose V8 uses a different C++ standard library from the add-on's.
-void *GetArrayBufferViewData(v8::Local<v8::ArrayBufferView> view) {
-  return static_cast<uint8_t *>(view->Buffer()->Data()) + view->ByteOffset();
+// Returns the contents of an ArrayBufferView as a span of T, or an empty span, with a null pointer, for any other value.
+// It reads the view's ArrayBuffer with ArrayBuffer::Data(), not GetBackingStore()->Data() as Nan::TypedArrayContents does: GetBackingStore() returns a std::shared_ptr, and Electron's V8 uses a different C++ standard library from the add-on's, so an add-on that calls it can't link against Electron on Windows, where MSVC puts return types in symbol names, and misbehaves on Linux.
+template <typename T> std::span<T> GetArrayBufferViewContents(v8::Local<v8::Value> value) {
+  if (!value->IsArrayBufferView()) {
+    return {};
+  }
+  v8::Local<v8::ArrayBufferView> view = value.As<v8::ArrayBufferView>();
+  uint8_t *bytes = static_cast<uint8_t *>(view->Buffer()->Data()) + view->ByteOffset();
+  return {reinterpret_cast<T *>(bytes), view->ByteLength() / sizeof(T)};
 }
 
-// The contents of an ArrayBufferView as an array of T, with their length in Ts, or nullptr and 0 for any other value.
-// It replaces Nan::TypedArrayContents, which calls GetBackingStore() (see GetArrayBufferViewData).
-template <typename T> class ArrayBufferViewContents {
-public:
-  explicit ArrayBufferViewContents(v8::Local<v8::Value> value) {
-    if (value->IsArrayBufferView()) {
-      v8::Local<v8::ArrayBufferView> view = value.As<v8::ArrayBufferView>();
-      data = static_cast<T *>(GetArrayBufferViewData(view));
-      size = view->ByteLength() / sizeof(T);
-    }
+// Returns the contents of an ArrayBufferView as GetArrayBufferViewContents does, but throws a TypeError naming method and returns nothing for any other value, so a wrong argument can't crash the process.
+template <typename T>
+std::optional<std::span<T>> GetArrayBufferViewContentsOrThrow(v8::Local<v8::Value> value,
+                                                              const char *method) {
+  if (!value->IsArrayBufferView()) {
+    Nan::ThrowTypeError((std::string("Invalid data type for ") + method).c_str());
+    return std::nullopt;
   }
-
-  size_t length() const { return size; }
-  T *operator*() const { return data; }
-
-private:
-  T *data = nullptr;
-  size_t size = 0;
-};
-
-// Throws a TypeError unless value is an ArrayBufferView, so a wrong argument can't crash the process.
-bool IsArrayBufferViewOrThrow(v8::Local<v8::Value> value, const char *method) {
-  if (value->IsArrayBufferView()) {
-    return true;
-  }
-  Nan::ThrowTypeError((std::string("Invalid data type for ") + method).c_str());
-  return false;
+  return GetArrayBufferViewContents<T>(value);
 }
 
 // Returns the sized 32-bit floating point format for an unsized format such as GL_RGBA.
@@ -943,9 +932,9 @@ GL_METHOD(UniformMatrix2fv) {
 
   GLint location = Nan::To<int32_t>(info[0]).ToChecked();
   GLboolean transpose = (Nan::To<bool>(info[1]).ToChecked());
-  ArrayBufferViewContents<GLfloat> data(info[2]);
+  std::span<GLfloat> data = GetArrayBufferViewContents<GLfloat>(info[2]);
 
-  glUniformMatrix2fv(location, data.length() / 4, transpose, *data);
+  glUniformMatrix2fv(location, data.size() / 4, transpose, data.data());
 }
 
 GL_METHOD(UniformMatrix3fv) {
@@ -953,9 +942,9 @@ GL_METHOD(UniformMatrix3fv) {
 
   GLint location = Nan::To<int32_t>(info[0]).ToChecked();
   GLboolean transpose = (Nan::To<bool>(info[1]).ToChecked());
-  ArrayBufferViewContents<GLfloat> data(info[2]);
+  std::span<GLfloat> data = GetArrayBufferViewContents<GLfloat>(info[2]);
 
-  glUniformMatrix3fv(location, data.length() / 9, transpose, *data);
+  glUniformMatrix3fv(location, data.size() / 9, transpose, data.data());
 }
 
 GL_METHOD(UniformMatrix4fv) {
@@ -963,9 +952,9 @@ GL_METHOD(UniformMatrix4fv) {
 
   GLint location = Nan::To<int32_t>(info[0]).ToChecked();
   GLboolean transpose = (Nan::To<bool>(info[1]).ToChecked());
-  ArrayBufferViewContents<GLfloat> data(info[2]);
+  std::span<GLfloat> data = GetArrayBufferViewContents<GLfloat>(info[2]);
 
-  glUniformMatrix4fv(location, data.length() / 16, transpose, *data);
+  glUniformMatrix4fv(location, data.size() / 16, transpose, data.data());
 }
 
 GL_METHOD(GenerateMipmap) {
@@ -1479,10 +1468,10 @@ GL_METHOD(TexImage2D) {
     return;
   }
 
-  ArrayBufferViewContents<unsigned char> pixels(info[8]);
-  if (*pixels && (inst->unpack_flip_y || inst->unpack_premultiply_alpha)) {
+  std::span<uint8_t> pixels = GetArrayBufferViewContents<uint8_t>(info[8]);
+  if (pixels.data() && (inst->unpack_flip_y || inst->unpack_premultiply_alpha)) {
     std::vector<uint8_t> unpacked =
-        inst->unpackPixels(type, format, width, height, *pixels, pixels.length());
+        inst->unpackPixels(type, format, width, height, pixels.data(), pixels.size());
     if (!unpacked.empty()) {
       CallTexImage2D(inst, target, level, internalformat, width, height, border, format, type,
                      unpacked.size(), unpacked.data());
@@ -1490,7 +1479,7 @@ GL_METHOD(TexImage2D) {
     }
   }
   CallTexImage2D(inst, target, level, internalformat, width, height, border, format, type,
-                 pixels.length(), *pixels);
+                 pixels.size(), pixels.data());
 }
 
 GL_METHOD(TexSubImage2D) {
@@ -1514,14 +1503,14 @@ GL_METHOD(TexSubImage2D) {
     return;
   }
 
-  ArrayBufferViewContents<unsigned char> pixels(info[8]);
+  std::span<uint8_t> pixels = GetArrayBufferViewContents<uint8_t>(info[8]);
   if (inst->unpack_flip_y || inst->unpack_premultiply_alpha) {
-    if (!*pixels) {
+    if (!pixels.data()) {
       inst->setError(GL_INVALID_OPERATION);
       return;
     }
     std::vector<uint8_t> unpacked =
-        inst->unpackPixels(type, format, width, height, *pixels, pixels.length());
+        inst->unpackPixels(type, format, width, height, pixels.data(), pixels.size());
     if (!unpacked.empty()) {
       glTexSubImage2DRobustANGLE(target, level, xoffset, yoffset, width, height, format, type,
                                  unpacked.size(), unpacked.data());
@@ -1529,7 +1518,7 @@ GL_METHOD(TexSubImage2D) {
     }
   }
   glTexSubImage2DRobustANGLE(target, level, xoffset, yoffset, width, height, format, type,
-                             pixels.length(), *pixels);
+                             pixels.size(), pixels.data());
 }
 
 GL_METHOD(CompressedTexImage2D) {
@@ -1550,13 +1539,13 @@ GL_METHOD(CompressedTexImage2D) {
     }
     return;
   }
-  if (!IsArrayBufferViewOrThrow(info[6], "CompressedTexImage2D")) {
+  auto data = GetArrayBufferViewContentsOrThrow<uint8_t>(info[6], "CompressedTexImage2D");
+  if (!data) {
     return;
   }
-  auto data = info[6].As<v8::ArrayBufferView>();
   // GL reads imageSize bytes, which is the data's length, and checks it against the format and dimensions. ANGLE exports no robust version of these entry points.
-  glCompressedTexImage2D(target, level, internalformat, width, height, border, data->ByteLength(),
-                         GetArrayBufferViewData(data));
+  glCompressedTexImage2D(target, level, internalformat, width, height, border, data->size(),
+                         data->data());
 }
 
 GL_METHOD(CompressedTexSubImage2D) {
@@ -1577,12 +1566,12 @@ GL_METHOD(CompressedTexSubImage2D) {
     }
     return;
   }
-  if (!IsArrayBufferViewOrThrow(info[7], "CompressedTexSubImage2D")) {
+  auto data = GetArrayBufferViewContentsOrThrow<uint8_t>(info[7], "CompressedTexSubImage2D");
+  if (!data) {
     return;
   }
-  auto data = info[7].As<v8::ArrayBufferView>();
-  glCompressedTexSubImage2D(target, level, xoffset, yoffset, width, height, format,
-                            data->ByteLength(), GetArrayBufferViewData(data));
+  glCompressedTexSubImage2D(target, level, xoffset, yoffset, width, height, format, data->size(),
+                            data->data());
 }
 
 GL_METHOD(TexParameteri) {
@@ -1674,8 +1663,8 @@ GL_METHOD(BufferData) {
   GLenum usage = Nan::To<int32_t>(info[2]).ToChecked();
 
   if (info[1]->IsObject()) {
-    ArrayBufferViewContents<char> array(info[1]);
-    glBufferData(target, array.length(), static_cast<void *>(*array), usage);
+    std::span<uint8_t> data = GetArrayBufferViewContents<uint8_t>(info[1]);
+    glBufferData(target, data.size(), data.data(), usage);
   } else if (info[1]->IsNumber()) {
     glBufferData(target, Nan::To<int32_t>(info[1]).ToChecked(), NULL, usage);
   }
@@ -1686,9 +1675,9 @@ GL_METHOD(BufferSubData) {
 
   GLenum target = Nan::To<int32_t>(info[0]).ToChecked();
   GLint offset = Nan::To<int32_t>(info[1]).ToChecked();
-  ArrayBufferViewContents<char> array(info[2]);
+  std::span<uint8_t> data = GetArrayBufferViewContents<uint8_t>(info[2]);
 
-  glBufferSubData(target, offset, array.length(), *array);
+  glBufferSubData(target, offset, data.size(), data.data());
 }
 
 GL_METHOD(BlendEquation) {
@@ -2223,9 +2212,9 @@ GL_METHOD(ReadPixels) {
     return;
   }
 
-  ArrayBufferViewContents<char> pixels(info[6]);
-  glReadPixelsRobustANGLE(x, y, width, height, format, type, pixels.length(), nullptr, nullptr,
-                          nullptr, *pixels);
+  std::span<uint8_t> pixels = GetArrayBufferViewContents<uint8_t>(info[6]);
+  glReadPixelsRobustANGLE(x, y, width, height, format, type, pixels.size(), nullptr, nullptr,
+                          nullptr, pixels.data());
 }
 
 GL_METHOD(GetTexParameter) {
@@ -2854,23 +2843,22 @@ GL_METHOD(GetBufferSubData) {
 
   GLenum target = Nan::To<int32_t>(info[0]).ToChecked();
   GLintptr srcByteOffset = Nan::To<int64_t>(info[1]).ToChecked();
-  if (!IsArrayBufferViewOrThrow(info[2], "GetBufferSubData")) {
+  auto buffer = GetArrayBufferViewContentsOrThrow<uint8_t>(info[2], "GetBufferSubData");
+  if (!buffer) {
     return;
   }
-  auto buffer = info[2].As<v8::ArrayBufferView>();
-  GLsizeiptr length = buffer->ByteLength();
   // GL can't map an empty range, and there's nothing to read.
-  if (length == 0) {
+  if (buffer->empty()) {
     return;
   }
 
   // OpenGL ES has no glGetBufferSubData, so the range is mapped and copied out.
   // When the range can't be mapped, GL has set the error.
-  void *mapped = glMapBufferRange(target, srcByteOffset, length, GL_MAP_READ_BIT);
+  void *mapped = glMapBufferRange(target, srcByteOffset, buffer->size(), GL_MAP_READ_BIT);
   if (mapped == nullptr) {
     return;
   }
-  memcpy(GetArrayBufferViewData(buffer), mapped, length);
+  memcpy(buffer->data(), mapped, buffer->size());
   glUnmapBuffer(target);
 }
 
@@ -3013,13 +3001,9 @@ GL_METHOD(TexImage3D) {
       glTexImage3DRobustANGLE(target, level, internalformat, width, height, depth, border, format,
                               type, 0, offset);
     }
-  } else if (info[9]->IsArrayBufferView()) {
-    auto buffer = info[9].As<v8::ArrayBufferView>();
-    void *bufferPtr = GetArrayBufferViewData(buffer);
+  } else if (auto pixels = GetArrayBufferViewContentsOrThrow<uint8_t>(info[9], "TexImage3D")) {
     glTexImage3DRobustANGLE(target, level, internalformat, width, height, depth, border, format,
-                            type, buffer->ByteLength(), bufferPtr);
-  } else {
-    Nan::ThrowTypeError("Invalid data type for TexImage3D");
+                            type, pixels->size(), pixels->data());
   }
 }
 
@@ -3045,9 +3029,9 @@ GL_METHOD(TexSubImage3D) {
     return;
   }
 
-  ArrayBufferViewContents<unsigned char> pixels(info[10]);
+  std::span<uint8_t> pixels = GetArrayBufferViewContents<uint8_t>(info[10]);
   glTexSubImage3DRobustANGLE(target, level, xoffset, yoffset, zoffset, width, height, depth, format,
-                             type, pixels.length(), *pixels);
+                             type, pixels.size(), pixels.data());
 }
 
 GL_METHOD(CopyTexSubImage3D) {
@@ -3081,13 +3065,13 @@ GL_METHOD(CompressedTexImage3D) {
     }
     return;
   }
-  if (!IsArrayBufferViewOrThrow(info[7], "CompressedTexImage3D")) {
+  auto data = GetArrayBufferViewContentsOrThrow<uint8_t>(info[7], "CompressedTexImage3D");
+  if (!data) {
     return;
   }
-  auto data = info[7].As<v8::ArrayBufferView>();
   // GL reads imageSize bytes, which is the data's length, as for CompressedTexImage2D.
-  glCompressedTexImage3D(target, level, internalformat, width, height, depth, border,
-                         data->ByteLength(), GetArrayBufferViewData(data));
+  glCompressedTexImage3D(target, level, internalformat, width, height, depth, border, data->size(),
+                         data->data());
 }
 
 GL_METHOD(CompressedTexSubImage3D) {
@@ -3109,12 +3093,12 @@ GL_METHOD(CompressedTexSubImage3D) {
     }
     return;
   }
-  if (!IsArrayBufferViewOrThrow(info[9], "CompressedTexSubImage3D")) {
+  auto data = GetArrayBufferViewContentsOrThrow<uint8_t>(info[9], "CompressedTexSubImage3D");
+  if (!data) {
     return;
   }
-  auto data = info[9].As<v8::ArrayBufferView>();
   glCompressedTexSubImage3D(target, level, xoffset, yoffset, zoffset, width, height, depth, format,
-                            data->ByteLength(), GetArrayBufferViewData(data));
+                            data->size(), data->data());
 }
 
 GL_METHOD(GetFragDataLocation) {
@@ -3162,127 +3146,117 @@ GL_METHOD(Uniform4ui) {
 GL_METHOD(Uniform1uiv) {
   GL_BOILERPLATE;
   GLuint location = Nan::To<uint32_t>(info[0]).ToChecked();
-  if (!IsArrayBufferViewOrThrow(info[1], "Uniform1uiv")) {
+  auto data = GetArrayBufferViewContentsOrThrow<GLuint>(info[1], "Uniform1uiv");
+  if (!data) {
     return;
   }
-  auto data = info[1].As<v8::ArrayBufferView>();
-  GLuint *bufferPtr = static_cast<GLuint *>(GetArrayBufferViewData(data));
-  GLsizei count = data->ByteLength() / sizeof(GLuint);
-  glUniform1uiv(location, count, bufferPtr);
+  GLsizei count = data->size();
+  glUniform1uiv(location, count, data->data());
 }
 
 GL_METHOD(Uniform2uiv) {
   GL_BOILERPLATE;
   GLuint location = Nan::To<uint32_t>(info[0]).ToChecked();
-  if (!IsArrayBufferViewOrThrow(info[1], "Uniform2uiv")) {
+  auto data = GetArrayBufferViewContentsOrThrow<GLuint>(info[1], "Uniform2uiv");
+  if (!data) {
     return;
   }
-  auto data = info[1].As<v8::ArrayBufferView>();
-  GLuint *bufferPtr = static_cast<GLuint *>(GetArrayBufferViewData(data));
-  GLsizei count = data->ByteLength() / (2 * sizeof(GLuint));
-  glUniform2uiv(location, count, bufferPtr);
+  GLsizei count = data->size() / 2;
+  glUniform2uiv(location, count, data->data());
 }
 
 GL_METHOD(Uniform3uiv) {
   GL_BOILERPLATE;
   GLuint location = Nan::To<uint32_t>(info[0]).ToChecked();
-  if (!IsArrayBufferViewOrThrow(info[1], "Uniform3uiv")) {
+  auto data = GetArrayBufferViewContentsOrThrow<GLuint>(info[1], "Uniform3uiv");
+  if (!data) {
     return;
   }
-  auto data = info[1].As<v8::ArrayBufferView>();
-  GLuint *bufferPtr = static_cast<GLuint *>(GetArrayBufferViewData(data));
-  GLsizei count = data->ByteLength() / (3 * sizeof(GLuint));
-  glUniform3uiv(location, count, bufferPtr);
+  GLsizei count = data->size() / 3;
+  glUniform3uiv(location, count, data->data());
 }
 
 GL_METHOD(Uniform4uiv) {
   GL_BOILERPLATE;
   GLuint location = Nan::To<uint32_t>(info[0]).ToChecked();
-  if (!IsArrayBufferViewOrThrow(info[1], "Uniform4uiv")) {
+  auto data = GetArrayBufferViewContentsOrThrow<GLuint>(info[1], "Uniform4uiv");
+  if (!data) {
     return;
   }
-  auto data = info[1].As<v8::ArrayBufferView>();
-  GLuint *bufferPtr = static_cast<GLuint *>(GetArrayBufferViewData(data));
-  GLsizei count = data->ByteLength() / (4 * sizeof(GLuint));
-  glUniform4uiv(location, count, bufferPtr);
+  GLsizei count = data->size() / 4;
+  glUniform4uiv(location, count, data->data());
 }
 
 GL_METHOD(UniformMatrix3x2fv) {
   GL_BOILERPLATE;
   GLuint location = Nan::To<uint32_t>(info[0]).ToChecked();
   GLboolean transpose = Nan::To<bool>(info[1]).ToChecked();
-  if (!IsArrayBufferViewOrThrow(info[2], "UniformMatrix3x2fv")) {
+  auto data = GetArrayBufferViewContentsOrThrow<GLfloat>(info[2], "UniformMatrix3x2fv");
+  if (!data) {
     return;
   }
-  auto data = info[2].As<v8::ArrayBufferView>();
-  GLfloat *bufferPtr = static_cast<GLfloat *>(GetArrayBufferViewData(data));
-  GLsizei count = data->ByteLength() / (6 * sizeof(GLfloat));
-  glUniformMatrix3x2fv(location, count, transpose, bufferPtr);
+  GLsizei count = data->size() / 6;
+  glUniformMatrix3x2fv(location, count, transpose, data->data());
 }
 
 GL_METHOD(UniformMatrix4x2fv) {
   GL_BOILERPLATE;
   GLuint location = Nan::To<uint32_t>(info[0]).ToChecked();
   GLboolean transpose = Nan::To<bool>(info[1]).ToChecked();
-  if (!IsArrayBufferViewOrThrow(info[2], "UniformMatrix4x2fv")) {
+  auto data = GetArrayBufferViewContentsOrThrow<GLfloat>(info[2], "UniformMatrix4x2fv");
+  if (!data) {
     return;
   }
-  auto data = info[2].As<v8::ArrayBufferView>();
-  GLfloat *bufferPtr = static_cast<GLfloat *>(GetArrayBufferViewData(data));
-  GLsizei count = data->ByteLength() / (8 * sizeof(GLfloat));
-  glUniformMatrix4x2fv(location, count, transpose, bufferPtr);
+  GLsizei count = data->size() / 8;
+  glUniformMatrix4x2fv(location, count, transpose, data->data());
 }
 
 GL_METHOD(UniformMatrix2x3fv) {
   GL_BOILERPLATE;
   GLuint location = Nan::To<uint32_t>(info[0]).ToChecked();
   GLboolean transpose = Nan::To<bool>(info[1]).ToChecked();
-  if (!IsArrayBufferViewOrThrow(info[2], "UniformMatrix2x3fv")) {
+  auto data = GetArrayBufferViewContentsOrThrow<GLfloat>(info[2], "UniformMatrix2x3fv");
+  if (!data) {
     return;
   }
-  auto data = info[2].As<v8::ArrayBufferView>();
-  GLfloat *bufferPtr = static_cast<GLfloat *>(GetArrayBufferViewData(data));
-  GLsizei count = data->ByteLength() / (6 * sizeof(GLfloat));
-  glUniformMatrix2x3fv(location, count, transpose, bufferPtr);
+  GLsizei count = data->size() / 6;
+  glUniformMatrix2x3fv(location, count, transpose, data->data());
 }
 
 GL_METHOD(UniformMatrix4x3fv) {
   GL_BOILERPLATE;
   GLuint location = Nan::To<uint32_t>(info[0]).ToChecked();
   GLboolean transpose = Nan::To<bool>(info[1]).ToChecked();
-  if (!IsArrayBufferViewOrThrow(info[2], "UniformMatrix4x3fv")) {
+  auto data = GetArrayBufferViewContentsOrThrow<GLfloat>(info[2], "UniformMatrix4x3fv");
+  if (!data) {
     return;
   }
-  auto data = info[2].As<v8::ArrayBufferView>();
-  GLfloat *bufferPtr = static_cast<GLfloat *>(GetArrayBufferViewData(data));
-  GLsizei count = data->ByteLength() / (12 * sizeof(GLfloat));
-  glUniformMatrix4x3fv(location, count, transpose, bufferPtr);
+  GLsizei count = data->size() / 12;
+  glUniformMatrix4x3fv(location, count, transpose, data->data());
 }
 
 GL_METHOD(UniformMatrix2x4fv) {
   GL_BOILERPLATE;
   GLuint location = Nan::To<uint32_t>(info[0]).ToChecked();
   GLboolean transpose = Nan::To<bool>(info[1]).ToChecked();
-  if (!IsArrayBufferViewOrThrow(info[2], "UniformMatrix2x4fv")) {
+  auto data = GetArrayBufferViewContentsOrThrow<GLfloat>(info[2], "UniformMatrix2x4fv");
+  if (!data) {
     return;
   }
-  auto data = info[2].As<v8::ArrayBufferView>();
-  GLfloat *bufferPtr = static_cast<GLfloat *>(GetArrayBufferViewData(data));
-  GLsizei count = data->ByteLength() / (8 * sizeof(GLfloat));
-  glUniformMatrix2x4fv(location, count, transpose, bufferPtr);
+  GLsizei count = data->size() / 8;
+  glUniformMatrix2x4fv(location, count, transpose, data->data());
 }
 
 GL_METHOD(UniformMatrix3x4fv) {
   GL_BOILERPLATE;
   GLuint location = Nan::To<uint32_t>(info[0]).ToChecked();
   GLboolean transpose = Nan::To<bool>(info[1]).ToChecked();
-  if (!IsArrayBufferViewOrThrow(info[2], "UniformMatrix3x4fv")) {
+  auto data = GetArrayBufferViewContentsOrThrow<GLfloat>(info[2], "UniformMatrix3x4fv");
+  if (!data) {
     return;
   }
-  auto data = info[2].As<v8::ArrayBufferView>();
-  GLfloat *bufferPtr = static_cast<GLfloat *>(GetArrayBufferViewData(data));
-  GLsizei count = data->ByteLength() / (12 * sizeof(GLfloat));
-  glUniformMatrix3x4fv(location, count, transpose, bufferPtr);
+  GLsizei count = data->size() / 12;
+  glUniformMatrix3x4fv(location, count, transpose, data->data());
 }
 
 GL_METHOD(VertexAttribI4i) {
@@ -3298,12 +3272,11 @@ GL_METHOD(VertexAttribI4i) {
 GL_METHOD(VertexAttribI4iv) {
   GL_BOILERPLATE;
   GLuint index = Nan::To<uint32_t>(info[0]).ToChecked();
-  if (!IsArrayBufferViewOrThrow(info[1], "VertexAttribI4iv")) {
+  auto values = GetArrayBufferViewContentsOrThrow<GLint>(info[1], "VertexAttribI4iv");
+  if (!values) {
     return;
   }
-  auto values = info[1].As<v8::ArrayBufferView>();
-  GLint *bufferPtr = static_cast<GLint *>(GetArrayBufferViewData(values));
-  glVertexAttribI4iv(index, bufferPtr);
+  glVertexAttribI4iv(index, values->data());
 }
 
 GL_METHOD(VertexAttribI4ui) {
@@ -3319,12 +3292,11 @@ GL_METHOD(VertexAttribI4ui) {
 GL_METHOD(VertexAttribI4uiv) {
   GL_BOILERPLATE;
   GLuint index = Nan::To<uint32_t>(info[0]).ToChecked();
-  if (!IsArrayBufferViewOrThrow(info[1], "VertexAttribI4uiv")) {
+  auto values = GetArrayBufferViewContentsOrThrow<GLuint>(info[1], "VertexAttribI4uiv");
+  if (!values) {
     return;
   }
-  auto values = info[1].As<v8::ArrayBufferView>();
-  GLuint *bufferPtr = static_cast<GLuint *>(GetArrayBufferViewData(values));
-  glVertexAttribI4uiv(index, bufferPtr);
+  glVertexAttribI4uiv(index, values->data());
 }
 
 GL_METHOD(VertexAttribIPointer) {
@@ -3394,36 +3366,33 @@ GL_METHOD(ClearBufferfv) {
   GL_BOILERPLATE;
   GLenum buffer = Nan::To<int32_t>(info[0]).ToChecked();
   GLint drawbuffer = Nan::To<int32_t>(info[1]).ToChecked();
-  if (!IsArrayBufferViewOrThrow(info[2], "ClearBufferfv")) {
+  auto values = GetArrayBufferViewContentsOrThrow<GLfloat>(info[2], "ClearBufferfv");
+  if (!values) {
     return;
   }
-  auto values = info[2].As<v8::ArrayBufferView>();
-  GLfloat *bufferPtr = static_cast<GLfloat *>(GetArrayBufferViewData(values));
-  glClearBufferfv(buffer, drawbuffer, bufferPtr);
+  glClearBufferfv(buffer, drawbuffer, values->data());
 }
 
 GL_METHOD(ClearBufferiv) {
   GL_BOILERPLATE;
   GLenum buffer = Nan::To<int32_t>(info[0]).ToChecked();
   GLint drawbuffer = Nan::To<int32_t>(info[1]).ToChecked();
-  if (!IsArrayBufferViewOrThrow(info[2], "ClearBufferiv")) {
+  auto values = GetArrayBufferViewContentsOrThrow<GLint>(info[2], "ClearBufferiv");
+  if (!values) {
     return;
   }
-  auto values = info[2].As<v8::ArrayBufferView>();
-  GLint *bufferPtr = static_cast<GLint *>(GetArrayBufferViewData(values));
-  glClearBufferiv(buffer, drawbuffer, bufferPtr);
+  glClearBufferiv(buffer, drawbuffer, values->data());
 }
 
 GL_METHOD(ClearBufferuiv) {
   GL_BOILERPLATE;
   GLenum buffer = Nan::To<int32_t>(info[0]).ToChecked();
   GLint drawbuffer = Nan::To<int32_t>(info[1]).ToChecked();
-  if (!IsArrayBufferViewOrThrow(info[2], "ClearBufferuiv")) {
+  auto values = GetArrayBufferViewContentsOrThrow<GLuint>(info[2], "ClearBufferuiv");
+  if (!values) {
     return;
   }
-  auto values = info[2].As<v8::ArrayBufferView>();
-  GLuint *bufferPtr = static_cast<GLuint *>(GetArrayBufferViewData(values));
-  glClearBufferuiv(buffer, drawbuffer, bufferPtr);
+  glClearBufferuiv(buffer, drawbuffer, values->data());
 }
 
 GL_METHOD(ClearBufferfi) {
