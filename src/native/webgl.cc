@@ -102,9 +102,30 @@ void EnableDebugCallback(const void *userParam) {
 }
 
 // Returns a pointer to an ArrayBufferView's first byte, which is ByteOffset() bytes into its ArrayBuffer.
+// It uses ArrayBuffer::Data(), not GetBackingStore()->Data(): GetBackingStore() returns a std::shared_ptr, and MSVC puts return types in symbol names, so an add-on that calls it can't link on Windows against Electron, whose V8 uses a different C++ standard library from the add-on's.
 void *GetArrayBufferViewData(v8::Local<v8::ArrayBufferView> view) {
-  return static_cast<uint8_t *>(view->Buffer()->GetBackingStore()->Data()) + view->ByteOffset();
+  return static_cast<uint8_t *>(view->Buffer()->Data()) + view->ByteOffset();
 }
+
+// The contents of an ArrayBufferView as an array of T, with their length in Ts, or nullptr and 0 for any other value.
+// It replaces Nan::TypedArrayContents, which calls GetBackingStore() (see GetArrayBufferViewData).
+template <typename T> class ArrayBufferViewContents {
+public:
+  explicit ArrayBufferViewContents(v8::Local<v8::Value> value) {
+    if (value->IsArrayBufferView()) {
+      v8::Local<v8::ArrayBufferView> view = value.As<v8::ArrayBufferView>();
+      data = static_cast<T *>(GetArrayBufferViewData(view));
+      size = view->ByteLength() / sizeof(T);
+    }
+  }
+
+  size_t length() const { return size; }
+  T *operator*() const { return data; }
+
+private:
+  T *data = nullptr;
+  size_t size = 0;
+};
 
 // Throws a TypeError unless value is an ArrayBufferView, so a wrong argument can't crash the process.
 bool IsArrayBufferViewOrThrow(v8::Local<v8::Value> value, const char *method) {
@@ -922,7 +943,7 @@ GL_METHOD(UniformMatrix2fv) {
 
   GLint location = Nan::To<int32_t>(info[0]).ToChecked();
   GLboolean transpose = (Nan::To<bool>(info[1]).ToChecked());
-  Nan::TypedArrayContents<GLfloat> data(info[2]);
+  ArrayBufferViewContents<GLfloat> data(info[2]);
 
   glUniformMatrix2fv(location, data.length() / 4, transpose, *data);
 }
@@ -932,7 +953,7 @@ GL_METHOD(UniformMatrix3fv) {
 
   GLint location = Nan::To<int32_t>(info[0]).ToChecked();
   GLboolean transpose = (Nan::To<bool>(info[1]).ToChecked());
-  Nan::TypedArrayContents<GLfloat> data(info[2]);
+  ArrayBufferViewContents<GLfloat> data(info[2]);
 
   glUniformMatrix3fv(location, data.length() / 9, transpose, *data);
 }
@@ -942,7 +963,7 @@ GL_METHOD(UniformMatrix4fv) {
 
   GLint location = Nan::To<int32_t>(info[0]).ToChecked();
   GLboolean transpose = (Nan::To<bool>(info[1]).ToChecked());
-  Nan::TypedArrayContents<GLfloat> data(info[2]);
+  ArrayBufferViewContents<GLfloat> data(info[2]);
 
   glUniformMatrix4fv(location, data.length() / 16, transpose, *data);
 }
@@ -1458,7 +1479,7 @@ GL_METHOD(TexImage2D) {
     return;
   }
 
-  Nan::TypedArrayContents<unsigned char> pixels(info[8]);
+  ArrayBufferViewContents<unsigned char> pixels(info[8]);
   if (*pixels && (inst->unpack_flip_y || inst->unpack_premultiply_alpha)) {
     std::vector<uint8_t> unpacked =
         inst->unpackPixels(type, format, width, height, *pixels, pixels.length());
@@ -1493,7 +1514,7 @@ GL_METHOD(TexSubImage2D) {
     return;
   }
 
-  Nan::TypedArrayContents<unsigned char> pixels(info[8]);
+  ArrayBufferViewContents<unsigned char> pixels(info[8]);
   if (inst->unpack_flip_y || inst->unpack_premultiply_alpha) {
     if (!*pixels) {
       inst->setError(GL_INVALID_OPERATION);
@@ -1653,7 +1674,7 @@ GL_METHOD(BufferData) {
   GLenum usage = Nan::To<int32_t>(info[2]).ToChecked();
 
   if (info[1]->IsObject()) {
-    Nan::TypedArrayContents<char> array(info[1]);
+    ArrayBufferViewContents<char> array(info[1]);
     glBufferData(target, array.length(), static_cast<void *>(*array), usage);
   } else if (info[1]->IsNumber()) {
     glBufferData(target, Nan::To<int32_t>(info[1]).ToChecked(), NULL, usage);
@@ -1665,7 +1686,7 @@ GL_METHOD(BufferSubData) {
 
   GLenum target = Nan::To<int32_t>(info[0]).ToChecked();
   GLint offset = Nan::To<int32_t>(info[1]).ToChecked();
-  Nan::TypedArrayContents<char> array(info[2]);
+  ArrayBufferViewContents<char> array(info[2]);
 
   glBufferSubData(target, offset, array.length(), *array);
 }
@@ -2218,7 +2239,7 @@ GL_METHOD(ReadPixels) {
     return;
   }
 
-  Nan::TypedArrayContents<char> pixels(info[6]);
+  ArrayBufferViewContents<char> pixels(info[6]);
   glReadPixelsRobustANGLE(x, y, width, height, format, type, pixels.length(), nullptr, nullptr,
                           nullptr, *pixels);
 }
@@ -3040,7 +3061,7 @@ GL_METHOD(TexSubImage3D) {
     return;
   }
 
-  Nan::TypedArrayContents<unsigned char> pixels(info[10]);
+  ArrayBufferViewContents<unsigned char> pixels(info[10]);
   glTexSubImage3DRobustANGLE(target, level, xoffset, yoffset, zoffset, width, height, depth, format,
                              type, pixels.length(), *pixels);
 }
