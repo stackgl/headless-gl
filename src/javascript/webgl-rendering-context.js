@@ -127,6 +127,8 @@ const DEFAULT_ATTACHMENTS = [
 const DEFAULT_COLOR_ATTACHMENTS = [gl.COLOR_ATTACHMENT0]
 
 // OpenGL ES enums that WebGL leaves out, which ANGLE's WebGL compatibility mode still takes, so they're rejected with INVALID_ENUM here.
+// WebGL2 keeps primitive restart on with a fixed index, so it isn't a capability that can be turned off.
+const PRIMITIVE_RESTART_FIXED_INDEX = 0x8D69
 // State that WebGL has no use for: there are no shader or program binaries, compressed formats are a list, and extensions come from getSupportedExtensions.
 const OMITTED_PARAMETERS = new Set([
   0x1F03, // EXTENSIONS
@@ -135,7 +137,8 @@ const OMITTED_PARAMETERS = new Set([
   0x87FF, // PROGRAM_BINARY_FORMATS
   0x8DF8, // SHADER_BINARY_FORMATS
   0x8DF9, // NUM_SHADER_BINARY_FORMATS
-  0x8DFA // SHADER_COMPILER
+  0x8DFA, // SHADER_COMPILER
+  PRIMITIVE_RESTART_FIXED_INDEX
 ])
 // WebGL2 has no texture swizzles.
 const TEXTURE_SWIZZLES = new Set([
@@ -1943,6 +1946,10 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
 
   disable (cap) {
     cap |= 0
+    if (cap === PRIMITIVE_RESTART_FIXED_INDEX) {
+      this.setError(this.INVALID_ENUM)
+      return
+    }
     super.disable(cap)
     if (cap === this.TEXTURE_2D ||
       cap === this.TEXTURE_CUBE_MAP) {
@@ -1997,6 +2004,10 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
 
   enable (cap) {
     cap |= 0
+    if (cap === PRIMITIVE_RESTART_FIXED_INDEX) {
+      this.setError(this.INVALID_ENUM)
+      return
+    }
     super.enable(cap)
   }
 
@@ -3126,7 +3137,12 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
   }
 
   isEnabled (cap) {
-    return super.isEnabled(cap | 0)
+    cap |= 0
+    if (cap === PRIMITIVE_RESTART_FIXED_INDEX) {
+      this.setError(this.INVALID_ENUM)
+      return false
+    }
+    return super.isEnabled(cap)
   }
 
   lineWidth (width) {

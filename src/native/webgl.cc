@@ -547,6 +547,11 @@ WebGLRenderingContext::WebGLRenderingContext(bool createWebGL2Context, const std
     preferredDepth = GL_DEPTH_COMPONENT32_OES;
   }
 
+  // WebGL2 always restarts primitives at the largest value of the index type, as OpenGL ES does with PRIMITIVE_RESTART_FIXED_INDEX enabled. Browsers enable it when they create the context, and WebGL can't turn it off.
+  if (createWebGL2Context) {
+    glEnable(GL_PRIMITIVE_RESTART_FIXED_INDEX);
+  }
+
   // Each WebGL extension maps to one or more required ANGLE extensions.
   webGLToANGLEExtensions.insert({"STACKGL_destroy_context", {}});
   webGLToANGLEExtensions.insert({"STACKGL_resize_drawingbuffer", {}});
