@@ -1465,20 +1465,15 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
   }
 
   bufferSubData (target, offset, data, srcOffset, length) {
+    // The data is a buffer or a view, and WebIDL throws a TypeError for anything else, null and numbers included.
+    if (!(ArrayBuffer.isView(data) || isInstanceOfType(data, 'ArrayBuffer') || isInstanceOfType(data, 'SharedArrayBuffer'))) {
+      throw new TypeError('bufferSubData(GLenum, GLintptr, BufferSource)')
+    }
     target |= 0
     offset |= 0
 
     if (!this._isBufferTarget(target)) {
       this.setError(this.INVALID_ENUM)
-      return
-    }
-
-    if (data === null) {
-      return
-    }
-
-    if (!data || typeof data !== 'object') {
-      this.setError(this.INVALID_VALUE)
       return
     }
 
@@ -1488,24 +1483,22 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
       return
     }
 
-    if (offset < 0 || offset >= active._size) {
+    if (offset < 0) {
       this.setError(this.INVALID_VALUE)
       return
     }
 
     let u8Data = null
-    if (isTypedArray(data) || data instanceof DataView) {
+    if (ArrayBuffer.isView(data)) {
       u8Data = this._getElementBytes(data, srcOffset, length)
       if (!u8Data) {
         return
       }
-    } else if (data instanceof ArrayBuffer) {
-      u8Data = new Uint8Array(data)
     } else {
-      this.setError(this.INVALID_VALUE)
-      return
+      u8Data = new Uint8Array(data)
     }
 
+    // The data has to fit in the buffer from offset, so empty data fits even at its end.
     if (offset + u8Data.length > active._size) {
       this.setError(this.INVALID_VALUE)
       return
