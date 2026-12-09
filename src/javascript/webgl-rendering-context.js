@@ -4816,7 +4816,8 @@ for (const [Context, methods, isWebGL2] of [[WebGLRenderingContext, webgl1Method
       Object.defineProperty(Context.prototype, key, { value, enumerable: true })
     }
   }
-  for (const name of methods) {
+  // A method headless-gl doesn't implement, such as drawingBufferStorage, stays missing, as wrapContext leaves it out, so code can test for it.
+  for (const name of methods.filter(name => typeof WebGLRenderingContextHelper.prototype[name] === 'function')) {
     const method = {
       [name] () {
         const ctx = unwrapContext(this)
