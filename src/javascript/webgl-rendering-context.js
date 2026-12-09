@@ -194,14 +194,7 @@ function wrapContext (ctx) {
   // Object.create skips the constructor, which throws.
   const wrapper = Object.create(isWebGL2 ? WebGL2RenderingContext.prototype : WebGLRenderingContext.prototype)
 
-  for (let proto = ctx; proto && proto !== Object.prototype; proto = Object.getPrototypeOf(proto)) {
-    for (const name of Object.getOwnPropertyNames(proto)) {
-      if (/^[A-Z]/.test(name) && typeof ctx[name] === 'number') {
-        wrapper[name] = ctx[name]
-      }
-    }
-  }
-
+  // The constants come from the prototype. The methods are there too, but each wrapper also gets its own, bound to its context, since those don't have to find the context on every call.
   const methods = isWebGL2 ? webgl1Methods.concat(webgl2OnlyMethods) : webgl1Methods
   for (const name of methods) {
     if (typeof ctx[name] === 'function') {
@@ -4815,5 +4808,26 @@ for (const [key, value] of Object.entries(gl)) {
   Object.assign(WebGL2RenderingContext, { [key]: value })
 }
 Object.assign(WebGL2RenderingContext, NativeWebGL.webgl2Constants)
+
+// As in browsers, the prototypes have the constants and the methods, so a method can be called on a context through its prototype, as Object.getPrototypeOf(gl).createTexture.call(gl). Each method finds the context that a wrapper from wrapContext stands for, and throws a TypeError for anything else, as browsers do for a call on the wrong object.
+for (const [Context, methods, isWebGL2] of [[WebGLRenderingContext, webgl1Methods, false], [WebGL2RenderingContext, webgl1Methods.concat(webgl2OnlyMethods), true]]) {
+  for (const [key, value] of Object.entries(Context)) {
+    if (typeof value === 'number') {
+      Object.defineProperty(Context.prototype, key, { value, enumerable: true })
+    }
+  }
+  for (const name of methods) {
+    const method = {
+      [name] () {
+        const ctx = unwrapContext(this)
+        if (!ctx || ctx._isWebGL2() !== isWebGL2) {
+          throw new TypeError('Illegal invocation')
+        }
+        return ctx[name].apply(ctx, arguments)
+      }
+    }[name]
+    Object.defineProperty(Context.prototype, name, { value: method, writable: true, enumerable: true, configurable: true })
+  }
+}
 
 module.exports = { WebGLRenderingContext, WebGL2RenderingContext, WebGLRenderingContextHelper, wrapContext, unwrapContext, canvasImage, transparentImage }
