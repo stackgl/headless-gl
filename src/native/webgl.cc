@@ -2628,6 +2628,11 @@ GL_METHOD(GetVertexAttrib) {
   GLint value;
 
   switch (pname) {
+  case GL_VERTEX_ATTRIB_ARRAY_INTEGER:
+    if (!inst->isWebGL2) {
+      break;
+    }
+    [[fallthrough]];
   case GL_VERTEX_ATTRIB_ARRAY_ENABLED:
   case GL_VERTEX_ATTRIB_ARRAY_NORMALIZED: {
     glGetVertexAttribiv(index, pname, &value);
@@ -2635,11 +2640,12 @@ GL_METHOD(GetVertexAttrib) {
     return;
   }
 
-  case GL_VERTEX_ATTRIB_ARRAY_DIVISOR_ANGLE:
-    if (inst->enabledExtensions.count("GL_ANGLE_instanced_arrays") == 0) {
+  // WebGL1 has it only with ANGLE_instanced_arrays, as VERTEX_ATTRIB_ARRAY_DIVISOR_ANGLE, which has the same value.
+  case GL_VERTEX_ATTRIB_ARRAY_DIVISOR:
+    if (!inst->isWebGL2 && inst->enabledExtensions.count("GL_ANGLE_instanced_arrays") == 0) {
       break;
     }
-
+    [[fallthrough]];
   case GL_VERTEX_ATTRIB_ARRAY_SIZE:
   case GL_VERTEX_ATTRIB_ARRAY_STRIDE:
   case GL_VERTEX_ATTRIB_ARRAY_TYPE:
