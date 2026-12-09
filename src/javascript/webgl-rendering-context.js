@@ -2490,6 +2490,18 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
       return null
     }
 
+    // WebGL2 answers for DEPTH_STENCIL_ATTACHMENT when the same object, or nothing, is attached for depth and stencil, and sets INVALID_OPERATION when they differ. ANGLE compares the attached images instead, so it fails for two layers of one texture, and when nothing is attached, so the object's type and name come from the depth attachment.
+    if (this._isWebGL2() && attachment === this.DEPTH_STENCIL_ATTACHMENT) {
+      const attached = point => framebuffer._attachments[point]?.object ?? null
+      if (attached(this.DEPTH_ATTACHMENT) !== attached(this.STENCIL_ATTACHMENT)) {
+        this.setError(this.INVALID_OPERATION)
+        return null
+      }
+      if (pname === this.FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE || pname === this.FRAMEBUFFER_ATTACHMENT_OBJECT_NAME) {
+        attachment = this.DEPTH_ATTACHMENT
+      }
+    }
+
     // OpenGL ES 3.0 sets INVALID_OPERATION for every parameter but the object's type and name at an attachment point with nothing attached, even for a value that isn't a parameter, which ANGLE checks first.
     if (this._isWebGL2() &&
       pname !== this.FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE &&
