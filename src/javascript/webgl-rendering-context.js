@@ -2985,8 +2985,10 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     target |= 0
     mode |= 0
 
+    // WebGL2 has FRAGMENT_SHADER_DERIVATIVE_HINT, which WebGL1 has with OES_standard_derivatives.
     if (!(
       target === this.GENERATE_MIPMAP_HINT ||
+      target === this.FRAGMENT_SHADER_DERIVATIVE_HINT ||
       (
         this._extensions.oes_standard_derivatives && target === this._extensions.oes_standard_derivatives.FRAGMENT_SHADER_DERIVATIVE_HINT_OES
       )
