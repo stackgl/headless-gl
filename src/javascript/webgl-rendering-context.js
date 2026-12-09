@@ -2904,6 +2904,53 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     return super.hint(target, mode)
   }
 
+  // Returns the attachments for invalidateFramebuffer and invalidateSubFramebuffer to pass to GL, or null after setting an error, and throws a TypeError with signature for a value that isn't a sequence.
+  // The default framebuffer is a framebuffer object here, so the names WebGL gives its buffers, COLOR, DEPTH, and STENCIL, become that object's attachments, and the object's own attachment names, which the default framebuffer doesn't take, set INVALID_ENUM.
+  _invalidatedAttachments (target, attachments, signature) {
+    if (typeof attachments !== 'object' || attachments === null || typeof attachments[Symbol.iterator] !== 'function') {
+      throw new TypeError(signature)
+    }
+    attachments = Array.from(attachments, attachment => attachment | 0)
+    let framebuffer
+    if (target === this.FRAMEBUFFER || target === this.DRAW_FRAMEBUFFER) {
+      framebuffer = this._activeFramebuffers.draw
+    } else if (target === this.READ_FRAMEBUFFER) {
+      framebuffer = this._activeFramebuffers.read
+    } else {
+      // GL sets INVALID_ENUM for the target.
+      return attachments
+    }
+    if (framebuffer) {
+      return attachments
+    }
+    const defaultAttachments = {
+      [this.COLOR]: this.COLOR_ATTACHMENT0,
+      [this.DEPTH]: this.DEPTH_ATTACHMENT,
+      [this.STENCIL]: this.STENCIL_ATTACHMENT
+    }
+    if (!attachments.every(attachment => attachment in defaultAttachments)) {
+      this.setError(this.INVALID_ENUM)
+      return null
+    }
+    return attachments.map(attachment => defaultAttachments[attachment])
+  }
+
+  invalidateFramebuffer (target, attachments) {
+    target |= 0
+    attachments = this._invalidatedAttachments(target, attachments, 'invalidateFramebuffer(GLenum, sequence<GLenum>)')
+    if (attachments) {
+      super.invalidateFramebuffer(target, attachments)
+    }
+  }
+
+  invalidateSubFramebuffer (target, attachments, x, y, width, height) {
+    target |= 0
+    attachments = this._invalidatedAttachments(target, attachments, 'invalidateSubFramebuffer(GLenum, sequence<GLenum>, GLint, GLint, GLsizei, GLsizei)')
+    if (attachments) {
+      super.invalidateSubFramebuffer(target, attachments, x | 0, y | 0, width | 0, height | 0)
+    }
+  }
+
   isBuffer (object) {
     if (!this._isObject(object, 'isBuffer', WebGLBuffer)) return false
     return super.isBuffer(object._ | 0)

@@ -332,6 +332,21 @@ void main() {
   t.end()
 })
 
+// Khronos's invalidate-framebuffer test covers DEPTH and STENCIL on the default framebuffer, so this covers only what it doesn't.
+tape('webgl2: invalidateFramebuffer takes COLOR, not color attachments, for the default framebuffer', function (t) {
+  const gl = createContext(1, 1, {}, { contextType: 'webgl2' })
+
+  gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR])
+  gl.invalidateSubFramebuffer(gl.FRAMEBUFFER, new Uint32Array([gl.COLOR]), 0, 0, 1, 1)
+  t.equal(gl.getError(), gl.NO_ERROR, 'COLOR, in an array or a typed array')
+  gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0])
+  t.equal(gl.getError(), gl.INVALID_ENUM, 'COLOR_ATTACHMENT0 sets INVALID_ENUM')
+  t.throws(() => gl.invalidateFramebuffer(gl.FRAMEBUFFER, null), TypeError, 'a value that isn\'t a sequence throws a TypeError')
+
+  gl.getExtension('STACKGL_destroy_context').destroy()
+  t.end()
+})
+
 tape('webgl2: clearBuffer methods with too few values', function (t) {
   const gl = createContext(1, 1, { depth: true, stencil: true }, { contextType: 'webgl2' })
 
