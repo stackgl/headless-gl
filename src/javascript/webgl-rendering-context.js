@@ -3595,6 +3595,12 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
       return
     }
 
+    // Unlike texImage2D, which allocates the texture without data, texSubImage2D sets INVALID_VALUE for null pixels, even for an empty rectangle, which GL would take.
+    if (pixels === null || pixels === undefined) {
+      this.setError(this.INVALID_VALUE)
+      return
+    }
+
     const unpackOffset = typeof pixels === 'number'
 
     // WebGL2 can upload a width by height rectangle of an image.
