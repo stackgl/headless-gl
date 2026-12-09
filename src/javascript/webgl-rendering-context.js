@@ -4062,7 +4062,8 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
       return
     }
 
-    if (this._vertexGlobalState._arrayBufferBinding === null) {
+    // With no buffer bound, a pointer can only be cleared, with offset 0.
+    if (this._vertexGlobalState._arrayBufferBinding === null && offset !== 0) {
       this.setError(this.INVALID_OPERATION)
       return
     }
