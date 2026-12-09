@@ -17,7 +17,6 @@ const {
   checkObject,
   checkUniform,
   isValidString,
-  typeSize,
   uniformTypeSize,
   extractImageData,
   convertImagePixels,
@@ -4068,12 +4067,16 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
       return
     }
 
-    // fixed, int and unsigned int aren't allowed in WebGL
-    const byteSize = typeSize(type)
-    if (byteSize === 0 ||
-      type === this.INT ||
-      type === this.UNSIGNED_INT) {
+    const byteSize = this._vertexAttribTypeSize(type)
+    if (byteSize === 0) {
       this.setError(this.INVALID_ENUM)
+      return
+    }
+
+    // A packed type holds all four components in one 32-bit value.
+    const packed = type === this.INT_2_10_10_10_REV || type === this.UNSIGNED_INT_2_10_10_10_REV
+    if (packed && size !== 4) {
+      this.setError(this.INVALID_OPERATION)
       return
     }
 
@@ -4093,17 +4096,45 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     super.vertexAttribPointer(index, size, type, normalized, stride, offset)
 
     // Update the vertex state object and references.
+    const vertexSize = packed ? byteSize : size * byteSize
     this._vertexObjectState.setVertexAttribPointer(
       /* buffer */ this._vertexGlobalState._arrayBufferBinding,
       /* index */ index,
-      /* pointerSize */ size * byteSize,
+      /* pointerSize */ vertexSize,
       /* pointerOffset */ offset,
-      /* pointerStride */ stride || (size * byteSize),
+      /* pointerStride */ stride || vertexSize,
       /* pointerType */ type,
       /* pointerNormal */ normalized,
       /* inputStride */ stride,
       /* inputSize */ size
     )
+  }
+
+  // Returns the size of one component of type, which a vertex attribute's offset and stride must be multiples of, or 0 for a type that vertexAttribPointer doesn't take.
+  // WebGL2 adds INT, UNSIGNED_INT, HALF_FLOAT, and the packed types, whose size is that of the 32-bit value that holds all four components.
+  _vertexAttribTypeSize (type) {
+    switch (type) {
+      case this.BYTE:
+      case this.UNSIGNED_BYTE:
+        return 1
+      case this.SHORT:
+      case this.UNSIGNED_SHORT:
+        return 2
+      case this.FLOAT:
+        return 4
+    }
+    if (this._isWebGL2()) {
+      switch (type) {
+        case this.HALF_FLOAT:
+          return 2
+        case this.INT:
+        case this.UNSIGNED_INT:
+        case this.INT_2_10_10_10_REV:
+        case this.UNSIGNED_INT_2_10_10_10_REV:
+          return 4
+      }
+    }
+    return 0
   }
 
   viewport (x, y, width, height) {

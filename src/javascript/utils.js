@@ -62,22 +62,6 @@ function vertexCount (primitive, count) {
   }
 }
 
-function typeSize (type) {
-  switch (type) {
-    case gl.UNSIGNED_BYTE:
-    case gl.BYTE:
-      return 1
-    case gl.UNSIGNED_SHORT:
-    case gl.SHORT:
-      return 2
-    case gl.UNSIGNED_INT:
-    case gl.INT:
-    case gl.FLOAT:
-      return 4
-  }
-  return 0
-}
-
 function uniformTypeSize (type) {
   switch (type) {
     case gl.BOOL_VEC4:
@@ -396,7 +380,6 @@ module.exports = {
   isTypedArray,
   isValidString,
   vertexCount,
-  typeSize,
   uniformTypeSize,
   unpackTypedArray,
   extractImageData,
