@@ -131,7 +131,7 @@ const gl = canvas.getContext('webgl2', { alpha: false })
 
 Every context has a canvas, which `gl.canvas` returns, including contexts from `createGL`:
 
-* Setting its `width` or `height` resizes the drawing buffer and clears it, even when the size doesn't change.
+* Setting its `width` or `height` to a new value resizes the drawing buffer and clears it. As in browsers, setting the size it already has does nothing.
 * Texture uploads take the canvas as an image of its drawing buffer, as browsers do, and so does another library's canvas whose `getContext` returns a headless-gl context. Either can be another context's canvas or the uploading context's own.
 * Its `style` is an object that nothing reads, for code that styles a canvas as it resizes it, as three.js's `setSize` does.
 * Assigning `gl.canvas` replaces what it returns, for libraries that wrap a context in a canvas of their own.
@@ -178,7 +178,7 @@ In addition to all the usual WebGL methods, `headless-gl` exposes some custom ex
 
 This extension provides a mechanism to resize the drawing buffer of a WebGL context once it is created.
 
-It sets the canvas's size, like setting `gl.canvas.width` and `gl.canvas.height`, except that it only clears the drawing buffer when its size changes, and throws for a width or height below 1.
+It sets the canvas's size, like setting `gl.canvas.width` and `gl.canvas.height`, except that it throws for a width or height below 1.
 
 ##### Example
 

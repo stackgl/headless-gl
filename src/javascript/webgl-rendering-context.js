@@ -728,7 +728,7 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     this.bindRenderbuffer(this.RENDERBUFFER, prevRenderbuffer)
   }
 
-  // Reallocates the drawing buffer for a canvas of this size, as setting a canvas's width or height does: it's at least 1x1 and no larger than the GPU allows, and it's cleared even when its size doesn't change.
+  // Reallocates and clears the drawing buffer for a canvas of this size, as changing a canvas's width or height does: it's at least 1x1 and no larger than the GPU allows.
   _resetDrawingBuffer (width, height) {
     const [maxWidth, maxHeight] = this._maxDrawingBufferSize()
     width = Math.min(Math.max(width, 1), maxWidth)

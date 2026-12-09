@@ -17,7 +17,7 @@ function toCanvasSize (value, name) {
   return size + 0
 }
 
-// A canvas for a WebGL context, from createCanvas, or a context's canvas, which gl.canvas returns. As in browsers, setting its width or height resizes the context's drawing buffer and clears it.
+// A canvas for a WebGL context, from createCanvas, or a context's canvas, which gl.canvas returns. As in browsers, setting its width or height to a new value resizes the context's drawing buffer and clears it.
 // options.backend picks the ANGLE backend its context is created on. When it's undefined, HEADLESS_GL_BACKEND does, as it is now. Either throws a TypeError for a value that isn't a backend.
 class HeadlessCanvas extends EventTarget {
   constructor (width, height, options) {
@@ -39,9 +39,13 @@ class HeadlessCanvas extends EventTarget {
     return this._width
   }
 
+  // Setting the size it already has does nothing, as Chromium and Firefox do for a WebGL canvas, which Khronos's render-after-resize test checks.
   set width (value) {
-    this._width = toCanvasSize(value, 'width')
-    this._resetDrawingBuffer()
+    const width = toCanvasSize(value, 'width')
+    if (width !== this._width) {
+      this._width = width
+      this._resetDrawingBuffer()
+    }
   }
 
   get height () {
@@ -49,8 +53,11 @@ class HeadlessCanvas extends EventTarget {
   }
 
   set height (value) {
-    this._height = toCanvasSize(value, 'height')
-    this._resetDrawingBuffer()
+    const height = toCanvasSize(value, 'height')
+    if (height !== this._height) {
+      this._height = height
+      this._resetDrawingBuffer()
+    }
   }
 
   // As a <canvas> does, it returns null for a context id it doesn't support, and for the other WebGL version once the canvas has a context, which only the first call's attributes create.

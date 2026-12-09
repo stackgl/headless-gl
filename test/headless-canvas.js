@@ -26,7 +26,7 @@ tape('canvas: every context has one', function (t) {
   t.end()
 })
 
-tape('canvas: setting width or height resizes the drawing buffer and clears it', function (t) {
+tape('canvas: setting width or height to a new value resizes the drawing buffer and clears it', function (t) {
   const gl = createContext(2, 2)
   gl.clearColor(1, 0, 0, 1)
   gl.clear(gl.COLOR_BUFFER_BIT)
@@ -39,7 +39,8 @@ tape('canvas: setting width or height resizes the drawing buffer and clears it',
 
   gl.clear(gl.COLOR_BUFFER_BIT)
   gl.canvas.width = 5
-  t.deepEqual(readPixel(gl, 0, 0), [0, 0, 0, 0], 'setting the same size clears it too')
+  gl.canvas.height = 3
+  t.deepEqual(readPixel(gl, 0, 0), [255, 0, 0, 255], 'setting the size it has leaves it as it is, as in browsers')
   t.equal(gl.getError(), gl.NO_ERROR, 'no GL errors')
   destroy(gl)
   t.end()
