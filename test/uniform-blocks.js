@@ -79,8 +79,7 @@ tape('uniform blocks: getActiveUniformBlockName', function (t) {
   t.equal(gl.getError(), gl.NO_ERROR, 'and sets no error')
   t.equal(gl.getActiveUniformBlockName(program, 1), null, 'returns null for an index past the last block')
   t.equal(gl.getError(), gl.INVALID_VALUE, 'and sets INVALID_VALUE')
-  t.equal(gl.getActiveUniformBlockName(null, 0), null, 'returns null for a null program')
-  t.equal(gl.getError(), gl.INVALID_VALUE, 'and sets INVALID_VALUE')
+  t.throws(() => gl.getActiveUniformBlockName(null, 0), TypeError, 'throws a TypeError for a null program')
 
   gl.getExtension('STACKGL_destroy_context').destroy()
   t.end()
@@ -100,8 +99,7 @@ tape('uniform blocks: getUniformIndices', function (t) {
   t.deepEqual(gl.getUniformIndices(program, new Set(['scale'])), [indices[3]], 'takes any iterable of names')
   t.equal(gl.getError(), gl.NO_ERROR, 'and sets no error')
 
-  t.equal(gl.getUniformIndices(null, names), null, 'returns null for a null program')
-  t.equal(gl.getError(), gl.INVALID_VALUE, 'and sets INVALID_VALUE')
+  t.throws(() => gl.getUniformIndices(null, names), TypeError, 'throws a TypeError for a null program')
   t.throws(() => gl.getUniformIndices(program, 'base'), TypeError, 'throws a TypeError for a string instead of a sequence')
 
   gl.getExtension('STACKGL_destroy_context').destroy()
@@ -133,8 +131,7 @@ tape('uniform blocks: getActiveUniforms', function (t) {
   t.equal(gl.getError(), gl.INVALID_ENUM, 'and sets INVALID_ENUM')
   t.equal(gl.getActiveUniforms(program, [0, 99], gl.UNIFORM_TYPE), null, 'returns null for an index past the last uniform')
   t.equal(gl.getError(), gl.INVALID_VALUE, 'and sets INVALID_VALUE')
-  t.equal(gl.getActiveUniforms(null, indices, gl.UNIFORM_TYPE), null, 'returns null for a null program')
-  t.equal(gl.getError(), gl.INVALID_VALUE, 'and sets INVALID_VALUE')
+  t.throws(() => gl.getActiveUniforms(null, indices, gl.UNIFORM_TYPE), TypeError, 'throws a TypeError for a null program')
 
   gl.getExtension('STACKGL_destroy_context').destroy()
   t.end()
@@ -161,8 +158,7 @@ tape('uniform blocks: getActiveUniformBlockParameter', function (t) {
   t.equal(gl.getError(), gl.INVALID_ENUM, 'and sets INVALID_ENUM')
   t.equal(gl.getActiveUniformBlockParameter(program, 1, gl.UNIFORM_BLOCK_DATA_SIZE), null, 'returns null for an index past the last block')
   t.equal(gl.getError(), gl.INVALID_VALUE, 'and sets INVALID_VALUE')
-  t.equal(gl.getActiveUniformBlockParameter(null, block, gl.UNIFORM_BLOCK_DATA_SIZE), null, 'returns null for a null program')
-  t.equal(gl.getError(), gl.INVALID_VALUE, 'and sets INVALID_VALUE')
+  t.throws(() => gl.getActiveUniformBlockParameter(null, block, gl.UNIFORM_BLOCK_DATA_SIZE), TypeError, 'throws a TypeError for a null program')
 
   gl.getExtension('STACKGL_destroy_context').destroy()
   t.end()

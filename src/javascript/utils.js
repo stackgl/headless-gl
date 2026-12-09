@@ -7,6 +7,11 @@ function checkObject (object) {
     (object === undefined)
 }
 
+// Whether a value can be an object argument that WebIDL doesn't let be null, which throws a TypeError where checkObject's nullable ones take null and undefined.
+function checkNonNullObject (object) {
+  return typeof object === 'object' && object !== null
+}
+
 // Works around the fact that "instanceof" doesn't work for polyfilled types
 function isInstanceOfType (instance, type) {
   return Object.prototype.toString.call(instance) === `[object ${type}]`
@@ -380,6 +385,7 @@ function validCubeTarget (target) {
 
 module.exports = {
   checkObject,
+  checkNonNullObject,
   isInstanceOfType,
   isTypedArray,
   isValidString,

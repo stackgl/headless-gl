@@ -15,6 +15,7 @@ const { getOESVertexArrayObject } = require('./extensions/oes-vertex-array-objec
 const { webgl1Methods, webgl2OnlyMethods } = require('./webgl-methods')
 const {
   checkObject,
+  checkNonNullObject,
   checkUniform,
   isValidString,
   uniformTypeSize,
@@ -864,14 +865,11 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
   }
 
   attachShader (program, shader) {
-    if (!checkObject(program) ||
-      !checkObject(shader)) {
+    if (!checkNonNullObject(program) ||
+      !checkNonNullObject(shader)) {
       throw new TypeError('attachShader(WebGLProgram, WebGLShader)')
     }
-    if (!program || !shader) {
-      this.setError(this.INVALID_VALUE)
-      return
-    } else if (program instanceof WebGLProgram &&
+    if (program instanceof WebGLProgram &&
       shader instanceof WebGLShader &&
       this._checkOwns(program) &&
       this._checkOwns(shader)) {
@@ -892,7 +890,7 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
   }
 
   bindAttribLocation (program, index, name) {
-    if (!checkObject(program) ||
+    if (!checkNonNullObject(program) ||
       typeof name !== 'string') {
       throw new TypeError('bindAttribLocation(WebGLProgram, GLint, String)')
     }
@@ -1565,7 +1563,7 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
   }
 
   compileShader (shader) {
-    if (!checkObject(shader)) {
+    if (!checkNonNullObject(shader)) {
       throw new TypeError('compileShader(WebGLShader)')
     }
     if (this._checkWrapper(shader, WebGLShader) &&
@@ -1931,8 +1929,8 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
   }
 
   detachShader (program, shader) {
-    if (!checkObject(program) ||
-      !checkObject(shader)) {
+    if (!checkNonNullObject(program) ||
+      !checkNonNullObject(shader)) {
       throw new TypeError('detachShader(WebGLProgram, WebGLShader)')
     }
     if (this._checkWrapper(program, WebGLProgram) &&
@@ -2149,10 +2147,8 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
   }
 
   getActiveAttrib (program, index) {
-    if (!checkObject(program)) {
+    if (!checkNonNullObject(program)) {
       throw new TypeError('getActiveAttrib(WebGLProgram)')
-    } else if (!program) {
-      this.setError(this.INVALID_VALUE)
     } else if (this._checkWrapper(program, WebGLProgram)) {
       const info = super.getActiveAttrib(program._ | 0, index | 0)
       if (info) {
@@ -2163,10 +2159,8 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
   }
 
   getActiveUniform (program, index) {
-    if (!checkObject(program)) {
+    if (!checkNonNullObject(program)) {
       throw new TypeError('getActiveUniform(WebGLProgram, GLint)')
-    } else if (!program) {
-      this.setError(this.INVALID_VALUE)
     } else if (this._checkWrapper(program, WebGLProgram)) {
       const info = super.getActiveUniform(program._ | 0, index | 0)
       if (info) {
@@ -2177,14 +2171,11 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
   }
 
   getActiveUniformBlockParameter (program, uniformBlockIndex, pname) {
-    if (!checkObject(program)) {
+    if (!checkNonNullObject(program)) {
       throw new TypeError('getActiveUniformBlockParameter(WebGLProgram, GLuint, GLenum)')
     }
     pname |= 0
-    if (!program) {
-      this.setError(this.INVALID_VALUE)
-      return null
-    } else if (!this._checkWrapper(program, WebGLProgram)) {
+    if (!this._checkWrapper(program, WebGLProgram)) {
       return null
     }
 
@@ -2221,10 +2212,8 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
   }
 
   getActiveUniformBlockName (program, uniformBlockIndex) {
-    if (!checkObject(program)) {
+    if (!checkNonNullObject(program)) {
       throw new TypeError('getActiveUniformBlockName(WebGLProgram, GLuint)')
-    } else if (!program) {
-      this.setError(this.INVALID_VALUE)
     } else if (this._checkWrapper(program, WebGLProgram)) {
       return super.getActiveUniformBlockName(program._ | 0, uniformBlockIndex | 0)
     }
@@ -2232,16 +2221,13 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
   }
 
   getActiveUniforms (program, uniformIndices, pname) {
-    if (!checkObject(program) ||
+    if (!checkNonNullObject(program) ||
       typeof uniformIndices !== 'object' || uniformIndices === null || typeof uniformIndices[Symbol.iterator] !== 'function') {
       throw new TypeError('getActiveUniforms(WebGLProgram, sequence<GLuint>, GLenum)')
     }
     const indices = Array.from(uniformIndices, index => index >>> 0)
     pname |= 0
-    if (!program) {
-      this.setError(this.INVALID_VALUE)
-      return null
-    } else if (!this._checkWrapper(program, WebGLProgram)) {
+    if (!this._checkWrapper(program, WebGLProgram)) {
       return null
     }
 
@@ -2271,15 +2257,10 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
   }
 
   getAttachedShaders (program) {
-    if (!checkObject(program) ||
-      (typeof program === 'object' &&
-        program !== null &&
-        !(program instanceof WebGLProgram))) {
+    if (!checkNonNullObject(program) || !(program instanceof WebGLProgram)) {
       throw new TypeError('getAttachedShaders(WebGLProgram)')
     }
-    if (!program) {
-      this.setError(this.INVALID_VALUE)
-    } else if (this._checkWrapper(program, WebGLProgram)) {
+    if (this._checkWrapper(program, WebGLProgram)) {
       const shaderArray = super.getAttachedShaders(program._ | 0)
       if (!shaderArray) {
         return null
@@ -2294,7 +2275,7 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
   }
 
   getAttribLocation (program, name) {
-    if (!checkObject(program)) {
+    if (!checkNonNullObject(program)) {
       throw new TypeError('getAttribLocation(WebGLProgram, String)')
     }
     name += ''
@@ -2472,7 +2453,7 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
   }
 
   getFragDataLocation (program, name) {
-    if (!checkObject(program)) {
+    if (!checkNonNullObject(program)) {
       throw new TypeError('getFragDataLocation(WebGLProgram, String)')
     }
     name += ''
@@ -2603,7 +2584,7 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
 
   getProgramParameter (program, pname) {
     pname |= 0
-    if (!checkObject(program)) {
+    if (!checkNonNullObject(program)) {
       throw new TypeError('getProgramParameter(WebGLProgram, GLenum)')
     } else if (this._checkWrapper(program, WebGLProgram)) {
       switch (pname) {
@@ -2630,7 +2611,7 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
   }
 
   getProgramInfoLog (program) {
-    if (!checkObject(program)) {
+    if (!checkNonNullObject(program)) {
       throw new TypeError('getProgramInfoLog(WebGLProgram)')
     } else if (this._checkWrapper(program, WebGLProgram)) {
       return program._linkInfoLog
@@ -2673,7 +2654,7 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
 
   getShaderParameter (shader, pname) {
     pname |= 0
-    if (!checkObject(shader)) {
+    if (!checkNonNullObject(shader)) {
       throw new TypeError('getShaderParameter(WebGLShader, GLenum)')
     } else if (this._checkWrapper(shader, WebGLShader)) {
       switch (pname) {
@@ -2690,7 +2671,7 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
   }
 
   getShaderInfoLog (shader) {
-    if (!checkObject(shader)) {
+    if (!checkNonNullObject(shader)) {
       throw new TypeError('getShaderInfoLog(WebGLShader)')
     } else if (this._checkWrapper(shader, WebGLShader)) {
       return shader._compileInfo
@@ -2699,7 +2680,7 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
   }
 
   getShaderSource (shader) {
-    if (!checkObject(shader)) {
+    if (!checkNonNullObject(shader)) {
       throw new TypeError('Input to getShaderSource must be an object')
     } else if (this._checkWrapper(shader, WebGLShader)) {
       return shader._source
@@ -2755,10 +2736,8 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
   }
 
   getTransformFeedbackVarying (program, index) {
-    if (!checkObject(program)) {
+    if (!checkNonNullObject(program)) {
       throw new TypeError('getTransformFeedbackVarying(WebGLProgram, GLuint)')
-    } else if (!program) {
-      this.setError(this.INVALID_VALUE)
     } else if (this._checkWrapper(program, WebGLProgram)) {
       const info = super.getTransformFeedbackVarying(program._ | 0, index | 0)
       if (info) {
@@ -2769,14 +2748,9 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
   }
 
   getUniform (program, location) {
-    if (!checkObject(program) ||
-      !checkObject(location)) {
+    if (!checkNonNullObject(program) ||
+      !checkNonNullObject(location)) {
       throw new TypeError('getUniform(WebGLProgram, WebGLUniformLocation)')
-    } else if (!program) {
-      this.setError(this.INVALID_VALUE)
-      return null
-    } else if (!location) {
-      return null
     } else if (this._checkWrapper(program, WebGLProgram)) {
       if (!checkUniform(program, location)) {
         this.setError(this.INVALID_OPERATION)
@@ -2857,7 +2831,7 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
   }
 
   getUniformLocation (program, name) {
-    if (!checkObject(program)) {
+    if (!checkNonNullObject(program)) {
       throw new TypeError('getUniformLocation(WebGLProgram, String)')
     }
 
@@ -2934,13 +2908,10 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
   }
 
   getUniformBlockIndex (program, uniformBlockName) {
-    if (!checkObject(program)) {
+    if (!checkNonNullObject(program)) {
       throw new TypeError('getUniformBlockIndex(WebGLProgram, String)')
     }
-    if (!program) {
-      this.setError(this.INVALID_VALUE)
-      return this.INVALID_INDEX || 0xffffffff
-    } else if (this._checkWrapper(program, WebGLProgram)) {
+    if (this._checkWrapper(program, WebGLProgram)) {
       uniformBlockName += ''
       return super.getUniformBlockIndex(program._ | 0, uniformBlockName)
     }
@@ -2948,14 +2919,12 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
   }
 
   getUniformIndices (program, uniformNames) {
-    if (!checkObject(program) ||
+    if (!checkNonNullObject(program) ||
       typeof uniformNames !== 'object' || uniformNames === null || typeof uniformNames[Symbol.iterator] !== 'function') {
       throw new TypeError('getUniformIndices(WebGLProgram, sequence<DOMString>)')
     }
     const names = Array.from(uniformNames, String)
-    if (!program) {
-      this.setError(this.INVALID_VALUE)
-    } else if (this._checkWrapper(program, WebGLProgram)) {
+    if (this._checkWrapper(program, WebGLProgram)) {
       this._saveError()
       const indices = super.getUniformIndices(program._ | 0, names)
       const error = this.getError()
@@ -3157,7 +3126,7 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
   }
 
   linkProgram (program) {
-    if (!checkObject(program)) {
+    if (!checkNonNullObject(program)) {
       throw new TypeError('linkProgram(WebGLProgram)')
     }
     if (this._checkWrapper(program, WebGLProgram)) {
@@ -3346,10 +3315,10 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
   }
 
   shaderSource (shader, source) {
-    if (!checkObject(shader)) {
+    if (!checkNonNullObject(shader)) {
       throw new TypeError('shaderSource(WebGLShader, String)')
     }
-    if (!shader || (!source && typeof source !== 'string')) {
+    if (!source && typeof source !== 'string') {
       this.setError(this.INVALID_VALUE)
       return
     }
@@ -3812,14 +3781,12 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
   }
 
   transformFeedbackVaryings (program, varyings, bufferMode) {
-    if (!checkObject(program) ||
+    if (!checkNonNullObject(program) ||
       typeof varyings !== 'object' || varyings === null || typeof varyings[Symbol.iterator] !== 'function') {
       throw new TypeError('transformFeedbackVaryings(WebGLProgram, sequence<DOMString>, GLenum)')
     }
     const names = Array.from(varyings, String)
-    if (!program) {
-      this.setError(this.INVALID_VALUE)
-    } else if (this._checkWrapper(program, WebGLProgram)) {
+    if (this._checkWrapper(program, WebGLProgram)) {
       super.transformFeedbackVaryings(program._ | 0, names, bufferMode | 0)
     }
   }
@@ -4183,6 +4150,9 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
   }
 
   validateProgram (program) {
+    if (!checkNonNullObject(program)) {
+      throw new TypeError('validateProgram(WebGLProgram)')
+    }
     if (this._checkWrapper(program, WebGLProgram)) {
       super.validateProgram(program._ | 0)
       const error = this.getError()
@@ -4595,12 +4565,10 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
   }
 
   uniformBlockBinding (program, uniformBlockIndex, uniformBlockBinding) {
-    if (!checkObject(program)) {
+    if (!checkNonNullObject(program)) {
       throw new TypeError('uniformBlockBinding(WebGLProgram, GLuint, GLuint)')
     }
-    if (!program) {
-      this.setError(this.INVALID_VALUE)
-    } else if (this._checkWrapper(program, WebGLProgram)) {
+    if (this._checkWrapper(program, WebGLProgram)) {
       uniformBlockIndex |= 0
       uniformBlockBinding |= 0
       return super.uniformBlockBinding(program._ | 0, uniformBlockIndex, uniformBlockBinding)
