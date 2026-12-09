@@ -4182,16 +4182,25 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     if (!checkObject(program)) {
       throw new TypeError('useProgram(WebGLProgram)')
     } else if (!program) {
+      program = null
+    } else if (!this._checkWrapper(program, WebGLProgram)) {
+      return
+    }
+
+    // GL keeps the program in use when it can't switch, as while WebGL2's transform feedback is active, so the program in use only changes here once it has.
+    this._saveError()
+    super.useProgram(program ? program._ | 0 : 0)
+    const error = this.getError()
+    this._restoreError(error)
+    if (error !== this.NO_ERROR) {
+      return
+    }
+    if (this._activeProgram !== program) {
       this._switchActiveProgram(this._activeProgram)
-      this._activeProgram = null
-      return super.useProgram(0)
-    } else if (this._checkWrapper(program, WebGLProgram)) {
-      if (this._activeProgram !== program) {
-        this._switchActiveProgram(this._activeProgram)
-        this._activeProgram = program
+      this._activeProgram = program
+      if (program) {
         program._refCount += 1
       }
-      return super.useProgram(program._ | 0)
     }
   }
 
