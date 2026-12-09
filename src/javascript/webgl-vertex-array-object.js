@@ -1,9 +1,11 @@
 const { Linkable } = require('./linkable')
 const { gl } = require('./native-gl')
 const { WebGLVertexArrayObjectState } = require('./webgl-vertex-attribute')
+const { checkConstructedByContext } = require('./illegal-constructor')
 
 class WebGLVertexArrayObject extends Linkable {
   constructor (_, ctx) {
+    checkConstructedByContext(ctx)
     super(_)
     this._ctx = ctx
     this._vertexState = new WebGLVertexArrayObjectState(ctx)

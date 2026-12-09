@@ -97,5 +97,7 @@ function createContext (width, height, contextAttributes, options) {
 module.exports = createContext
 module.exports.createCanvas = createCanvas
 module.exports.WebGLContextEvent = globalThis.WebGLContextEvent
-module.exports.WebGLRenderingContext = globalThis.WebGLRenderingContext
-module.exports.WebGL2RenderingContext = globalThis.WebGL2RenderingContext
+// The browser's WebGL classes, as the Node build exports its own.
+for (const name of ['WebGLRenderingContext', 'WebGL2RenderingContext', 'WebGLActiveInfo', 'WebGLBuffer', 'WebGLFramebuffer', 'WebGLProgram', 'WebGLQuery', 'WebGLRenderbuffer', 'WebGLSampler', 'WebGLShader', 'WebGLShaderPrecisionFormat', 'WebGLSync', 'WebGLTexture', 'WebGLTransformFeedback', 'WebGLUniformLocation', 'WebGLVertexArrayObject']) {
+  module.exports[name] = globalThis[name]
+}

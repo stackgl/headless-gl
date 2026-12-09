@@ -2198,7 +2198,7 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     } else if (this._checkWrapper(program, WebGLProgram)) {
       const info = super.getActiveAttrib(program._ | 0, index | 0)
       if (info) {
-        return new WebGLActiveInfo(info)
+        return new WebGLActiveInfo(info, this)
       }
     }
     return null
@@ -2210,7 +2210,7 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     } else if (this._checkWrapper(program, WebGLProgram)) {
       const info = super.getActiveUniform(program._ | 0, index | 0)
       if (info) {
-        return new WebGLActiveInfo(info)
+        return new WebGLActiveInfo(info, this)
       }
     }
     return null
@@ -2482,7 +2482,7 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
       return null
     }
 
-    return new WebGLShaderPrecisionFormat(format)
+    return new WebGLShaderPrecisionFormat(format, this)
   }
 
   getBufferParameter (target, pname) {
@@ -2808,7 +2808,7 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     } else if (this._checkWrapper(program, WebGLProgram)) {
       const info = super.getTransformFeedbackVarying(program._ | 0, index | 0)
       if (info) {
-        return new WebGLActiveInfo(info)
+        return new WebGLActiveInfo(info, this)
       }
     }
     return null

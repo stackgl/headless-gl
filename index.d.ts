@@ -278,6 +278,22 @@ declare namespace createContext {
     new(): never;
   };
 
+  // The classes of the objects contexts return, for instanceof checks. They can't be constructed directly.
+  const WebGLActiveInfo: { readonly prototype: WebGLActiveInfo; new(): never };
+  const WebGLBuffer: { readonly prototype: WebGLBuffer; new(): never };
+  const WebGLFramebuffer: { readonly prototype: WebGLFramebuffer; new(): never };
+  const WebGLProgram: { readonly prototype: WebGLProgram; new(): never };
+  const WebGLQuery: { readonly prototype: WebGLQuery; new(): never };
+  const WebGLRenderbuffer: { readonly prototype: WebGLRenderbuffer; new(): never };
+  const WebGLSampler: { readonly prototype: WebGLSampler; new(): never };
+  const WebGLShader: { readonly prototype: WebGLShader; new(): never };
+  const WebGLShaderPrecisionFormat: { readonly prototype: WebGLShaderPrecisionFormat; new(): never };
+  const WebGLSync: { readonly prototype: WebGLSync; new(): never };
+  const WebGLTexture: { readonly prototype: WebGLTexture; new(): never };
+  const WebGLTransformFeedback: { readonly prototype: WebGLTransformFeedback; new(): never };
+  const WebGLUniformLocation: { readonly prototype: WebGLUniformLocation; new(): never };
+  const WebGLVertexArrayObject: { readonly prototype: WebGLVertexArrayObject; new(): never };
+
   /**
    * The WebGL context attributes. Only alpha, depth, stencil, premultipliedAlpha, and failIfMajorPerformanceCaveat have an effect: antialias is always off, and the others are only reported by getContextAttributes. premultipliedAlpha says whether uploading the context's canvas as a texture takes the drawing buffer's colors to be premultiplied by alpha. failIfMajorPerformanceCaveat makes creating the context fail when it would render on the CPU, with Mesa's llvmpipe, SwiftShader, Windows's WARP, or Apple's software renderer, and 'auto' then skips the backends that would. Nothing composites the drawing buffer in Node, so it's always preserved whatever preserveDrawingBuffer is.
    */

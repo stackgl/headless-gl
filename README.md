@@ -109,7 +109,9 @@ import { WebGL2RenderingContext } from 'gl'
 gl instanceof WebGL2RenderingContext
 ```
 
-They can't be constructed directly.
+The classes of the objects contexts return are exported the same way, as browsers have them as globals: `WebGLActiveInfo`, `WebGLBuffer`, `WebGLFramebuffer`, `WebGLProgram`, `WebGLQuery`, `WebGLRenderbuffer`, `WebGLSampler`, `WebGLShader`, `WebGLShaderPrecisionFormat`, `WebGLSync`, `WebGLTexture`, `WebGLTransformFeedback`, `WebGLUniformLocation`, and `WebGLVertexArrayObject`. So `gl.createProgram() instanceof WebGLProgram` is true.
+
+None of these classes can be constructed directly.
 
 ### Canvases
 

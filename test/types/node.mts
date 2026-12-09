@@ -1,5 +1,5 @@
 // A Node project without the DOM types, importing gl as an ES module.
-import createGL, { createCanvas, HeadlessCanvas, WebGLContextEvent, WebGLRenderingContext, WebGL2RenderingContext } from 'gl'
+import createGL, { createCanvas, HeadlessCanvas, WebGLContextEvent, WebGLRenderingContext, WebGL2RenderingContext, WebGLProgram } from 'gl'
 import type { CanvasOptions, ContextOptions, GLenum, WebGLTexture } from 'gl'
 
 const gl = createGL(1, 1)
@@ -9,6 +9,7 @@ const target: GLenum = gl.TEXTURE_2D
 gl.bindTexture(target, texture)
 gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, { width: 1, height: 1, data: new Uint8Array(4) })
 gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4))
+const isProgram: boolean = gl.createProgram() instanceof WebGLProgram
 gl.getExtension('STACKGL_resize_drawingbuffer').resize(2, 2)
 const mirrorClamp: number | undefined = gl.getExtension('EXT_texture_mirror_clamp_to_edge')?.MIRROR_CLAMP_TO_EDGE_EXT
 const depthClamp: number | undefined = gl.getExtension('EXT_depth_clamp')?.DEPTH_CLAMP_EXT
