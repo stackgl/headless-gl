@@ -150,6 +150,20 @@ void SetUniformMatrices(Nan::NAN_METHOD_ARGS_TYPE info, const char *method, GLsi
   setter(location, data->size() / size, transpose, data->data());
 }
 
+// Returns a uniform's values as an array of 16 numbers, enough for any type, with 0 past the uniform's own values.
+// getter is the ANGLE entry point for the uniform's component type, such as glGetUniformuiv, as for SetUniformUiv.
+template <typename T>
+v8::Local<v8::Array> GetUniformValues(GLuint program, GLint location,
+                                      void(GL_APIENTRYP getter)(GLuint, GLint, T *)) {
+  T data[16] = {};
+  getter(program, location, data);
+  v8::Local<v8::Array> values = Nan::New<v8::Array>(16);
+  for (int i = 0; i < 16; i++) {
+    Nan::Set(values, i, Nan::New<v8::Number>(data[i]));
+  }
+  return values;
+}
+
 // Returns the sized 32-bit floating point format for an unsized format such as GL_RGBA.
 GLenum SizeFloatingPointFormat(GLenum format) {
   switch (format) {
@@ -2574,16 +2588,35 @@ GL_METHOD(GetUniform) {
 
   GLint program = Nan::To<int32_t>(info[0]).ToChecked();
   GLint location = Nan::To<int32_t>(info[1]).ToChecked();
+  GLenum type = Nan::To<int32_t>(info[2]).ToChecked();
 
-  float data[16];
-  glGetUniformfv(program, location, data);
-
-  v8::Local<v8::Array> arr = Nan::New<v8::Array>(16);
-  for (int i = 0; i < 16; i++) {
-    Nan::Set(arr, i, Nan::New<v8::Number>(data[i]));
+  // Each type is read with the call for its components, since a float holds an integer exactly only up to 2^24. Ints, bools, and samplers are all read as ints.
+  switch (type) {
+  case GL_FLOAT:
+  case GL_FLOAT_VEC2:
+  case GL_FLOAT_VEC3:
+  case GL_FLOAT_VEC4:
+  case GL_FLOAT_MAT2:
+  case GL_FLOAT_MAT3:
+  case GL_FLOAT_MAT4:
+  case GL_FLOAT_MAT2x3:
+  case GL_FLOAT_MAT2x4:
+  case GL_FLOAT_MAT3x2:
+  case GL_FLOAT_MAT3x4:
+  case GL_FLOAT_MAT4x2:
+  case GL_FLOAT_MAT4x3:
+    info.GetReturnValue().Set(GetUniformValues(program, location, glGetUniformfv));
+    break;
+  case GL_UNSIGNED_INT:
+  case GL_UNSIGNED_INT_VEC2:
+  case GL_UNSIGNED_INT_VEC3:
+  case GL_UNSIGNED_INT_VEC4:
+    info.GetReturnValue().Set(GetUniformValues(program, location, glGetUniformuiv));
+    break;
+  default:
+    info.GetReturnValue().Set(GetUniformValues(program, location, glGetUniformiv));
+    break;
   }
-
-  info.GetReturnValue().Set(arr);
 }
 
 GL_METHOD(GetVertexAttrib) {
