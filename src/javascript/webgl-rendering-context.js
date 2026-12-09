@@ -3463,6 +3463,10 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     type,
     pixels,
     srcOffset) {
+    // WebGL's forms take 6 arguments, with an image, or 9 or more, with pixels, and browsers throw for a call that matches none of them, as WebIDL says.
+    if (arguments.length < 6 || arguments.length === 7 || arguments.length === 8) {
+      throw new TypeError('texImage2D takes 6, 9, or 10 arguments, not ' + arguments.length)
+    }
     if (arguments.length === 6) {
       pixels = border
       type = height
@@ -3565,6 +3569,10 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     type,
     pixels,
     srcOffset) {
+    // WebGL's forms take 7 arguments, with an image, or 9 or more, with pixels, and browsers throw for a call that matches none of them, as WebIDL says.
+    if (arguments.length < 7 || arguments.length === 8) {
+      throw new TypeError('texSubImage2D takes 7, 9, or 10 arguments, not ' + arguments.length)
+    }
     if (arguments.length === 7) {
       pixels = format
       type = height
