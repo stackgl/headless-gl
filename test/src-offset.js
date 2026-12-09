@@ -204,7 +204,7 @@ tape('dstOffset: readPixels writes dstOffset elements into its array', function 
   gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, bytes, 6)
   t.equal(gl.getError(), gl.INVALID_OPERATION, 'readPixels sets INVALID_OPERATION with too little room after dstOffset')
   gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, bytes, 9)
-  t.equal(gl.getError(), gl.INVALID_OPERATION, 'and with dstOffset past the end')
+  t.equal(gl.getError(), gl.INVALID_VALUE, 'and INVALID_VALUE with dstOffset past the end')
 
   gl.getExtension('STACKGL_destroy_context').destroy()
   t.end()

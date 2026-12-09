@@ -3229,7 +3229,8 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     }
 
     if (dstOffset !== undefined && this._isWebGL2()) {
-      pixels = this._skipElements(pixels, dstOffset)
+      // An offset past the end of the array sets INVALID_VALUE here, where texture uploads set INVALID_OPERATION.
+      pixels = this._skipElements(pixels, dstOffset, this.INVALID_VALUE)
       if (!pixels) {
         return
       }
@@ -3676,11 +3677,11 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
   }
 
   // WebGL2's texture uploads and readPixels can start offset elements into a typed array.
-  // Returns the pixels from there on, or null after setting INVALID_OPERATION if offset is past the end.
-  _skipElements (pixels, offset) {
+  // Returns the pixels from there on, or null after setting error, INVALID_OPERATION by default, if offset is past the end.
+  _skipElements (pixels, offset, error = this.INVALID_OPERATION) {
     offset = Math.trunc(offset) || 0
     if (offset < 0 || offset > pixels.length) {
-      this.setError(this.INVALID_OPERATION)
+      this.setError(error)
       return null
     }
     return pixels.subarray(offset)
