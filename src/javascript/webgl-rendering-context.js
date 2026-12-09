@@ -786,10 +786,12 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
       factor === this.ONE_MINUS_CONSTANT_ALPHA
   }
 
+  // WebGL2 has MIN and MAX, which WebGL1 has with EXT_blend_minmax.
   _validBlendMode (mode) {
     return mode === this.FUNC_ADD ||
       mode === this.FUNC_SUBTRACT ||
       mode === this.FUNC_REVERSE_SUBTRACT ||
+      (this._isWebGL2() && (mode === this.MIN || mode === this.MAX)) ||
       (this._extensions.ext_blend_minmax && (
         mode === this._extensions.ext_blend_minmax.MIN_EXT ||
         mode === this._extensions.ext_blend_minmax.MAX_EXT))
