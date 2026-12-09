@@ -2538,6 +2538,7 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
         return renderbuffer._width
       case this.RENDERBUFFER_HEIGHT:
         return renderbuffer._height
+      case this.RENDERBUFFER_SAMPLES:
       case this.RENDERBUFFER_SIZE:
       case this.RENDERBUFFER_RED_SIZE:
       case this.RENDERBUFFER_GREEN_SIZE:
@@ -3141,12 +3142,18 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     return super.readPixels(x, y, width, height, format, type, pixels)
   }
 
-  renderbufferStorage (
-    target,
-    internalFormat,
-    width,
-    height) {
+  renderbufferStorage (target, internalFormat, width, height) {
+    this._renderbufferStorage(target, 0, internalFormat, width, height, false)
+  }
+
+  renderbufferStorageMultisample (target, samples, internalFormat, width, height) {
+    this._renderbufferStorage(target, samples, internalFormat, width, height, true)
+  }
+
+  // Sets the bound renderbuffer's storage, as renderbufferStorage does, or renderbufferStorageMultisample when multisample is true, and records its size and format for getRenderbufferParameter.
+  _renderbufferStorage (target, samples, internalFormat, width, height, multisample) {
     target |= 0
+    samples |= 0
     internalFormat |= 0
     width |= 0
     height |= 0
@@ -3162,12 +3169,18 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
       return
     }
 
+    // WebGL1's DEPTH_STENCIL, which is DEPTH24_STENCIL8 here, has no multisampled form.
+    if (multisample && internalFormat === this.DEPTH_STENCIL && samples > 0) {
+      this.setError(this.INVALID_OPERATION)
+      return
+    }
+
     this._saveError()
-    super.renderbufferStorage(
-      target,
-      internalFormat,
-      width,
-      height)
+    if (multisample) {
+      super.renderbufferStorageMultisample(target, samples, internalFormat === this.DEPTH_STENCIL ? this.DEPTH24_STENCIL8 : internalFormat, width, height)
+    } else {
+      super.renderbufferStorage(target, internalFormat, width, height)
+    }
     const error = this.getError()
     this._restoreError(error)
     if (error !== this.NO_ERROR) {
