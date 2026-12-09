@@ -149,6 +149,11 @@ tape('image uploads: texSubImage2D, texSubImage3D and canvases', function (t) {
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, gl.RG, gl.UNSIGNED_BYTE, canvas)
   t.deepEqual(sample3(gl), [102, 51, 0, 255], 'texImage2D with a canvas')
 
+  // A @napi-rs/canvas Canvas also has a data method, which returns its raw pixels.
+  const napiCanvas = { width: 1, height: 1, data: () => Buffer.alloc(4), getContext: () => ({ getImageData: () => image([0, 153, 0, 255]) }) }
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, gl.RG, gl.UNSIGNED_BYTE, napiCanvas)
+  t.deepEqual(sample3(gl), [0, 153, 0, 255], 'texImage2D with a canvas that has a data method')
+
   createTexture(gl, gl.TEXTURE_3D)
   gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA16F, 1, 1, 1, 0, gl.RGBA, gl.HALF_FLOAT, null)
   gl.texSubImage3D(gl.TEXTURE_3D, 0, 0, 0, 0, 1, 1, 1, gl.RGBA, gl.HALF_FLOAT, color)

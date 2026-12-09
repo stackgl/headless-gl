@@ -19,6 +19,7 @@ const {
   isValidString,
   uniformTypeSize,
   extractImageData,
+  hasPixelData,
   convertImagePixels,
   isInstanceOfType,
   isTypedArray,
@@ -217,7 +218,7 @@ function imageData (pixels) {
     if (typeof pixels[canvasImage] === 'function') {
       return pixels[canvasImage]()
     }
-    if (typeof pixels.getContext === 'function' && pixels.data === undefined && pixels.getContext('2d') === null) {
+    if (typeof pixels.getContext === 'function' && !hasPixelData(pixels) && pixels.getContext('2d') === null) {
       for (const contextId of ['webgl2', 'webgl']) {
         const ctx = unwrapContext(pixels.getContext(contextId))
         if (ctx) {

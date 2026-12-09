@@ -97,9 +97,14 @@ function unpackTypedArray (array) {
     array.byteLength + array.byteOffset)
 }
 
+// Whether an image source is ImageData-like, with its pixels in a data array. A data property that isn't one isn't pixels: @napi-rs/canvas's canvases have a data method, for example.
+function hasPixelData (pixels) {
+  return Array.isArray(pixels.data) || ArrayBuffer.isView(pixels.data)
+}
+
 function extractImageData (pixels) {
   if (typeof pixels === 'object' && typeof pixels.width !== 'undefined' && typeof pixels.height !== 'undefined') {
-    if (typeof pixels.data !== 'undefined') {
+    if (hasPixelData(pixels)) {
       return pixels
     }
 
@@ -383,6 +388,7 @@ module.exports = {
   uniformTypeSize,
   unpackTypedArray,
   extractImageData,
+  hasPixelData,
   convertImagePixels,
   formatSize,
   checkFormat,
