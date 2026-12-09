@@ -3326,9 +3326,8 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
       return
     }
     source += ''
-    if (!isValidString(source)) {
-      this.setError(this.INVALID_VALUE)
-    } else if (this._checkWrapper(shader, WebGLShader)) {
+    // WebGL leaves characters outside GLSL's character set to compileShader, which fails, as ANGLE checks them.
+    if (this._checkWrapper(shader, WebGLShader)) {
       super.shaderSource(shader._ | 0, this._wrapShader(shader._type, source)) // eslint-disable-line
       shader._source = source
     }
