@@ -1701,6 +1701,11 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
       return
     }
 
+    // Deleting it again does nothing, so it stays attached to the vertex array objects that still use it.
+    if (buffer._pendingDelete) {
+      return
+    }
+
     if (this._vertexGlobalState._arrayBufferBinding === buffer) {
       this.bindBuffer(this.ARRAY_BUFFER, null)
     }
@@ -1716,12 +1721,9 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
       }
     }
 
-    if (this._vertexObjectState === this._defaultVertexObjectState) {
-      // If no vertex array object is bound, release attrib bindings for the
-      // array buffer.
-      this._vertexObjectState.releaseArrayBuffer(buffer)
-    }
-
+    // GL deletes the buffer at once, which detaches it from the bound vertex array object. Other vertex array objects keep using it, and getVertexAttrib keeps returning it from them, until they let go of it.
+    this._vertexObjectState.releaseArrayBuffer(buffer)
+    buffer._deleteName()
     buffer._pendingDelete = true
     buffer._checkDelete()
   }
@@ -3082,7 +3084,8 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
   }
 
   isBuffer (object) {
-    if (!this._isObject(object, 'isBuffer', WebGLBuffer)) return false
+    // A deleted buffer's name may already belong to a new buffer.
+    if (!this._isObject(object, 'isBuffer', WebGLBuffer) || object._pendingDelete) return false
     return super.isBuffer(object._ | 0)
   }
 

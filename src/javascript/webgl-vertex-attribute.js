@@ -73,6 +73,7 @@ class WebGLVertexArrayObjectState {
     }
   }
 
+  // Detaches a deleted buffer from the attributes that use it. As in GL, each keeps the rest of its state, such as whether it's enabled, its size, and its stride.
   releaseArrayBuffer (buffer) {
     if (!buffer) {
       return
@@ -82,7 +83,7 @@ class WebGLVertexArrayObjectState {
       if (attrib._pointerBuffer === buffer) {
         attrib._pointerBuffer._refCount -= 1
         attrib._pointerBuffer._checkDelete()
-        attrib._clear()
+        attrib._pointerBuffer = null
       }
     }
   }

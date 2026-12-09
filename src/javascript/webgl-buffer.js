@@ -9,10 +9,21 @@ class WebGLBuffer extends Linkable {
     this._elements = new Uint8Array(0)
   }
 
-  _performDelete () {
+  // Deletes the buffer's GL name, once. GL can then give the name to a new buffer, so the context only forgets the name if it's still this buffer's.
+  _deleteName () {
+    if (this._nameDeleted) {
+      return
+    }
+    this._nameDeleted = true
     const ctx = this._ctx
-    delete ctx._buffers[this._ | 0]
+    if (ctx._buffers[this._ | 0] === this) {
+      delete ctx._buffers[this._ | 0]
+    }
     gl.deleteBuffer.call(ctx, this._ | 0)
+  }
+
+  _performDelete () {
+    this._deleteName()
   }
 }
 
