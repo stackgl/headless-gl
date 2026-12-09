@@ -1431,9 +1431,10 @@ std::vector<uint8_t> WebGLRenderingContext::unpackPixels(GLenum type, GLenum for
 }
 
 // On WebGL1, ANGLE takes a sized float format only once its extension for rendering to it is on. OpenGL ES drivers can't render to RGB32F, so there RGB float textures keep the unsized format.
+// WebGL2, as OpenGL ES 3.0, takes float textures only in sized formats, and ANGLE sets INVALID_OPERATION for an unsized one with GL_FLOAT, as browsers do.
 bool CanSizeFloatingPointFormat(WebGLRenderingContext *inst, GLenum format) {
   if (inst->isWebGL2) {
-    return true;
+    return false;
   }
   switch (format) {
   case GL_RGBA:
