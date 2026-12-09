@@ -4035,13 +4035,16 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     }
   }
 
-  vertexAttribPointer (
-    index,
-    size,
-    type,
-    normalized,
-    stride,
-    offset) {
+  vertexAttribIPointer (index, size, type, stride, offset) {
+    this._vertexAttribPointer(index, size, type, false, stride, offset, true)
+  }
+
+  vertexAttribPointer (index, size, type, normalized, stride, offset) {
+    this._vertexAttribPointer(index, size, type, normalized, stride, offset, false)
+  }
+
+  // Checks the arguments of vertexAttribPointer, or of vertexAttribIPointer when integer is true, sets the pointer, and records it for getVertexAttrib and getVertexAttribOffset.
+  _vertexAttribPointer (index, size, type, normalized, stride, offset, integer) {
     if (stride < 0 || offset < 0) {
       this.setError(this.INVALID_VALUE)
       return
@@ -4068,7 +4071,7 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
       return
     }
 
-    const byteSize = this._vertexAttribTypeSize(type)
+    const byteSize = this._vertexAttribTypeSize(type, integer)
     if (byteSize === 0) {
       this.setError(this.INVALID_ENUM)
       return
@@ -4094,7 +4097,11 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     }
 
     // Call vertex attrib pointer
-    super.vertexAttribPointer(index, size, type, normalized, stride, offset)
+    if (integer) {
+      super.vertexAttribIPointer(index, size, type, stride, offset)
+    } else {
+      super.vertexAttribPointer(index, size, type, normalized, stride, offset)
+    }
 
     // Update the vertex state object and references.
     const vertexSize = packed ? byteSize : size * byteSize
@@ -4111,9 +4118,9 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     )
   }
 
-  // Returns the size of one component of type, which a vertex attribute's offset and stride must be multiples of, or 0 for a type that vertexAttribPointer doesn't take.
-  // WebGL2 adds INT, UNSIGNED_INT, HALF_FLOAT, and the packed types, whose size is that of the 32-bit value that holds all four components.
-  _vertexAttribTypeSize (type) {
+  // Returns the size of one component of type, which a vertex attribute's offset and stride must be multiples of, or 0 for a type that vertexAttribPointer, or vertexAttribIPointer when integer is true, doesn't take.
+  // WebGL2 adds INT, UNSIGNED_INT, HALF_FLOAT, and the packed types, whose size is that of the 32-bit value that holds all four components. vertexAttribIPointer takes only the integer types.
+  _vertexAttribTypeSize (type, integer) {
     switch (type) {
       case this.BYTE:
       case this.UNSIGNED_BYTE:
@@ -4122,17 +4129,18 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
       case this.UNSIGNED_SHORT:
         return 2
       case this.FLOAT:
-        return 4
+        return integer ? 0 : 4
     }
     if (this._isWebGL2()) {
       switch (type) {
-        case this.HALF_FLOAT:
-          return 2
         case this.INT:
         case this.UNSIGNED_INT:
+          return 4
+        case this.HALF_FLOAT:
+          return integer ? 0 : 2
         case this.INT_2_10_10_10_REV:
         case this.UNSIGNED_INT_2_10_10_10_REV:
-          return 4
+          return integer ? 0 : 4
       }
     }
     return 0
