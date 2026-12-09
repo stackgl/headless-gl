@@ -2452,6 +2452,24 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     // Since we emulate the default framebuffer, we can't rely on ANGLE's validation.
     const framebuffer = this._getActiveFramebuffer(target)
     if (!framebuffer) {
+      if (this._isWebGL2()) {
+        return this._getDefaultFramebufferAttachmentParameter(target, attachment, pname)
+      }
+      this.setError(this.INVALID_OPERATION)
+      return null
+    }
+
+    // The default framebuffer's names for its buffers aren't attachment points of a framebuffer object, which WebGL2 makes INVALID_ENUM where ANGLE sets INVALID_OPERATION.
+    if (this._isWebGL2() && (attachment === this.BACK || attachment === this.DEPTH || attachment === this.STENCIL)) {
+      this.setError(this.INVALID_ENUM)
+      return null
+    }
+
+    // OpenGL ES 3.0 sets INVALID_OPERATION for every parameter but the object's type and name at an attachment point with nothing attached, even for a value that isn't a parameter, which ANGLE checks first.
+    if (this._isWebGL2() &&
+      pname !== this.FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE &&
+      pname !== this.FRAMEBUFFER_ATTACHMENT_OBJECT_NAME &&
+      this._getAttachmentType(target, attachment) === this.NONE) {
       this.setError(this.INVALID_OPERATION)
       return null
     }
@@ -2480,6 +2498,63 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     }
 
     return result
+  }
+
+  // Returns what's attached at attachment of the framebuffer bound to target, as FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE gives it, or null without setting an error if target or attachment isn't valid.
+  _getAttachmentType (target, attachment) {
+    this._saveError()
+    const type = super.getFramebufferAttachmentParameter(target, attachment, this.FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE)
+    const error = super.getError()
+    this._restoreError(this.NO_ERROR)
+    return error ? null : type
+  }
+
+  // WebGL2 queries the default framebuffer's buffers as BACK, DEPTH, and STENCIL. Here they're the attachments of the framebuffer object that stands in for it, which has a depth or stencil buffer only when the context does.
+  _getDefaultFramebufferAttachmentParameter (target, attachment, pname) {
+    if (target !== this.FRAMEBUFFER && target !== this.DRAW_FRAMEBUFFER && target !== this.READ_FRAMEBUFFER) {
+      this.setError(this.INVALID_ENUM)
+      return null
+    }
+    let drawingBufferAttachment
+    switch (attachment) {
+      case this.BACK:
+        drawingBufferAttachment = this.COLOR_ATTACHMENT0
+        break
+      case this.DEPTH:
+        drawingBufferAttachment = this.DEPTH_ATTACHMENT
+        break
+      case this.STENCIL:
+        drawingBufferAttachment = this.STENCIL_ATTACHMENT
+        break
+      default:
+        this.setError(this.INVALID_ENUM)
+        return null
+    }
+
+    if (this._getAttachmentType(target, drawingBufferAttachment) === this.NONE) {
+      if (pname === this.FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE) {
+        return this.NONE
+      } else if (pname !== this.FRAMEBUFFER_ATTACHMENT_OBJECT_NAME) {
+        this.setError(this.INVALID_OPERATION)
+      }
+      return null
+    }
+
+    switch (pname) {
+      case this.FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE:
+        return this.FRAMEBUFFER_DEFAULT
+      case this.FRAMEBUFFER_ATTACHMENT_RED_SIZE:
+      case this.FRAMEBUFFER_ATTACHMENT_GREEN_SIZE:
+      case this.FRAMEBUFFER_ATTACHMENT_BLUE_SIZE:
+      case this.FRAMEBUFFER_ATTACHMENT_ALPHA_SIZE:
+      case this.FRAMEBUFFER_ATTACHMENT_DEPTH_SIZE:
+      case this.FRAMEBUFFER_ATTACHMENT_STENCIL_SIZE:
+      case this.FRAMEBUFFER_ATTACHMENT_COMPONENT_TYPE:
+      case this.FRAMEBUFFER_ATTACHMENT_COLOR_ENCODING:
+        return super.getFramebufferAttachmentParameter(target, drawingBufferAttachment, pname)
+    }
+    this.setError(this.INVALID_ENUM)
+    return null
   }
 
   getProgramParameter (program, pname) {
