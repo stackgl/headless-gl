@@ -124,6 +124,19 @@ tape('buffer targets: bufferData takes the WebGL2 usages only in WebGL2', functi
   t.end()
 })
 
+tape('buffer targets: bufferData sets INVALID_OPERATION for more than 2^31 - 1 bytes, as Chrome does', function (t) {
+  const gl = createContext(1, 1)
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
+  gl.bufferData(gl.ARRAY_BUFFER, 4, gl.STATIC_DRAW)
+  for (const size of [2 ** 31, 2 ** 32 + 4]) {
+    gl.bufferData(gl.ARRAY_BUFFER, size, gl.STATIC_DRAW)
+    t.equal(gl.getError(), gl.INVALID_OPERATION, `bufferData sets INVALID_OPERATION for ${size} bytes`)
+    t.equal(gl.getBufferParameter(gl.ARRAY_BUFFER, gl.BUFFER_SIZE), 4, 'and leaves the buffer as it was')
+  }
+  gl.getExtension('STACKGL_destroy_context').destroy()
+  t.end()
+})
+
 tape('buffer targets: getBufferSubData reads a buffer back', function (t) {
   const gl = createContext(1, 1, {}, { contextType: 'webgl2' })
   gl.bindBuffer(gl.COPY_READ_BUFFER, gl.createBuffer())

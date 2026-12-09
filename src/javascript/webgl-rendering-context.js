@@ -182,6 +182,9 @@ const availableExtensions = {
   webgl_provoking_vertex: getWebGLProvokingVertex
 }
 
+// The most bytes a buffer can hold, as in Chrome, which bufferData sets INVALID_OPERATION for more than: the largest size a GLint holds, so that getBufferParameter's BUFFER_SIZE gives every buffer's size, and the native side can take sizes as 32-bit ints.
+const MAX_BUFFER_SIZE = 2147483647
+
 // The context each wrapper from wrapContext is bound to.
 const wrappedContexts = new WeakMap()
 
@@ -1400,17 +1403,24 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
       return
     }
 
-    if (typeof data === 'object') {
+    // WebIDL takes null and undefined as the nullable ArrayBuffer form, which WebGL rejects, buffers and views as the data form, and anything else as the size form.
+    if (data === null || data === undefined) {
+      this.setError(this.INVALID_VALUE)
+      return
+    }
+
+    if (ArrayBuffer.isView(data) || isInstanceOfType(data, 'ArrayBuffer') || isInstanceOfType(data, 'SharedArrayBuffer')) {
       let u8Data = null
-      if (isTypedArray(data) || data instanceof DataView) {
+      if (ArrayBuffer.isView(data)) {
         u8Data = this._getElementBytes(data, srcOffset, length)
         if (!u8Data) {
           return
         }
-      } else if (data instanceof ArrayBuffer) {
-        u8Data = new Uint8Array(data)
       } else {
-        this.setError(this.INVALID_VALUE)
+        u8Data = new Uint8Array(data)
+      }
+      if (u8Data.length > MAX_BUFFER_SIZE) {
+        this.setError(this.INVALID_OPERATION)
         return
       }
 
@@ -1426,10 +1436,16 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
       if (target === this.ELEMENT_ARRAY_BUFFER) {
         active._elements = new Uint8Array(u8Data)
       }
-    } else if (typeof data === 'number') {
-      const size = data | 0
+    } else {
+      // The size converts to a number as WebIDL converts a long long, so a string or a one-element array gives its number, NaN gives 0, and a fraction is dropped.
+      const number = Number(data)
+      const size = Number.isFinite(number) ? Math.trunc(number) : 0
       if (size < 0) {
         this.setError(this.INVALID_VALUE)
+        return
+      }
+      if (size > MAX_BUFFER_SIZE) {
+        this.setError(this.INVALID_OPERATION)
         return
       }
 
@@ -1445,8 +1461,6 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
       if (target === this.ELEMENT_ARRAY_BUFFER) {
         active._elements = new Uint8Array(size)
       }
-    } else {
-      this.setError(this.INVALID_VALUE)
     }
   }
 
