@@ -990,11 +990,11 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     }
 
     if (!buffer) {
-      return super.bindBufferBase(target, index, null)
+      this._bindIndexedBuffer(target, index, null, () => super.bindBufferBase(target, index, null))
     } else if (buffer._pendingDelete) {
       this.setError(this.INVALID_OPERATION)
     } else if (this._checkWrapper(buffer, WebGLBuffer) && this._checkBufferTarget(buffer, target)) {
-      return super.bindBufferBase(target, index, buffer._ | 0)
+      this._bindIndexedBuffer(target, index, buffer, () => super.bindBufferBase(target, index, buffer._ | 0))
     }
   }
 
@@ -1008,11 +1008,11 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     }
 
     if (!buffer) {
-      return super.bindBufferRange(target, index, null, offset, size)
+      this._bindIndexedBuffer(target, index, null, () => super.bindBufferRange(target, index, null, offset, size))
     } else if (buffer._pendingDelete) {
       this.setError(this.INVALID_OPERATION)
     } else if (this._checkWrapper(buffer, WebGLBuffer) && this._checkBufferTarget(buffer, target)) {
-      return super.bindBufferRange(target, index, buffer._ | 0, offset, size)
+      this._bindIndexedBuffer(target, index, buffer, () => super.bindBufferRange(target, index, buffer._ | 0, offset, size))
     }
   }
 
@@ -1026,10 +1026,35 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     if (error !== this.NO_ERROR) {
       return null
     }
-    if (target === this.TRANSFORM_FEEDBACK_BUFFER_BINDING || target === this.UNIFORM_BUFFER_BINDING) {
+    // GL still gives the name of a deleted buffer that the bound transform feedback object kept, which a new buffer may have taken, so its buffers come from the record of them.
+    if (target === this.TRANSFORM_FEEDBACK_BUFFER_BINDING) {
+      return value ? this._transformFeedbackBuffers()[index] || this._buffers[value] || null : null
+    }
+    if (target === this.UNIFORM_BUFFER_BINDING) {
       return this._buffers[value] || null
     }
     return value
+  }
+
+  // The record of the buffers bound to the indexed TRANSFORM_FEEDBACK_BUFFER points of the bound transform feedback object, or of the default one.
+  _transformFeedbackBuffers () {
+    const transformFeedback = this._transformFeedbacks[super.getParameter(this.TRANSFORM_FEEDBACK_BINDING)]
+    if (transformFeedback) {
+      return transformFeedback._buffers
+    }
+    this._defaultTransformFeedbackBuffers ??= []
+    return this._defaultTransformFeedbackBuffers
+  }
+
+  // Records a buffer bound to an indexed TRANSFORM_FEEDBACK_BUFFER point once GL has bound it with bind, which is bindBufferBase or bindBufferRange.
+  _bindIndexedBuffer (target, index, buffer, bind) {
+    this._saveError()
+    bind()
+    const error = this.getError()
+    this._restoreError(error)
+    if (error === this.NO_ERROR && target === this.TRANSFORM_FEEDBACK_BUFFER) {
+      this._transformFeedbackBuffers()[index] = buffer
+    }
   }
 
   bindRenderbuffer (target, object) {
@@ -1728,8 +1753,16 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
       }
     }
 
-    // GL deletes the buffer at once, which detaches it from the bound vertex array object. Other vertex array objects keep using it, and getVertexAttrib keeps returning it from them, until they let go of it.
+    // GL deletes the buffer at once, which detaches it from the bound vertex array object and transform feedback object. Others keep using it, and getVertexAttrib and getIndexedParameter keep returning it from them, until they let go of it.
     this._vertexObjectState.releaseArrayBuffer(buffer)
+    if (this._isWebGL2()) {
+      const transformFeedbackBuffers = this._transformFeedbackBuffers()
+      for (let i = 0; i < transformFeedbackBuffers.length; i++) {
+        if (transformFeedbackBuffers[i] === buffer) {
+          transformFeedbackBuffers[i] = null
+        }
+      }
+    }
     buffer._deleteName()
     buffer._pendingDelete = true
     buffer._checkDelete()
