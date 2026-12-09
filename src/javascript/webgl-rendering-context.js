@@ -2224,6 +2224,11 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     if (!checkNonNullObject(program)) {
       throw new TypeError('getActiveUniformBlockName(WebGLProgram, GLuint)')
     } else if (this._checkWrapper(program, WebGLProgram)) {
+      // A program that hasn't linked has no blocks, for which GL would set INVALID_VALUE, but browsers check the link first.
+      if (!program._linkStatus) {
+        this.setError(this.INVALID_OPERATION)
+        return null
+      }
       return super.getActiveUniformBlockName(program._ | 0, uniformBlockIndex | 0)
     }
     return null
