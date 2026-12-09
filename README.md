@@ -208,6 +208,8 @@ Resizes the drawing buffer of a WebGL rendering context
 * `width` is the new width of the drawing buffer for the context
 * `height` is the new height of the drawing buffer for the context
 
+Like other extensions, it does nothing once its context is lost, even after `WEBGL_lose_context` restores the context, so get it again from the restored context. While a context is lost, setting its canvas's `width` and `height` sets the size the restored context gets, as in browsers.
+
 #### `STACKGL_destroy_context`
 
 Destroys the WebGL context immediately, reclaiming all resources associated with it.
@@ -235,7 +237,9 @@ interface STACKGL_destroy_context {
 ```
 
 ##### `gl.getExtension('STACKGL_destroy_context').destroy()`
-Immediately destroys the context and all associated resources. After that, the methods that reach the GPU throw an `Error` ("Invalid GL context"), and so does calling `destroy()` again, while `isContextLost()` still returns `false`. A canvas's `[Symbol.dispose]()` destroys its context the same way.
+Immediately destroys the context and all associated resources, which loses the context for good. It then behaves as a lost context does in browsers: `isContextLost()` returns `true`, `getError()` returns `CONTEXT_LOST_WEBGL` once, and the other methods do nothing and return `null`, or the values the WebGL spec gives for a lost context, so code that deletes its objects afterwards still works. As for any loss, `webglcontextlost` fires at the canvas after the current task, but unlike after `WEBGL_lose_context`'s `loseContext()`, canceling it doesn't let `restoreContext()` restore the context. Calling `destroy()` again does nothing. A canvas's `[Symbol.dispose]()` destroys its context the same way.
+
+Like other extensions, it does nothing once its context is lost, even after `WEBGL_lose_context` restores the context, so get it again from the restored context. Unlike the spec's extensions, `getExtension()` still gives it while a context is lost, so `gl.getExtension('STACKGL_destroy_context').destroy()` works after a library has lost the context, as PixiJS does when it's destroyed. That one stops the context from being restored.
 
 ### WebGL2
 
@@ -314,7 +318,7 @@ It hasn't been tested with NVIDIA's driver.
 
 ## Limitations
 
-* **No context loss.** There's no `WEBGL_lose_context`, so `isContextLost()` always returns `false`, and `webglcontextlost` never fires. To free a context, use [`STACKGL_destroy_context`](#stackgl_destroy_context).
+* **Contexts are only lost on request.** `isContextLost()` only reports a loss that `WEBGL_lose_context` or [`STACKGL_destroy_context`](#stackgl_destroy_context) caused.
 * **No 2D context.** `getContext('2d')` returns `null`. For 2D drawing, use a library such as [node-canvas](https://github.com/Automattic/node-canvas), whose canvases headless-gl can upload as textures.
 * **No antialiasing.** The `antialias` attribute is ignored. In WebGL2, you can draw into a multisampled renderbuffer and resolve it into the drawing buffer with `blitFramebuffer`. The renderbuffer's format has to match the drawing buffer's: `RGBA8`, or `RGB8` with `alpha: false`.
 * **No image export.** Canvases have no `toDataURL` or `toBlob`. Read the pixels and encode them, as [Canvases](#canvases) shows.
@@ -387,7 +391,7 @@ In a Docker container, start the container with `docker run --init`, or `init: t
 
 ### Does headless-gl work in a browser?
 
-Yes, with a bundler that follows the `browser` field of `package.json`, such as webpack, esbuild, Vite or browserify. The `STACKGL_destroy_context` and `STACKGL_resize_drawingbuffer` extensions are emulated as well.
+Yes, with a bundler that follows the `browser` field of `package.json`, such as webpack, esbuild, Vite or browserify. The `STACKGL_destroy_context` and `STACKGL_resize_drawingbuffer` extensions are emulated as well. There, `destroy()` calls `WEBGL_lose_context`'s `loseContext()`, so unlike in Node, canceling `webglcontextlost` lets `restoreContext()` restore the context.
 
 In a browser, `createGL` creates a canvas, or an `OffscreenCanvas` in a worker, and calls its `getContext`, and throws the same errors as in Node. The reason in the error message comes from the browser, which often gives little or no detail.
 
@@ -438,6 +442,7 @@ Supported extensions by WebGL version. "Built in" means WebGL2 has the feature i
 | [`WEBGL_compressed_texture_s3tc`](https://www.khronos.org/registry/webgl/extensions/WEBGL_compressed_texture_s3tc/) | Yes | Yes |
 | [`WEBGL_compressed_texture_s3tc_srgb`](https://www.khronos.org/registry/webgl/extensions/WEBGL_compressed_texture_s3tc_srgb/) | Yes | Yes |
 | [`WEBGL_debug_renderer_info`](https://www.khronos.org/registry/webgl/extensions/WEBGL_debug_renderer_info/) | Yes | Yes |
+| [`WEBGL_lose_context`](https://www.khronos.org/registry/webgl/extensions/WEBGL_lose_context/) | Yes | Yes |
 | [`EXT_color_buffer_float`](https://www.khronos.org/registry/webgl/extensions/EXT_color_buffer_float/) | No | Yes |
 | [`WEBGL_provoking_vertex`](https://www.khronos.org/registry/webgl/extensions/WEBGL_provoking_vertex/) | No | Yes³ |
 | [`OES_draw_buffers_indexed`](https://www.khronos.org/registry/webgl/extensions/OES_draw_buffers_indexed/) | No | Yes |

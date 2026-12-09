@@ -1,4 +1,5 @@
 const { gl } = require('../native-gl')
+const { guardExtensionMethods } = require('../lost-context')
 
 class WebGLProvokingVertex {
   constructor (ctx) {
@@ -25,5 +26,7 @@ function getWebGLProvokingVertex (context) {
 
   return result
 }
+
+guardExtensionMethods(WebGLProvokingVertex, '_ctx')
 
 module.exports = { getWebGLProvokingVertex, WebGLProvokingVertex }

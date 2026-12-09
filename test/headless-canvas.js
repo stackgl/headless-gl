@@ -444,7 +444,7 @@ tape('canvas: [Symbol.dispose] destroys its context', function (t) {
   const canvas = createCanvas(1, 1)
   const gl = canvas.getContext('webgl')
   canvas[Symbol.dispose]()
-  t.throws(() => gl.getParameter(gl.MAX_TEXTURE_SIZE), /Invalid GL context/, 'the context is destroyed')
+  t.ok(gl.isContextLost(), 'the context is destroyed, which loses it')
   t.doesNotThrow(() => canvas[Symbol.dispose](), 'disposing it again does nothing')
   t.doesNotThrow(() => createCanvas(1, 1)[Symbol.dispose](), 'nor does disposing a canvas without a context')
   const destroyed = createContext(1, 1)
@@ -459,7 +459,7 @@ tape('canvas: [Symbol.dispose] destroys its context', function (t) {
   }
   if (usingDeclaration) {
     const scoped = usingDeclaration(createCanvas)
-    t.throws(() => scoped.getParameter(scoped.MAX_TEXTURE_SIZE), /Invalid GL context/, 'a using declaration destroys the context when its block ends')
+    t.ok(scoped.isContextLost(), 'a using declaration destroys the context when its block ends')
   }
   t.end()
 })

@@ -2,6 +2,7 @@ const { markAsUncloneable } = require('worker_threads')
 const { requestedBackend } = require('./backend')
 const { createContextFor } = require('./create-context')
 const { WebGL2RenderingContext, canvasImage, transparentImage, unwrapContext } = require('./webgl-rendering-context')
+const { WebGLContextEvent } = require('./webgl-context-event')
 
 // The context ids getContext takes, as a <canvas> does, and the type of context each creates, as createGL's contextType names it.
 const CONTEXT_IDS = new Map([['webgl', 'webgl'], ['experimental-webgl', 'webgl'], ['webgl2', 'webgl2']])
@@ -14,18 +15,6 @@ function toCanvasSize (value, name) {
   }
   // Truncating -0.5 gives -0.
   return size + 0
-}
-
-// The event a canvas fires when getContext can't create a context, as browsers' WebGLContextEvent.
-class WebGLContextEvent extends Event {
-  constructor (type, eventInit) {
-    super(type, eventInit)
-    this._statusMessage = eventInit && eventInit.statusMessage !== undefined ? `${eventInit.statusMessage}` : ''
-  }
-
-  get statusMessage () {
-    return this._statusMessage
-  }
 }
 
 // A canvas for a WebGL context, from createCanvas, or a context's canvas, which gl.canvas returns. As in browsers, setting its width or height resizes the context's drawing buffer and clears it.
@@ -90,17 +79,17 @@ class HeadlessCanvas extends EventTarget {
   }
 
   // Destroys the context, as STACKGL_destroy_context does, so a using declaration frees it when its block ends. Browsers' canvases don't have this.
-  // A canvas without a context, or whose context is already destroyed, is left as it is.
+  // A canvas without a context, or whose context is already destroyed, is left as it is, and a lost one can't be restored after this.
   [Symbol.dispose] () {
-    const ctx = this._liveContext()
+    const ctx = this._context && unwrapContext(this._context)
     if (ctx) {
       ctx.destroy()
     }
   }
 
-  // Throws an Error with the code HEADLESS_GL_CONTEXT_CREATION_FAILED when the context can't be created.
-  _createContext (attributes, contextType) {
-    return createContextFor(this, attributes, contextType)
+  // Throws an Error with the code HEADLESS_GL_CONTEXT_CREATION_FAILED when the context can't be created. WEBGL_lose_context restores a context with the wrapper and extensions arguments, as createContextFor takes them.
+  _createContext (attributes, contextType, wrapper, extensions) {
+    return createContextFor(this, attributes, contextType, wrapper, extensions)
   }
 
   // The canvas's pixels as ImageData holds them, for texture uploads: its context's drawing buffer, or transparent black before it has a context or once that's destroyed.
@@ -109,7 +98,7 @@ class HeadlessCanvas extends EventTarget {
     return ctx ? ctx._drawingBufferImage() : transparentImage(this._width, this._height)
   }
 
-  // The context, unless the canvas has none or it's been destroyed, after which its native calls throw.
+  // The context, unless the canvas has none or it's been destroyed or lost.
   _liveContext () {
     const ctx = this._context && unwrapContext(this._context)
     return ctx && !ctx._destroyed ? ctx : null
@@ -123,9 +112,7 @@ class HeadlessCanvas extends EventTarget {
   }
 }
 
-// As in browsers, so Object.prototype.toString reports [object HeadlessCanvas] and [object WebGLContextEvent] rather than EventTarget's and Event's tags.
-for (const Class of [HeadlessCanvas, WebGLContextEvent]) {
-  Object.defineProperty(Class.prototype, Symbol.toStringTag, { value: Class.name, configurable: true })
-}
+// As in browsers, so Object.prototype.toString reports [object HeadlessCanvas] rather than EventTarget's tag.
+Object.defineProperty(HeadlessCanvas.prototype, Symbol.toStringTag, { value: 'HeadlessCanvas', configurable: true })
 
 module.exports = { HeadlessCanvas, WebGLContextEvent }

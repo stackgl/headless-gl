@@ -53,11 +53,15 @@ function fakeGL (type, options, canvas) {
     type,
     options,
     canvas,
+    lost: false,
+    isContextLost: function () {
+      return this.lost
+    },
     getExtension: function () {
       return null
     },
     getSupportedExtensions: function () {
-      return ['OES_texture_float']
+      return this.lost ? null : ['OES_texture_float']
     }
   }
 }
@@ -74,6 +78,11 @@ tape('browser: create context', function (t) {
     gl.getExtension('STACKGL_resize_drawingbuffer').resize(30, 40)
     t.equal(gl.canvas.width, 30)
     t.equal(gl.canvas.height, 40)
+    gl.lost = true
+    t.equal(gl.getSupportedExtensions(), null, 'getSupportedExtensions returns null while the context is lost, as the browser\'s does')
+    t.ok(gl.getExtension('STACKGL_destroy_context'), 'but getExtension still gives the emulated extensions, as in Node, so a lost context can still be destroyed')
+    t.ok(gl.getExtension('STACKGL_resize_drawingbuffer'))
+    t.doesNotThrow(() => gl.getExtension('STACKGL_destroy_context').destroy())
 
     const gl2 = createContext(10, 20, { alpha: false }, { contextType: 'webgl2' })
     t.equal(gl2.type, 'webgl2')

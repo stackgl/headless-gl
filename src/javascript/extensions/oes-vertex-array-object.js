@@ -1,5 +1,6 @@
 const { Linkable } = require('../linkable')
 const { gl } = require('../native-gl')
+const { guardExtensionMethods } = require('../lost-context')
 const { checkObject } = require('../utils')
 const { WebGLVertexArrayObjectState } = require('../webgl-vertex-attribute')
 
@@ -122,6 +123,8 @@ function getOESVertexArrayObject (ctx) {
     return null
   }
 }
+
+guardExtensionMethods(OESVertexArrayObject, '_ctx', { createVertexArrayOES: WebGLVertexArrayObjectOES })
 
 module.exports = {
   WebGLVertexArrayObjectOES,

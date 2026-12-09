@@ -1,4 +1,5 @@
 const { gl } = require('../native-gl')
+const { guardExtensionMethods } = require('../lost-context')
 
 class WebGLDrawBuffers {
   constructor (ctx) {
@@ -85,6 +86,8 @@ function getWebGLDrawBuffers (ctx) {
     return null
   }
 }
+
+guardExtensionMethods(WebGLDrawBuffers, 'ctx')
 
 module.exports = {
   getWebGLDrawBuffers,

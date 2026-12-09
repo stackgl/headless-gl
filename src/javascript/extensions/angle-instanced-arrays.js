@@ -1,4 +1,5 @@
 const { gl } = require('../native-gl')
+const { guardExtensionMethods } = require('../lost-context')
 
 class ANGLEInstancedArrays {
   constructor (ctx) {
@@ -26,5 +27,7 @@ class ANGLEInstancedArrays {
 function getANGLEInstancedArrays (ctx) {
   return new ANGLEInstancedArrays(ctx)
 }
+
+guardExtensionMethods(ANGLEInstancedArrays, 'ctx')
 
 module.exports = { ANGLEInstancedArrays, getANGLEInstancedArrays }

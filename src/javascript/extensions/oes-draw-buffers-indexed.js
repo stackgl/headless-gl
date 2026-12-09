@@ -1,4 +1,5 @@
 const { gl } = require('../native-gl')
+const { guardExtensionMethods } = require('../lost-context')
 
 // WebGL2's OES_draw_buffers_indexed, which enables blending, and sets the blend equations, the blend functions, and the color mask, for each draw buffer.
 // ANGLE checks the targets, the draw buffer indices, and the enums. WebGL's rule against blending with a constant color and a constant alpha together applies to the blend functions here too, as it does to blendFunc and blendFuncSeparate.
@@ -67,5 +68,7 @@ function getOESDrawBuffersIndexed (context) {
 
   return result
 }
+
+guardExtensionMethods(OESDrawBuffersIndexed, '_ctx')
 
 module.exports = { getOESDrawBuffersIndexed, OESDrawBuffersIndexed }

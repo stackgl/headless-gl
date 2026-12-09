@@ -85,7 +85,8 @@ function createNativeContext (canvas, contextType, failIfMajorPerformanceCaveat)
 
 // Creates a context of the type contextType names, 'webgl' or 'webgl2', with a drawing buffer of the canvas's size, at least 1x1 and no larger than the GPU allows, on the canvas's backend, and makes it the canvas's context.
 // It throws an Error with the code HEADLESS_GL_CONTEXT_CREATION_FAILED when the context can't be created, or with failIfMajorPerformanceCaveat would render on the CPU, and a TypeError for an invalid powerPreference.
-function createContextFor (canvas, attributes, contextType) {
+// When WEBGL_lose_context restores a context, wrapper is the lost context's wrapper, which gets the new context, and extensions are the extensions that stay enabled.
+function createContextFor (canvas, attributes, contextType, wrapper, extensions) {
   const contextAttributes = new WebGLContextAttributes(
     flag(attributes, 'alpha', true),
     flag(attributes, 'depth', true),
@@ -110,7 +111,7 @@ function createContextFor (canvas, attributes, contextType) {
   ctx._canvas = canvas
 
   ctx._destroyed = false
-  ctx._extensions = {}
+  ctx._extensions = Object.assign({}, extensions)
   ctx._programs = {}
   ctx._shaders = {}
   ctx._buffers = {}
@@ -187,7 +188,7 @@ function createContextFor (canvas, attributes, contextType) {
   ctx.clearStencil(0)
   ctx.clear(ctx.COLOR_BUFFER_BIT | ctx.DEPTH_BUFFER_BIT | ctx.STENCIL_BUFFER_BIT)
 
-  const gl = wrapContext(ctx)
+  const gl = wrapContext(ctx, wrapper)
   canvas._context = gl
   return gl
 }

@@ -555,6 +555,7 @@ WebGLRenderingContext::WebGLRenderingContext(bool createWebGL2Context, const std
   // Each WebGL extension maps to one or more required ANGLE extensions.
   webGLToANGLEExtensions.insert({"STACKGL_destroy_context", {}});
   webGLToANGLEExtensions.insert({"STACKGL_resize_drawingbuffer", {}});
+  webGLToANGLEExtensions.insert({"WEBGL_lose_context", {}});
   webGLToANGLEExtensions.insert({"WEBGL_debug_renderer_info", {}});
   webGLToANGLEExtensions.insert(
       {"EXT_texture_filter_anisotropic", {"GL_EXT_texture_filter_anisotropic"}});

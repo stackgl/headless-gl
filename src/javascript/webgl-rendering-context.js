@@ -63,6 +63,8 @@ const { getEXTTextureCompressionRGTC } = require('./extensions/ext-texture-compr
 const { getEXTTextureCompressionBPTC } = require('./extensions/ext-texture-compression-bptc')
 const { getWebGLProvokingVertex } = require('./extensions/webgl-provoking-vertex')
 const { getOESDrawBuffersIndexed } = require('./extensions/oes-draw-buffers-indexed')
+const { WebGLLoseContext } = require('./extensions/webgl-lose-context')
+const { LostContext } = require('./lost-context')
 
 // The longest uniform and attribute locations, from the WebGL 1.0 and 2.0 specs.
 const WEBGL1_MAX_LOCATION_LENGTH = 256
@@ -168,6 +170,8 @@ const availableExtensions = {
   oes_vertex_array_object: getOESVertexArrayObject,
   stackgl_destroy_context: getSTACKGLDestroyContext,
   stackgl_resize_drawingbuffer: getSTACKGLResizeDrawingBuffer,
+  // It acts on whichever context the wrapper has, since it stays enabled through a loss, as the spec says, and works on the restored context.
+  webgl_lose_context: ctx => new WebGLLoseContext(currentContext(ctx._wrapper)),
   webgl_draw_buffers: getWebGLDrawBuffers,
   ext_blend_minmax: getEXTBlendMinMax,
   ext_texture_filter_anisotropic: getEXTTextureFilterAnisotropic,
@@ -196,36 +200,82 @@ const availableExtensions = {
 // The most bytes a buffer can hold, as in Chrome, which bufferData sets INVALID_OPERATION for more than: the largest size a GLint holds, so that getBufferParameter's BUFFER_SIZE gives every buffer's size, and the native side can take sizes as 32-bit ints.
 const MAX_BUFFER_SIZE = 2147483647
 
-// The context each wrapper from wrapContext is bound to.
+// The context each wrapper from wrapContext is bound to: the live one, or the LostContext a lost one becomes.
 const wrappedContexts = new WeakMap()
 
-// Creates the object that createContext returns: it has the constants and spec methods for the context's WebGL version, bound to the native context.
-function wrapContext (ctx) {
-  const isWebGL2 = ctx._isWebGL2()
-  // Object.create skips the constructor, which throws.
-  const wrapper = Object.create(isWebGL2 ? WebGL2RenderingContext.prototype : WebGLRenderingContext.prototype)
+// For each wrapper, the function that binds it to another context, as losing and restoring its context do.
+const rebinders = new WeakMap()
 
-  // The constants come from the prototype. The methods are there too, but each wrapper also gets its own, bound to its context, since those don't have to find the context on every call.
-  const methods = isWebGL2 ? webgl1Methods.concat(webgl2OnlyMethods) : webgl1Methods
+// The spec methods each WebGL version's wrappers get. A method headless-gl doesn't implement, such as drawingBufferStorage, stays missing.
+let wrapperMethods
+
+// Creates the object that createContext returns: it has the constants and spec methods for the context's WebGL version, bound to the native context.
+// With a wrapper, as when WEBGL_lose_context restores a context, it binds that wrapper to the context instead.
+function wrapContext (ctx, wrapper) {
+  if (wrapper) {
+    rebinders.get(wrapper)(ctx)
+    return wrapper
+  }
+  if (!wrapperMethods) {
+    const implemented = name => typeof WebGLRenderingContextHelper.prototype[name] === 'function'
+    wrapperMethods = { webgl: webgl1Methods.filter(implemented), webgl2: webgl1Methods.concat(webgl2OnlyMethods).filter(implemented) }
+  }
+  const isWebGL2 = ctx._isWebGL2()
+  const methods = wrapperMethods[isWebGL2 ? 'webgl2' : 'webgl']
+  // Object.create skips the constructor, which throws.
+  const newWrapper = Object.create(isWebGL2 ? WebGL2RenderingContext.prototype : WebGLRenderingContext.prototype)
+
+  // The constants come from the prototype. The methods are there too, but each wrapper also gets its own, which call the method of the context the wrapper is bound to, since those don't have to find the context on every call.
+  // They stay the same when the context is lost or restored, as in browsers, so a method taken from the wrapper keeps working, and one that a library replaces stays replaced.
+  // Each passes up to 6 arguments on one by one, since V8 then doesn't create an arguments object for the call, which apply would make it do, and which made calls such as uniform1f take three times as long. Methods with more arguments, such as texImage2D, do far more work than that costs.
+  let current
   for (const name of methods) {
-    if (typeof ctx[name] === 'function') {
-      wrapper[name] = ctx[name].bind(ctx)
-    }
+    newWrapper[name] = {
+      [name] () {
+        const context = current
+        switch (arguments.length) {
+          case 0: return context[name]()
+          case 1: return context[name](arguments[0])
+          case 2: return context[name](arguments[0], arguments[1])
+          case 3: return context[name](arguments[0], arguments[1], arguments[2])
+          case 4: return context[name](arguments[0], arguments[1], arguments[2], arguments[3])
+          case 5: return context[name](arguments[0], arguments[1], arguments[2], arguments[3], arguments[4])
+          case 6: return context[name](arguments[0], arguments[1], arguments[2], arguments[3], arguments[4], arguments[5])
+          default: return context[name].apply(context, arguments)
+        }
+      }
+    }[name]
+  }
+  function bind (context) {
+    current = context
+    setWrapper(context, newWrapper)
+    wrappedContexts.set(newWrapper, context)
   }
 
-  Object.defineProperties(wrapper, {
+  Object.defineProperties(newWrapper, {
     drawingBufferWidth: {
-      get () { return ctx.drawingBufferWidth },
-      set (value) { ctx.drawingBufferWidth = value }
+      get () { return current.drawingBufferWidth },
+      set (value) { current.drawingBufferWidth = value }
     },
     drawingBufferHeight: {
-      get () { return ctx.drawingBufferHeight },
-      set (value) { ctx.drawingBufferHeight = value }
+      get () { return current.drawingBufferHeight },
+      set (value) { current.drawingBufferHeight = value }
     }
   })
 
-  wrappedContexts.set(wrapper, ctx)
-  return wrapper
+  rebinders.set(newWrapper, bind)
+  bind(ctx)
+  return newWrapper
+}
+
+// Gives a context, or the LostContext a lost one becomes, the wrapper bound to it. It isn't enumerable, so code that walks a context's properties, such as the conformance tests' argument printer, doesn't walk into the wrapper's constants and methods.
+function setWrapper (context, wrapper) {
+  Object.defineProperty(context, '_wrapper', { value: wrapper, writable: true, configurable: true })
+}
+
+// Returns a function that gives the context a wrapper is bound to when it's called, for WEBGL_lose_context, which works on whichever context that is.
+function currentContext (wrapper) {
+  return () => wrappedContexts.get(wrapper)
 }
 
 // Returns the context a wrapper from wrapContext is bound to, or undefined for anything else.
@@ -252,7 +302,7 @@ function imageData (pixels) {
       for (const contextId of ['webgl2', 'webgl']) {
         const ctx = unwrapContext(pixels.getContext(contextId))
         if (ctx) {
-          return ctx._destroyed ? transparentImage(ctx.drawingBufferWidth, ctx.drawingBufferHeight) : ctx._drawingBufferImage()
+          return ctx._destroyed ? transparentImage(pixels.width, pixels.height) : ctx._drawingBufferImage()
         }
       }
     }
@@ -1968,10 +2018,35 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     this.setError(this.INVALID_OPERATION)
   }
 
+  // STACKGL_destroy_context's destroy, which a canvas's dispose calls too: it frees the context's native resources and loses it for good. webglcontextlost fires, as for any loss, but canceling it doesn't let restoreContext restore the context. Destroying it again does nothing.
   destroy () {
+    if (!this._destroyed) {
+      this._lose(false)
+    }
+  }
+
+  // Frees the native resources, binds the wrapper to a LostContext, as the WebGL spec's lost context, and fires webglcontextlost at the canvas after this task, as browsers do. restorable says whether canceling that event lets WEBGL_lose_context restore the context.
+  _lose (restorable) {
     super.destroy()
-    // Every native call throws after this, so the canvas checks it.
+    // Every native call throws after this, so the canvas, texture uploads, and the extensions check it.
     this._destroyed = true
+    // createContext destroys contexts it doesn't return, which have no wrapper, and nothing can listen for their loss.
+    if (!this._wrapper) {
+      return
+    }
+    const lost = new LostContext(this, restorable)
+    rebinders.get(this._wrapper)(lost)
+    setImmediate(() => lost._fireContextLost())
+  }
+
+  // WEBGL_lose_context's loseContext: it loses the context as destroy does, but canceling webglcontextlost lets restoreContext restore it.
+  _loseContext () {
+    this._lose(true)
+  }
+
+  // WEBGL_lose_context's restoreContext, which sets INVALID_OPERATION when the context isn't lost.
+  _restoreContext () {
+    this.setError(this.INVALID_OPERATION)
   }
 
   detachShader (program, shader) {

@@ -76,10 +76,12 @@ function createContext (width, height, contextAttributes, options) {
   _supportedExtensions.push(
     'STACKGL_destroy_context',
     'STACKGL_resize_drawingbuffer')
+  // As the browser's own does, this returns null while the context is lost.
   gl.getSupportedExtensions = function () {
-    return _supportedExtensions.slice()
+    return gl.isContextLost() ? null : _supportedExtensions.slice()
   }
 
+  // While the context is lost, this gives null for the browser's extensions, but still gives the emulated ones, as in Node, so that gl.getExtension('STACKGL_destroy_context').destroy() works after a library has lost the context.
   gl.getExtension = function (extName) {
     const name = extName.toLowerCase()
     if (name === 'stackgl_resize_drawingbuffer') {
