@@ -287,12 +287,15 @@ const IMAGE_TYPES = new Map([
   }]
 ])
 
+// WebGL2 takes images into integer formats only as UNSIGNED_BYTE, for R8UI, RG8UI, RGB8UI, and RGBA8UI.
+const INTEGER_IMAGE_FORMATS = new Set([RED_INTEGER, RG_INTEGER, RGB_INTEGER, RGBA_INTEGER])
+
 // Converts an image's RGBA pixels, with 8 bits per channel, to the format and type of a texture upload, as browsers do.
 // It premultiplies alpha and flips the rows if asked, then packs the pixels tightly. Returns null for a format or type that images can't be uploaded as.
 function convertImagePixels (pixels, width, height, format, type, premultiplyAlpha, flipY) {
   const formatInfo = IMAGE_FORMATS.get(format)
   const typeInfo = IMAGE_TYPES.get(type)
-  if (!formatInfo || !typeInfo) {
+  if (!formatInfo || !typeInfo || (INTEGER_IMAGE_FORMATS.has(format) && type !== gl.UNSIGNED_BYTE)) {
     return null
   }
   const { channels } = formatInfo
