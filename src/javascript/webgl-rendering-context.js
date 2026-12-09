@@ -2427,6 +2427,19 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     return super.getError()
   }
 
+  getFragDataLocation (program, name) {
+    if (!checkObject(program)) {
+      throw new TypeError('getFragDataLocation(WebGLProgram, String)')
+    }
+    name += ''
+    if (!isValidString(name) || name.length > this._maxLocationLength()) {
+      this.setError(this.INVALID_VALUE)
+    } else if (this._checkWrapper(program, WebGLProgram)) {
+      return super.getFragDataLocation(program._ | 0, name)
+    }
+    return -1
+  }
+
   getFramebufferAttachmentParameter (target, attachment, pname) {
     target |= 0
     attachment |= 0
