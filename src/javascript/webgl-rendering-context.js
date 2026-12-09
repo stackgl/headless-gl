@@ -4456,7 +4456,7 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
       typeof value !== 'object' ||
       value === null ||
       !value.length ||
-      value.length % count * count !== 0) {
+      value.length % (count * count) !== 0) {
       this.setError(this.INVALID_VALUE)
       return false
     }
