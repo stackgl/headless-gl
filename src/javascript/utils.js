@@ -148,18 +148,18 @@ const HALF_FLOAT_OES = 0x8D61
 const UNSIGNED_INT_2_10_10_10_REV = 0x8368
 const UNSIGNED_INT_10F_11F_11F_REV = 0x8C3B
 
-// The channels of an RGBA image that each format keeps, and whether the format is an integer one.
+// The channels of an RGBA image that each format keeps.
 const IMAGE_FORMATS = new Map([
   [gl.RGBA, { channels: [0, 1, 2, 3] }],
   [SRGB_ALPHA_EXT, { channels: [0, 1, 2, 3] }],
-  [RGBA_INTEGER, { channels: [0, 1, 2, 3], integer: true }],
+  [RGBA_INTEGER, { channels: [0, 1, 2, 3] }],
   [gl.RGB, { channels: [0, 1, 2] }],
   [SRGB_EXT, { channels: [0, 1, 2] }],
-  [RGB_INTEGER, { channels: [0, 1, 2], integer: true }],
+  [RGB_INTEGER, { channels: [0, 1, 2] }],
   [RG, { channels: [0, 1] }],
-  [RG_INTEGER, { channels: [0, 1], integer: true }],
+  [RG_INTEGER, { channels: [0, 1] }],
   [RED, { channels: [0] }],
-  [RED_INTEGER, { channels: [0], integer: true }],
+  [RED_INTEGER, { channels: [0] }],
   [gl.LUMINANCE, { channels: [0] }],
   [gl.ALPHA, { channels: [3] }],
   [gl.LUMINANCE_ALPHA, { channels: [0, 3] }]
@@ -283,14 +283,13 @@ const IMAGE_TYPES = new Map([
 ])
 
 // Converts an image's RGBA pixels, with 8 bits per channel, to the format and type of a texture upload, as browsers do.
-// It premultiplies alpha, except for integer formats, and flips the rows if asked, then packs the pixels tightly. Returns null for a format or type that images can't be uploaded as.
+// It premultiplies alpha and flips the rows if asked, then packs the pixels tightly. Returns null for a format or type that images can't be uploaded as.
 function convertImagePixels (pixels, width, height, format, type, premultiplyAlpha, flipY) {
   const formatInfo = IMAGE_FORMATS.get(format)
   const typeInfo = IMAGE_TYPES.get(type)
   if (!formatInfo || !typeInfo) {
     return null
   }
-  premultiplyAlpha = premultiplyAlpha && !formatInfo.integer
   const { channels } = formatInfo
   const { TypedArray, float, packChannel, packPixel, view = result => result } = typeInfo
 
