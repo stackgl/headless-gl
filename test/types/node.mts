@@ -66,6 +66,7 @@ createCanvas(1, 1, { contextType: 'webgl2' })
 gl2.bindVertexArray(gl2.createVertexArray())
 const provokingVertex = gl2.getExtension('WEBGL_provoking_vertex')
 provokingVertex?.provokingVertexWEBGL(provokingVertex.FIRST_VERTEX_CONVENTION_WEBGL)
+gl2.getExtension('OES_draw_buffers_indexed')?.colorMaskiOES(1, true, false, true, false)
 const texture3D: number = WebGL2RenderingContext.TEXTURE_3D
 const textureCube: number = WebGLRenderingContext.TEXTURE_CUBE_MAP
 // @ts-expect-error The classes have the constants but not the methods.

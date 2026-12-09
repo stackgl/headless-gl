@@ -224,6 +224,16 @@ declare namespace createContext {
     provokingVertexWEBGL(provokeMode: GLenum): void;
   }
 
+  interface OES_draw_buffers_indexed {
+    blendEquationSeparateiOES(buf: GLuint, modeRGB: GLenum, modeAlpha: GLenum): void;
+    blendEquationiOES(buf: GLuint, mode: GLenum): void;
+    blendFuncSeparateiOES(buf: GLuint, srcRGB: GLenum, dstRGB: GLenum, srcAlpha: GLenum, dstAlpha: GLenum): void;
+    blendFunciOES(buf: GLuint, src: GLenum, dst: GLenum): void;
+    colorMaskiOES(buf: GLuint, r: GLboolean, g: GLboolean, b: GLboolean, a: GLboolean): void;
+    disableiOES(target: GLenum, index: GLuint): void;
+    enableiOES(target: GLenum, index: GLuint): void;
+  }
+
   /**
    * getExtension for the extensions headless-gl supports that TypeScript's DOM types don't declare yet.
    */
@@ -231,6 +241,7 @@ declare namespace createContext {
     getExtension(extensionName: "EXT_depth_clamp"): EXT_depth_clamp | null;
     getExtension(extensionName: "EXT_texture_mirror_clamp_to_edge"): EXT_texture_mirror_clamp_to_edge | null;
     getExtension(extensionName: "WEBGL_provoking_vertex"): WEBGL_provoking_vertex | null;
+    getExtension(extensionName: "OES_draw_buffers_indexed"): OES_draw_buffers_indexed | null;
   }
 
   /**

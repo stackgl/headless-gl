@@ -576,6 +576,7 @@ WebGLRenderingContext::WebGLRenderingContext(bool createWebGL2Context, const std
   if (createWebGL2Context) {
     webGLToANGLEExtensions.insert({"EXT_color_buffer_float", {"GL_EXT_color_buffer_float"}});
     webGLToANGLEExtensions.insert({"WEBGL_provoking_vertex", {"GL_ANGLE_provoking_vertex"}});
+    webGLToANGLEExtensions.insert({"OES_draw_buffers_indexed", {"GL_OES_draw_buffers_indexed"}});
     webGLToANGLEExtensions.insert(
         {"EXT_color_buffer_half_float", {"GL_EXT_color_buffer_half_float"}});
   } else {
@@ -2865,6 +2866,51 @@ GL_METHOD(ProvokingVertexANGLE) {
   glProvokingVertexANGLE(Nan::To<int32_t>(info[0]).ToChecked());
 }
 
+// OES_draw_buffers_indexed's methods, for WebGL2. ANGLE checks the targets, the draw buffer indices, and the enums.
+GL_METHOD(EnableiOES) {
+  GL_BOILERPLATE;
+  glEnableiOES(Nan::To<int32_t>(info[0]).ToChecked(), Nan::To<uint32_t>(info[1]).ToChecked());
+}
+
+GL_METHOD(DisableiOES) {
+  GL_BOILERPLATE;
+  glDisableiOES(Nan::To<int32_t>(info[0]).ToChecked(), Nan::To<uint32_t>(info[1]).ToChecked());
+}
+
+GL_METHOD(BlendEquationiOES) {
+  GL_BOILERPLATE;
+  glBlendEquationiOES(Nan::To<uint32_t>(info[0]).ToChecked(),
+                      Nan::To<int32_t>(info[1]).ToChecked());
+}
+
+GL_METHOD(BlendEquationSeparateiOES) {
+  GL_BOILERPLATE;
+  glBlendEquationSeparateiOES(Nan::To<uint32_t>(info[0]).ToChecked(),
+                              Nan::To<int32_t>(info[1]).ToChecked(),
+                              Nan::To<int32_t>(info[2]).ToChecked());
+}
+
+GL_METHOD(BlendFunciOES) {
+  GL_BOILERPLATE;
+  glBlendFunciOES(Nan::To<uint32_t>(info[0]).ToChecked(), Nan::To<int32_t>(info[1]).ToChecked(),
+                  Nan::To<int32_t>(info[2]).ToChecked());
+}
+
+GL_METHOD(BlendFuncSeparateiOES) {
+  GL_BOILERPLATE;
+  glBlendFuncSeparateiOES(
+      Nan::To<uint32_t>(info[0]).ToChecked(), Nan::To<int32_t>(info[1]).ToChecked(),
+      Nan::To<int32_t>(info[2]).ToChecked(), Nan::To<int32_t>(info[3]).ToChecked(),
+      Nan::To<int32_t>(info[4]).ToChecked());
+}
+
+GL_METHOD(ColorMaskiOES) {
+  GL_BOILERPLATE;
+  glColorMaskiOES(Nan::To<uint32_t>(info[0]).ToChecked(), Nan::To<bool>(info[1]).ToChecked(),
+                  Nan::To<bool>(info[2]).ToChecked(), Nan::To<bool>(info[3]).ToChecked(),
+                  Nan::To<bool>(info[4]).ToChecked());
+}
+
 GL_METHOD(IsVertexArrayOES) {
   GL_BOILERPLATE;
 
@@ -3656,6 +3702,22 @@ GL_METHOD(GetIndexedParameter) {
   GL_BOILERPLATE;
   GLenum target = Nan::To<int32_t>(info[0]).ToChecked();
   GLuint index = Nan::To<uint32_t>(info[1]).ToChecked();
+
+  // With OES_draw_buffers_indexed, a draw buffer's COLOR_WRITEMASK is four booleans. Without it, it's left to glGetIntegeri_v, which sets INVALID_ENUM for it, as WebGL requires.
+  // glGetBooleani_v is an OpenGL ES 3.1 entry point, which ANGLE rejects in a 3.0 context, and none of the ANGLE libraries headless-gl ships export its robust form, so the mask is read as integers, with the robust form of glGetIntegeri_v, which writes no more than the four values there's room for.
+  if (target == GL_COLOR_WRITEMASK &&
+      inst->enabledExtensions.count("GL_OES_draw_buffers_indexed")) {
+    GLint mask[4] = {};
+    GLsizei length = 0;
+    glGetIntegeri_vRobustANGLE(target, index, 4, &length, mask);
+    v8::Local<v8::Array> result = Nan::New<v8::Array>(4);
+    for (uint32_t i = 0; i < 4; i++) {
+      Nan::Set(result, i, Nan::New<v8::Boolean>(mask[i] != 0));
+    }
+    info.GetReturnValue().Set(result);
+    return;
+  }
+
   GLint result = 0;
   glGetIntegeri_v(target, index, &result);
   info.GetReturnValue().Set(Nan::New(result));

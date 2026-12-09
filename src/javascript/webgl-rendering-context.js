@@ -62,6 +62,7 @@ const { getWebGLCompressedTextureS3TCsRGB } = require('./extensions/webgl-compre
 const { getEXTTextureCompressionRGTC } = require('./extensions/ext-texture-compression-rgtc')
 const { getEXTTextureCompressionBPTC } = require('./extensions/ext-texture-compression-bptc')
 const { getWebGLProvokingVertex } = require('./extensions/webgl-provoking-vertex')
+const { getOESDrawBuffersIndexed } = require('./extensions/oes-draw-buffers-indexed')
 
 // The longest uniform and attribute locations, from the WebGL 1.0 and 2.0 specs.
 const WEBGL1_MAX_LOCATION_LENGTH = 256
@@ -188,7 +189,8 @@ const availableExtensions = {
   webgl_compressed_texture_s3tc_srgb: getWebGLCompressedTextureS3TCsRGB,
   ext_texture_compression_rgtc: getEXTTextureCompressionRGTC,
   ext_texture_compression_bptc: getEXTTextureCompressionBPTC,
-  webgl_provoking_vertex: getWebGLProvokingVertex
+  webgl_provoking_vertex: getWebGLProvokingVertex,
+  oes_draw_buffers_indexed: getOESDrawBuffersIndexed
 }
 
 // The most bytes a buffer can hold, as in Chrome, which bufferData sets INVALID_OPERATION for more than: the largest size a GLint holds, so that getBufferParameter's BUFFER_SIZE gives every buffer's size, and the native side can take sizes as 32-bit ints.

@@ -273,6 +273,13 @@ struct WebGLRenderingContext : public node::ObjectWrap {
 
   static NAN_METHOD(BindVertexArrayOES);
   static NAN_METHOD(ProvokingVertexANGLE);
+  static NAN_METHOD(EnableiOES);
+  static NAN_METHOD(DisableiOES);
+  static NAN_METHOD(BlendEquationiOES);
+  static NAN_METHOD(BlendEquationSeparateiOES);
+  static NAN_METHOD(BlendFunciOES);
+  static NAN_METHOD(BlendFuncSeparateiOES);
+  static NAN_METHOD(ColorMaskiOES);
   static NAN_METHOD(CreateVertexArrayOES);
   static NAN_METHOD(DeleteVertexArrayOES);
   static NAN_METHOD(IsVertexArrayOES);

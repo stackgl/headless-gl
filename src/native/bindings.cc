@@ -164,6 +164,13 @@ NAN_MODULE_INIT(Init) {
   JS_GL_METHOD("isVertexArrayOES", IsVertexArrayOES);
   JS_GL_METHOD("bindVertexArrayOES", BindVertexArrayOES);
   JS_GL_METHOD("provokingVertexANGLE", ProvokingVertexANGLE);
+  JS_GL_METHOD("enableiOES", EnableiOES);
+  JS_GL_METHOD("disableiOES", DisableiOES);
+  JS_GL_METHOD("blendEquationiOES", BlendEquationiOES);
+  JS_GL_METHOD("blendEquationSeparateiOES", BlendEquationSeparateiOES);
+  JS_GL_METHOD("blendFunciOES", BlendFunciOES);
+  JS_GL_METHOD("blendFuncSeparateiOES", BlendFuncSeparateiOES);
+  JS_GL_METHOD("colorMaskiOES", ColorMaskiOES);
 
   // WebGL 2.0 functions:
   JS_GL_METHOD("copyBufferSubData", CopyBufferSubData);
