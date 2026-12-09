@@ -126,6 +126,25 @@ const DEFAULT_ATTACHMENTS = [
 
 const DEFAULT_COLOR_ATTACHMENTS = [gl.COLOR_ATTACHMENT0]
 
+// OpenGL ES enums that WebGL leaves out, which ANGLE's WebGL compatibility mode still takes, so they're rejected with INVALID_ENUM here.
+// State that WebGL has no use for: there are no shader or program binaries, compressed formats are a list, and extensions come from getSupportedExtensions.
+const OMITTED_PARAMETERS = new Set([
+  0x1F03, // EXTENSIONS
+  0x86A2, // NUM_COMPRESSED_TEXTURE_FORMATS
+  0x87FE, // NUM_PROGRAM_BINARY_FORMATS
+  0x87FF, // PROGRAM_BINARY_FORMATS
+  0x8DF8, // SHADER_BINARY_FORMATS
+  0x8DF9, // NUM_SHADER_BINARY_FORMATS
+  0x8DFA // SHADER_COMPILER
+])
+// WebGL2 has no texture swizzles.
+const TEXTURE_SWIZZLES = new Set([
+  0x8E42, // TEXTURE_SWIZZLE_R
+  0x8E43, // TEXTURE_SWIZZLE_G
+  0x8E44, // TEXTURE_SWIZZLE_B
+  0x8E45 // TEXTURE_SWIZZLE_A
+])
+
 const availableExtensions = {
   angle_instanced_arrays: getANGLEInstancedArrays,
   oes_element_index_uint: getOESElementIndexUint,
@@ -2295,6 +2314,10 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
 
   getParameter (pname) {
     pname |= 0
+    if (OMITTED_PARAMETERS.has(pname)) {
+      this.setError(this.INVALID_ENUM)
+      return null
+    }
     switch (pname) {
       case this.COMPRESSED_TEXTURE_FORMATS:
         return new Uint32Array(super.getParameter(pname))
@@ -4096,9 +4119,13 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     pname |= 0
     param = +param
 
+    if (TEXTURE_SWIZZLES.has(pname)) {
+      this.setError(this.INVALID_ENUM)
+      return
+    }
     if (this._checkTextureTarget(target)) {
       this._verifyTextureCompleteness(target, pname, param)
-      // ANGLE checks the parameter against the context's WebGL version and enabled extensions, as it does for texParameteri.
+      // ANGLE checks the parameter against the context's WebGL version and enabled extensions, as it does for texParameteri, except for the swizzles.
       return super.texParameterf(target, pname, param)
     }
   }
@@ -4108,6 +4135,10 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     pname |= 0
     param |= 0
 
+    if (TEXTURE_SWIZZLES.has(pname)) {
+      this.setError(this.INVALID_ENUM)
+      return
+    }
     // Note: there's an ANGLE bug where it doesn't check for setting texParameter on texture zero in WebGL compat.
     if (!this._checkTextureTarget(target)) {
       return
