@@ -1,8 +1,10 @@
 const { gl } = require('./native-gl')
 const { Linkable } = require('./linkable')
+const { checkConstructedByContext } = require('./illegal-constructor')
 
 class WebGLShader extends Linkable {
   constructor (_, ctx, type) {
+    checkConstructedByContext(ctx)
     super(_)
     this._type = type
     this._ctx = ctx

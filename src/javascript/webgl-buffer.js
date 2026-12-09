@@ -1,8 +1,10 @@
 const { Linkable } = require('./linkable')
 const { gl } = require('./native-gl')
+const { checkConstructedByContext } = require('./illegal-constructor')
 
 class WebGLBuffer extends Linkable {
   constructor (_, ctx) {
+    checkConstructedByContext(ctx)
     super(_)
     this._ctx = ctx
     this._size = 0
