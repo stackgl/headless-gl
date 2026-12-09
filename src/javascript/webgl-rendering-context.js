@@ -577,7 +577,11 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
         0)
     }
 
-    // Update color attachment
+    // Update color attachment. With a pixel unpack buffer bound, texImage2D would take the new contents from it, so it's set aside.
+    const prevUnpackBuffer = this._isWebGL2() ? super.getParameter(this.PIXEL_UNPACK_BUFFER_BINDING) | 0 : 0
+    if (prevUnpackBuffer) {
+      super.bindBuffer(this.PIXEL_UNPACK_BUFFER, 0)
+    }
     super.bindTexture(this.TEXTURE_2D, drawingBuffer._color)
     const colorFormat = contextAttributes.alpha ? this.RGBA : this.RGB
     super.texImage2D(
@@ -590,6 +594,9 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
       colorFormat,
       this.UNSIGNED_BYTE,
       null)
+    if (prevUnpackBuffer) {
+      super.bindBuffer(this.PIXEL_UNPACK_BUFFER, prevUnpackBuffer)
+    }
     super.texParameteri(this.TEXTURE_2D, this.TEXTURE_MIN_FILTER, this.NEAREST)
     super.texParameteri(this.TEXTURE_2D, this.TEXTURE_MAG_FILTER, this.NEAREST)
     super.framebufferTexture2D(
