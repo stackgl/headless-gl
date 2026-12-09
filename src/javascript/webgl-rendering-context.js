@@ -4452,7 +4452,7 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     if (!checkObject(location) ||
       typeof value !== 'object') {
       throw new TypeError(name + '(WebGLUniformLocation, Boolean, Array)')
-    } else if (!!transpose ||
+    } else if ((transpose && !this._isWebGL2()) ||
       typeof value !== 'object' ||
       value === null ||
       !value.length ||
