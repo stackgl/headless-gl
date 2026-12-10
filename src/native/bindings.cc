@@ -5,10 +5,14 @@
  *      Author: ngk437
  */
 
+#include "angle-log.h"
 #include "webgl.h"
 #include <cstdlib>
 
 Nan::Persistent<v8::FunctionTemplate> WEBGL_TEMPLATE;
+
+// Starts printing ANGLE's log messages to stderr, each on a line after the string it's given.
+NAN_METHOD(ShowLog) { AngleLog::Show(*Nan::Utf8String(info[0])); }
 
 #define JS_GL_METHOD(webgl_name, method_name)                                                      \
   Nan::SetPrototypeTemplate(webgl_template, webgl_name,                                            \
@@ -572,6 +576,9 @@ NAN_MODULE_INIT(Init) {
   // Export helper methods for clean up and error handling
   Nan::Export(target, "cleanup", WebGLRenderingContext::DisposeAll);
   Nan::Export(target, "setError", WebGLRenderingContext::SetError);
+
+  // Export ANGLE's log, which NODE_DEBUG=gl prints
+  Nan::Export(target, "showLog", ShowLog);
 
   // Export the WebGL 2 constants, which BindWebGL2 sets on each WebGL 2 context, so the JavaScript can also make them static properties of WebGL2RenderingContext.
   v8::Local<v8::Object> webgl2Constants = Nan::New<v8::Object>();

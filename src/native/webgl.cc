@@ -11,6 +11,7 @@
 #include <sstream>
 #include <vector>
 
+#include "angle-log.h"
 #include "webgl.h"
 
 // Uncomment this to enable RenderDoc debugging
@@ -276,9 +277,9 @@ bool CaseInsensitiveCompare(const std::string &a, const std::string &b) {
   return aLower < bLower;
 };
 
-// The attributes of eglGetPlatformDisplayEXT that select each backend, by the name the JavaScript backend option gives it.
+// The attributes of eglGetPlatformDisplay that select each backend, by the name the JavaScript backend option gives it.
 static bool GetBackendDisplayAttributes(const std::string &backend,
-                                        std::vector<EGLint> &attributes) {
+                                        std::vector<EGLAttrib> &attributes) {
   if (backend == "opengl") {
     attributes = {EGL_PLATFORM_ANGLE_TYPE_ANGLE, EGL_PLATFORM_ANGLE_TYPE_OPENGL_ANGLE};
   } else if (backend == "metal") {
@@ -304,12 +305,11 @@ static bool GetBackendDisplayAttributes(const std::string &backend,
   } else {
     return false;
   }
-  attributes.push_back(EGL_NONE);
   return true;
 }
 
 // The last message ANGLE gave through EGL_KHR_debug on this thread, which says why an EGL call failed, such as "Could not open the default X display."
-// The EGL error code alone doesn't, and ANGLE otherwise only prints the message to stderr.
+// The EGL error code alone doesn't, and ANGLE otherwise only logs the message, which NODE_DEBUG=gl shows.
 static thread_local std::string lastEGLMessage;
 
 static void EGLAPIENTRY RecordEGLMessage(EGLenum error, const char *command, EGLint messageType,
@@ -343,19 +343,20 @@ static EGLDisplay GetDisplay(const std::string &backend, std::string &errorMessa
     return found->second;
   }
 
-  EGLDisplay display;
-  lastEGLMessage.clear();
-  if (backend.empty()) {
-    display = eglGetDisplay(EGL_DEFAULT_DISPLAY);
-  } else {
-    std::vector<EGLint> attributes;
-    if (!GetBackendDisplayAttributes(backend, attributes)) {
-      errorMessage = "Unknown backend " + backend + ".";
-      return EGL_NO_DISPLAY;
-    }
-    // The null native display is the default one, as EGL_DEFAULT_DISPLAY is for eglGetDisplay.
-    display = eglGetPlatformDisplayEXT(EGL_PLATFORM_ANGLE_ANGLE, nullptr, attributes.data());
+  // Without a backend's attributes, this is ANGLE's default display, as eglGetDisplay(EGL_DEFAULT_DISPLAY) gives.
+  std::vector<EGLAttrib> attributes;
+  if (!backend.empty() && !GetBackendDisplayAttributes(backend, attributes)) {
+    errorMessage = "Unknown backend " + backend + ".";
+    return EGL_NO_DISPLAY;
   }
+  // ANGLE's platform methods are shared by all its displays, and each display it creates resets them, unless it's created with them, so every display is.
+  attributes.push_back(AngleLog::PLATFORM_METHODS_ATTRIBUTE);
+  attributes.push_back(reinterpret_cast<EGLAttrib>(AngleLog::PlatformMethods()));
+  attributes.push_back(EGL_NONE);
+
+  lastEGLMessage.clear();
+  // The null native display is the default one, as EGL_DEFAULT_DISPLAY is for eglGetDisplay.
+  EGLDisplay display = eglGetPlatformDisplay(EGL_PLATFORM_ANGLE_ANGLE, nullptr, attributes.data());
   std::string displayName =
       backend.empty() ? "the EGL default display" : "the " + backend + " display";
   if (display == EGL_NO_DISPLAY) {
@@ -413,6 +414,10 @@ WebGLRenderingContext::WebGLRenderingContext(bool createWebGL2Context, const std
       state = GLCONTEXT_STATE_ERROR;
       return;
     }
+
+    // On Linux, what ANGLE prints goes to NODE_DEBUG=gl, not stderr, where it reads as a failure even when 'auto' goes on to another backend that works. A fatal error's line still reaches stderr.
+    AngleLog::CaptureOutput(glesLibrary.getHandle());
+    AngleLog::CaptureOutput(eglLibrary.getHandle());
 
     auto getProcAddress = eglLibrary.getFunction<PFNEGLGETPROCADDRESSPROC>("eglGetProcAddress");
     if (!getProcAddress) {

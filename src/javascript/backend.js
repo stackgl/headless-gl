@@ -1,6 +1,6 @@
 const fs = require('fs')
 const path = require('path')
-const { NativeWebGL } = require('./native-gl')
+const { NativeWebGL, debug } = require('./native-gl')
 
 // The values of the backend option and of HEADLESS_GL_BACKEND. 'auto' tries the OS's own backends, then SwiftShader where this build includes it.
 // browser-index.js has a copy of this list, since this file uses Node's modules.
@@ -76,10 +76,15 @@ function backendsToTry (backend) {
   const swiftShaderMissing = SWIFTSHADER_FILES[process.platform] ? missingSwiftShaderFiles() : null
 
   if (backend === 'auto') {
-    // On Linux, ANGLE's OpenGL backend needs an X server. Without one it only prints errors, so it's left out.
+    // On Linux, ANGLE's OpenGL backend needs an X server. Without one it only logs errors, so it's left out.
     const backends = system.filter(name => !(name === 'opengl' && process.platform === 'linux' && !hasXDisplay()))
+    if (backends.length < system.length) {
+      debug('auto skips opengl, since DISPLAY isn\'t set')
+    }
     if (swiftShaderMissing && swiftShaderMissing.length === 0) {
       backends.push('swiftshader')
+    } else if (swiftShaderMissing) {
+      debug('auto skips swiftshader, since %s has no %s', getAddonFolder() || 'the addon\'s folder', swiftShaderMissing.join(', '))
     }
     if (backends.length === 0) {
       const reasons = []
@@ -91,6 +96,7 @@ function backendsToTry (backend) {
       }
       throw new Error(`No backend can work here: ${reasons.join(', and ') || `there are none on ${process.platform}`}.`)
     }
+    debug('auto tries %s', backends.join(', then '))
     return backends
   }
 

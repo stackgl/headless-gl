@@ -26,6 +26,7 @@
         '-Werror=return-type'
       ],
       'sources': [
+          'src/native/angle-log.cc',
           'src/native/bindings.cc',
           'src/native/webgl.cc',
           'src/native/SharedLibrary.cc',

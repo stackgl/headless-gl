@@ -53,6 +53,9 @@ public:
 
   const std::string &getError() const { return error; }
 
+  // The handle dlopen or LoadLibraryW gave, or null when the library didn't open.
+  void *getHandle() const { return handle; }
+
   ~SharedLibrary() {
     if (handle) {
 #ifdef _WIN32

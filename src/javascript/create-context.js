@@ -1,6 +1,6 @@
 const bits = require('bit-twiddle')
 const { backendsToTry, withSwiftShaderDriverFiles } = require('./backend')
-const { NativeWebGLRenderingContext } = require('./native-gl')
+const { NativeWebGLRenderingContext, debug } = require('./native-gl')
 const { WebGLContextAttributes } = require('./webgl-context-attributes')
 const { WebGLRenderingContextHelper, wrapContext } = require('./webgl-rendering-context')
 const { WebGLTextureUnit } = require('./webgl-texture-unit')
@@ -38,9 +38,14 @@ function creationError (message) {
 // The renderers that render on the CPU, which failIfMajorPerformanceCaveat refuses, as browsers do: Mesa's llvmpipe and softpipe, SwiftShader, Windows's WARP, and Apple's software renderer.
 const CPU_RENDERERS = /llvmpipe|softpipe|SwiftShader|Microsoft Basic Render Driver|Apple Software Renderer/i
 
+// ANGLE's renderer string for a native context, which names the driver. The context's own getParameter gives a fixed RENDERER.
+function nativeRenderer (ctx) {
+  return NativeWebGLRenderingContext.prototype.getParameter.call(ctx, ctx.RENDERER)
+}
+
 // Creates the native context on the first of the backends that the canvas's backend allows that works, which for 'auto' can be one of several.
 // With failIfMajorPerformanceCaveat, a backend whose context would render on the CPU doesn't count as working.
-// When none works, the error gives each one's reason.
+// When none works, the error gives each one's reason. With NODE_DEBUG=gl, each one's reason is printed as it fails, after what ANGLE logged, and so is the backend that works.
 function createNativeContext (canvas, contextType, failIfMajorPerformanceCaveat) {
   let backends
   try {
@@ -49,29 +54,41 @@ function createNativeContext (canvas, contextType, failIfMajorPerformanceCaveat)
     throw creationError(`Error creating WebGLContext: ${error.message}`)
   }
   const failures = []
+  const fail = (backend, message) => {
+    failures.push({ backend, message })
+    debug('%s failed: %s', backend, message.replace(/^Error creating WebGLContext: /, ''))
+  }
   for (const backend of backends) {
     let ctx
     try {
       ctx = withSwiftShaderDriverFiles(backend, () => new WebGLRenderingContextHelper(contextType, backend))
     } catch (error) {
-      failures.push({ backend, message: error.message })
+      fail(backend, error.message)
       continue
     }
     if (failIfMajorPerformanceCaveat) {
-      // The context's own getParameter gives a fixed RENDERER, while the native one gives ANGLE's, which names the driver.
       let renderer
       try {
-        renderer = NativeWebGLRenderingContext.prototype.getParameter.call(ctx, ctx.RENDERER)
+        renderer = nativeRenderer(ctx)
       } catch (error) {
         ctx.destroy()
-        failures.push({ backend, message: `Error creating WebGLContext: ${error.message}` })
+        fail(backend, `Error creating WebGLContext: ${error.message}`)
         continue
       }
       if (CPU_RENDERERS.test(renderer)) {
         ctx.destroy()
-        failures.push({ backend, message: `Error creating WebGLContext: The ${backend} backend renders on the CPU here, with ${renderer}, and failIfMajorPerformanceCaveat is true.` })
+        fail(backend, `Error creating WebGLContext: The ${backend} backend renders on the CPU here, with ${renderer}, and failIfMajorPerformanceCaveat is true.`)
         continue
       }
+    }
+    if (debug.enabled) {
+      let renderer
+      try {
+        renderer = nativeRenderer(ctx)
+      } catch (error) {
+        renderer = `a renderer it couldn't name: ${error.message}`
+      }
+      debug('created a %s context on %s, with %s', contextType, backend, renderer)
     }
     return ctx
   }
