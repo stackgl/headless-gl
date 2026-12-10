@@ -78,12 +78,14 @@ jobs:
           node-version: ${{ matrix.node-version }}
           cache: 'npm'
           registry-url: 'https://npm.pkg.github.com'
-      - run: npm ci --ignore-scripts
+      # The tests run in Alpine, so npm installs the musl builds of optional dependencies such as @napi-rs/canvas's, not the runner's glibc ones.
+      - run: npm ci --ignore-scripts --libc=musl
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # Some conformance tests draw text on a 2D canvas and check that it shows, which needs a font, and Alpine has none.
       - run: >
           docker run --rm --init -e HEADLESS_GL_TEST_NO_GPU=1 -v "$PWD:/src" -w "/src" node:${{ matrix.node-version }}-alpine sh -c
-          'apk add --no-cache build-base python3 libx11 mesa-gl mesa-dri-gallium xvfb-run &&
+          'apk add --no-cache build-base python3 libx11 mesa-gl mesa-dri-gallium xvfb-run font-dejavu &&
           npm run rebuild &&
           xvfb-run npm test &&
           HEADLESS_GL_BACKEND=swiftshader npm test'
