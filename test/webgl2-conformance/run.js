@@ -104,10 +104,14 @@ function runCase ({ name }) {
     const child = spawn(process.execPath, [CLI, '--environment', ENVIRONMENT, '--timeout', String(options.timeout), name], { stdio: ['ignore', 'pipe', 'pipe'] })
     let stdout = ''
     let stderr = ''
-    child.stdout.on('data', data => { stdout += data })
-    child.stderr.on('data', data => { stderr += data })
-    // The case's own timeout can't fire while it blocks its event loop, as a long clientWaitSync does.
+    // The case's own timeout can't fire while it blocks its event loop, as a long clientWaitSync does, so a case that prints nothing for that long is killed.
+    // A case that keeps printing results is still running, however long it takes in all, as on a slow renderer such as SwiftShader or Apple's software renderer.
     const kill = setTimeout(() => child.kill('SIGKILL'), options.timeout * 2 + 30000)
+    child.stdout.on('data', data => {
+      stdout += data
+      kill.refresh()
+    })
+    child.stderr.on('data', data => { stderr += data })
     child.on('close', (code, signal) => {
       clearTimeout(kill)
       const failures = [...stdout.matchAll(/^not ok \d+ (.*)$/gm)].map(match => match[1])
