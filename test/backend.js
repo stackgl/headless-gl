@@ -110,8 +110,8 @@ tape('backend: a backend that can\'t work here is a creation failure', function 
     t.fail('createGL should throw')
   } catch (error) {
     t.equal(error.code, 'HEADLESS_GL_CONTEXT_CREATION_FAILED', 'createGL throws a creation error')
-    t.ok(error.message.includes(`The ${UNAVAILABLE} backend isn't available on ${process.platform}.`), 'which names the backend')
-    t.ok(/This build supports auto, /.test(error.message), 'and lists the backends this build supports')
+    t.ok(error.message.startsWith(`Couldn't create a WebGL context: the ${UNAVAILABLE} backend isn't available on ${process.platform}.`), `which names the backend: ${error.message}`)
+    t.ok(/This build supports auto, .+, and \w+\.$/.test(error.message), 'and lists the backends this build supports')
   }
 
   const canvas = createCanvas(1, 1, { backend: UNAVAILABLE })
@@ -120,7 +120,7 @@ tape('backend: a backend that can\'t work here is a creation failure', function 
     statusMessage = event.statusMessage
   })
   t.equal(canvas.getContext('webgl2'), null, 'getContext returns null')
-  t.ok(statusMessage && statusMessage.includes(`The ${UNAVAILABLE} backend isn't available`), 'after firing webglcontextcreationerror with the reason')
+  t.ok(statusMessage && statusMessage.includes(`the ${UNAVAILABLE} backend isn't available`), 'after firing webglcontextcreationerror with the reason')
   t.end()
 })
 
@@ -178,7 +178,8 @@ tape('backend: when ANGLE can\'t set up a backend, the error gives ANGLE\'s reas
     new WebGLRenderingContextHelper('webgl', UNAVAILABLE)
     t.fail('the native context should throw')
   } catch (error) {
-    t.ok(/^Error creating WebGLContext: Error (retrieving|initializing) the \w+ display: .+ \(EGL error 0x[0-9A-F]+\)\.$/.test(error.message), `the native context throws with ANGLE's reason before the EGL error code: ${error.message}`)
+    t.ok(/^.+ \(egl(GetPlatformDisplay|Initialize): EGL_[A-Z_]+\)$/.test(error.message), `the native context throws with ANGLE's reason, then the EGL call and its error: ${error.message}`)
+    t.notOk(/^Couldn't/.test(error.message), 'where the reason is ANGLE\'s, not what the call does')
   }
   t.end()
 })
@@ -189,7 +190,7 @@ tape('backend: \'opengles\' is only on Linux', { skip: process.platform === 'lin
     t.fail('createGL should throw')
   } catch (error) {
     t.equal(error.code, 'HEADLESS_GL_CONTEXT_CREATION_FAILED', 'createGL throws a creation error')
-    t.ok(error.message.includes(`The opengles backend isn't available on ${process.platform}.`), error.message)
+    t.ok(error.message.startsWith(`Couldn't create a WebGL context: the opengles backend isn't available on ${process.platform}.`), error.message)
   }
   t.end()
 })
@@ -227,7 +228,7 @@ tape('backend: failIfMajorPerformanceCaveat refuses a backend that renders on th
       t.fail(`${backend} renders on the CPU, with ${name}, so createGL should throw`)
     } catch (error) {
       t.equal(error.code, 'HEADLESS_GL_CONTEXT_CREATION_FAILED', `${backend}, on the CPU with ${name}: createGL throws a creation error`)
-      t.ok(error.message.includes(`The ${backend} backend renders on the CPU here`) && error.message.includes('failIfMajorPerformanceCaveat'), 'which says why')
+      t.equal(error.message, `Couldn't create a WebGL context:\n- ${backend}: Renders on the CPU, with ${name}\nfailIfMajorPerformanceCaveat is true, which refuses backends that render on the CPU.`, 'which says why')
     }
     const canvas = createCanvas(1, 1, { backend })
     let statusMessage = null
@@ -246,7 +247,7 @@ tape('backend: \'auto\' with failIfMajorPerformanceCaveat skips the backends tha
     gl = createContext(1, 1, { failIfMajorPerformanceCaveat: true }, { backend: 'auto' })
   } catch (error) {
     t.equal(error.code, 'HEADLESS_GL_CONTEXT_CREATION_FAILED', 'createGL throws a creation error')
-    t.ok(error.message.includes('renders on the CPU here'), `when what 'auto' tries renders on the CPU here: ${error.message}`)
+    t.ok(error.message.includes(': Renders on the CPU, with '), `when what 'auto' tries renders on the CPU here: ${error.message}`)
     t.end()
     return
   }

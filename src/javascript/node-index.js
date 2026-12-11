@@ -12,7 +12,7 @@ function createContext (width, height, attributes, options) {
   const canvasWidth = toContextSize(width)
   const canvasHeight = toContextSize(height)
   if (!(canvasWidth >= 1 && canvasHeight >= 1)) {
-    throw new RangeError(`Error creating WebGLContext: width and height must be at least 1, got ${width} and ${height}.`)
+    throw new RangeError(`Couldn't create a WebGL context: width and height must be at least 1, got ${width} and ${height}.`)
   }
   const contextType = enumOption(options, 'contextType', CONTEXT_TYPES)
   // The canvas takes the backend option, or HEADLESS_GL_BACKEND.

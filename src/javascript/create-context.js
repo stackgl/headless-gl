@@ -24,7 +24,7 @@ function enumOption (options, name, values) {
   }
   const value = String(options[name])
   if (!values.includes(value)) {
-    throw new TypeError(`Error creating WebGLContext: ${name} must be one of ${values.join(', ')}, got ${value}.`)
+    throw new TypeError(`Couldn't create a WebGL context: ${name} must be one of ${values.join(', ')}, got ${value}.`)
   }
   return value
 }
@@ -45,20 +45,26 @@ function nativeRenderer (ctx) {
 
 // Creates the native context on the first of the backends that the canvas's backend allows that works, which for 'auto' can be one of several.
 // With failIfMajorPerformanceCaveat, a backend whose context would render on the CPU doesn't count as working.
-// When none works, the error gives each one's reason. With NODE_DEBUG=gl, each one's reason is printed as it fails, after what ANGLE logged, and so is the backend that works.
+// When none works, the error lists each backend with its reason, including those 'auto' couldn't try here. With NODE_DEBUG=gl, each one's reason is printed as it fails, after what ANGLE logged, and so is the backend that works.
 function createNativeContext (canvas, contextType, failIfMajorPerformanceCaveat) {
   let backends
   try {
     backends = backendsToTry(canvas._backend || 'auto')
   } catch (error) {
-    throw creationError(`Error creating WebGLContext: ${error.message}`)
+    throw creationError(`Couldn't create a WebGL context: ${error.message}`)
   }
+  // Each backend that couldn't be used, with the reason, for the message. NODE_DEBUG=gl prints the reason as each one fails.
   const failures = []
-  const fail = (backend, message) => {
-    failures.push({ backend, message })
-    debug('%s failed: %s', backend, message.replace(/^Error creating WebGLContext: /, ''))
+  const fail = (backend, reason) => {
+    failures.push({ backend, reason })
+    debug('%s failed: %s', backend, reason)
   }
-  for (const backend of backends) {
+  let refusedCPU = false
+  for (const { backend, reason } of backends) {
+    if (reason) {
+      failures.push({ backend, reason })
+      continue
+    }
     let ctx
     try {
       ctx = withSwiftShaderDriverFiles(backend, () => new WebGLRenderingContextHelper(contextType, backend))
@@ -72,12 +78,14 @@ function createNativeContext (canvas, contextType, failIfMajorPerformanceCaveat)
         renderer = nativeRenderer(ctx)
       } catch (error) {
         ctx.destroy()
-        fail(backend, `Error creating WebGLContext: ${error.message}`)
+        fail(backend, `Couldn't get its renderer: ${error.message}`)
         continue
       }
+      // The reason gives ANGLE's whole renderer string, as Chrome's message gives GL_RENDERER.
       if (CPU_RENDERERS.test(renderer)) {
         ctx.destroy()
-        fail(backend, `Error creating WebGLContext: The ${backend} backend renders on the CPU here, with ${renderer}, and failIfMajorPerformanceCaveat is true.`)
+        refusedCPU = true
+        fail(backend, `Renders on the CPU, with ${renderer}`)
         continue
       }
     }
@@ -92,12 +100,13 @@ function createNativeContext (canvas, contextType, failIfMajorPerformanceCaveat)
     }
     return ctx
   }
-  // backendsToTry has already ruled out the backends that aren't available here, and its error lists the ones that are, so these failures come from the system, such as an X server that can't be used, and their messages say why.
-  if (failures.length === 1) {
-    throw creationError(failures[0].message)
+  // backendsToTry has already ruled out the backends that aren't available here, and its error lists the ones that are, so these failures come from the system, such as an X server that can't be used, and their reasons say why.
+  // The message lists them one to a line, whether there's one or several.
+  const lines = failures.map(({ backend, reason }) => `- ${backend}: ${reason}`)
+  if (refusedCPU) {
+    lines.push('failIfMajorPerformanceCaveat is true, which refuses backends that render on the CPU.')
   }
-  const reasons = failures.map(({ backend, message }) => `${backend}: ${message.replace(/^Error creating WebGLContext: /, '')}`)
-  throw creationError(`Error creating WebGLContext on any backend. ${reasons.join(' ')}`)
+  throw creationError(`Couldn't create a WebGL context:\n${lines.join('\n')}`)
 }
 
 // Creates a context of the type contextType names, 'webgl' or 'webgl2', with a drawing buffer of the canvas's size, at least 1x1 and no larger than the GPU allows, on the canvas's backend, and makes it the canvas's context.

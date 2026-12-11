@@ -99,7 +99,18 @@ Every context has a `canvas`, as in browsers, which [Canvases](#canvases) descri
 
 **Returns** A new `WebGLRenderingContext` object, or a `WebGL2RenderingContext` when `options.contextType` is `'webgl2'`.
 
-**Throws** an `Error` with the code `HEADLESS_GL_CONTEXT_CREATION_FAILED` if the context can't be created, for example when a library that ANGLE needs isn't installed, or the backend can't work on this machine. The error message gives the reason, such as the name of the missing library. Throws a `RangeError` if `width` or `height` is less than 1, and a `TypeError` if `options.contextType` isn't `'webgl'` or `'webgl2'`, the backend isn't one of the [backends](#backends), or `contextAttributes.powerPreference` isn't `'default'`, `'low-power'` or `'high-performance'`.
+**Throws** an `Error` with the code `HEADLESS_GL_CONTEXT_CREATION_FAILED` if the context can't be created, for example when a library that ANGLE needs isn't installed, or the backend can't work on this machine. Throws a `RangeError` if `width` or `height` is less than 1, and a `TypeError` if `options.contextType` isn't `'webgl'` or `'webgl2'`, the backend isn't one of the [backends](#backends), or `contextAttributes.powerPreference` isn't `'default'`, `'low-power'` or `'high-performance'`.
+
+The message of an error with that code lists each backend that couldn't be used, with the reason, such as:
+
+```
+Couldn't create a WebGL context:
+- opengl: Could not open the default X display (eglInitialize: EGL_NOT_INITIALIZED)
+- swiftshader: Renders on the CPU, with ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)
+failIfMajorPerformanceCaveat is true, which refuses backends that render on the CPU.
+```
+
+A backend that isn't available on this OS or in this build gives a message of one line instead, which lists the backends this build supports.
 
 The function also has `WebGLRenderingContext` and `WebGL2RenderingContext` properties, the classes of the contexts it creates, which you can also import by name. Use them with `instanceof` to check a context's version:
 

@@ -153,14 +153,14 @@ tape('browser: create context when the browser refuses', function (t) {
       t.fail('should throw')
     } catch (error) {
       t.equal(error.code, 'HEADLESS_GL_CONTEXT_CREATION_FAILED')
-      t.equal(error.message, 'Error creating WebGLContext: WebGL is disabled.')
+      t.equal(error.message, 'Couldn\'t create a WebGL context: WebGL is disabled.')
     }
   })
 
   withDocument(function () {
     return null
   }, function () {
-    t.throws(() => createContext(10, 10), /^Error: Error creating WebGLContext$/)
+    t.throws(() => createContext(10, 10), /^Error: Couldn't create a WebGL context$/)
   })
   t.end()
 })

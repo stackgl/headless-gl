@@ -25,14 +25,14 @@ function createCanvas (width, height, options) {
 
 function createContext (width, height, contextAttributes, options) {
   if (!((width | 0) > 0 && (height | 0) > 0)) {
-    throw new RangeError(`Error creating WebGLContext: width and height must be at least 1, got ${width} and ${height}.`)
+    throw new RangeError(`Couldn't create a WebGL context: width and height must be at least 1, got ${width} and ${height}.`)
   }
   width = width | 0
   height = height | 0
   // Checked here, as in Node, so that getContext never gets another context id, such as '2d'.
   const contextType = options && typeof options === 'object' && options.contextType !== undefined ? String(options.contextType) : 'webgl'
   if (!CONTEXT_TYPES.includes(contextType)) {
-    throw new TypeError(`Error creating WebGLContext: contextType must be one of ${CONTEXT_TYPES.join(', ')}, got ${contextType}.`)
+    throw new TypeError(`Couldn't create a WebGL context: contextType must be one of ${CONTEXT_TYPES.join(', ')}, got ${contextType}.`)
   }
 
   const canvas = createCanvas(width, height, options)
@@ -50,7 +50,7 @@ function createContext (width, height, contextAttributes, options) {
   canvas.removeEventListener('webglcontextcreationerror', onCreationError)
 
   if (!gl) {
-    const error = new Error(statusMessage ? `Error creating WebGLContext: ${statusMessage}` : 'Error creating WebGLContext')
+    const error = new Error(statusMessage ? `Couldn't create a WebGL context: ${statusMessage}` : 'Couldn\'t create a WebGL context')
     error.code = 'HEADLESS_GL_CONTEXT_CREATION_FAILED'
     throw error
   }

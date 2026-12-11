@@ -318,21 +318,54 @@ static void EGLAPIENTRY RecordEGLMessage(EGLenum error, const char *command, EGL
   lastEGLMessage = message ? message : "";
 }
 
-// Describes a failed EGL call with what failed, ANGLE's message about it when it gave one, and the EGL error code.
+// The name of an EGL error code, such as EGL_NOT_INITIALIZED, or the code in hexadecimal when EGL doesn't define it.
+static std::string EGLErrorName(EGLint error) {
+  switch (error) {
+  case EGL_NOT_INITIALIZED:
+    return "EGL_NOT_INITIALIZED";
+  case EGL_BAD_ACCESS:
+    return "EGL_BAD_ACCESS";
+  case EGL_BAD_ALLOC:
+    return "EGL_BAD_ALLOC";
+  case EGL_BAD_ATTRIBUTE:
+    return "EGL_BAD_ATTRIBUTE";
+  case EGL_BAD_CONFIG:
+    return "EGL_BAD_CONFIG";
+  case EGL_BAD_CONTEXT:
+    return "EGL_BAD_CONTEXT";
+  case EGL_BAD_CURRENT_SURFACE:
+    return "EGL_BAD_CURRENT_SURFACE";
+  case EGL_BAD_DISPLAY:
+    return "EGL_BAD_DISPLAY";
+  case EGL_BAD_MATCH:
+    return "EGL_BAD_MATCH";
+  case EGL_BAD_NATIVE_PIXMAP:
+    return "EGL_BAD_NATIVE_PIXMAP";
+  case EGL_BAD_NATIVE_WINDOW:
+    return "EGL_BAD_NATIVE_WINDOW";
+  case EGL_BAD_PARAMETER:
+    return "EGL_BAD_PARAMETER";
+  case EGL_BAD_SURFACE:
+    return "EGL_BAD_SURFACE";
+  case EGL_CONTEXT_LOST:
+    return "EGL_CONTEXT_LOST";
+  }
+  std::ostringstream name;
+  name << "0x" << std::hex << std::uppercase << error;
+  return name.str();
+}
+
+// Describes a failed EGL call: ANGLE's message about it, or what the call does when ANGLE gave none, then the call and the name of its EGL error, in parentheses, such as "Could not open the default X display (eglInitialize: EGL_NOT_INITIALIZED)".
 // lastEGLMessage is cleared before each call whose failure this describes, so the message is that call's.
-static std::string EGLFailure(const std::string &what) {
-  std::string detail = lastEGLMessage;
-  while (!detail.empty() &&
-         (detail.back() == '.' || std::isspace(static_cast<unsigned char>(detail.back())))) {
-    detail.pop_back();
+static std::string EGLFailure(const char *eglFunction, const char *fallback) {
+  std::string reason = lastEGLMessage;
+  while (!reason.empty() &&
+         (reason.back() == '.' || std::isspace(static_cast<unsigned char>(reason.back())))) {
+    reason.pop_back();
   }
-  std::ostringstream message;
-  message << what;
-  if (!detail.empty()) {
-    message << ": " << detail;
-  }
-  message << " (EGL error 0x" << std::hex << std::uppercase << eglGetError() << ").";
-  return message.str();
+  EGLint error = eglGetError();
+  return (reason.empty() ? fallback : reason) + " (" + eglFunction +
+         (error == EGL_SUCCESS ? "" : ": " + EGLErrorName(error)) + ")";
 }
 
 // Returns the initialized display for a backend, or for ANGLE's default display when the name is empty, initializing it the first time.
@@ -346,7 +379,7 @@ static EGLDisplay GetDisplay(const std::string &backend, std::string &errorMessa
   // Without a backend's attributes, this is ANGLE's default display, as eglGetDisplay(EGL_DEFAULT_DISPLAY) gives.
   std::vector<EGLAttrib> attributes;
   if (!backend.empty() && !GetBackendDisplayAttributes(backend, attributes)) {
-    errorMessage = "Unknown backend " + backend + ".";
+    errorMessage = "Unknown backend " + backend;
     return EGL_NO_DISPLAY;
   }
   // ANGLE's platform methods are shared by all its displays, and each display it creates resets them, unless it's created with them, so every display is.
@@ -357,15 +390,13 @@ static EGLDisplay GetDisplay(const std::string &backend, std::string &errorMessa
   lastEGLMessage.clear();
   // The null native display is the default one, as EGL_DEFAULT_DISPLAY is for eglGetDisplay.
   EGLDisplay display = eglGetPlatformDisplay(EGL_PLATFORM_ANGLE_ANGLE, nullptr, attributes.data());
-  std::string displayName =
-      backend.empty() ? "the EGL default display" : "the " + backend + " display";
   if (display == EGL_NO_DISPLAY) {
-    errorMessage = EGLFailure("Error retrieving " + displayName);
+    errorMessage = EGLFailure("eglGetPlatformDisplay", "Couldn't get the display");
     return EGL_NO_DISPLAY;
   }
   lastEGLMessage.clear();
   if (!eglInitialize(display, NULL, NULL)) {
-    errorMessage = EGLFailure("Error initializing " + displayName);
+    errorMessage = EGLFailure("eglInitialize", "Couldn't initialize the display");
     return EGL_NO_DISPLAY;
   }
 
@@ -404,13 +435,13 @@ WebGLRenderingContext::WebGLRenderingContext(bool createWebGL2Context, const std
     // libEGL loads libGLESv2 on first use and crashes if that fails, for example when a library that libGLESv2 needs isn't installed.
     // Loading it here first turns that into an error.
     if (!glesLibrary.open("libGLESv2")) {
-      errorMessage = "Error opening ANGLE shared library: " + glesLibrary.getError() + ".";
+      errorMessage = "Couldn't open ANGLE's libGLESv2: " + glesLibrary.getError();
       state = GLCONTEXT_STATE_ERROR;
       return;
     }
 
     if (!eglLibrary.open("libEGL")) {
-      errorMessage = "Error opening ANGLE shared library: " + eglLibrary.getError() + ".";
+      errorMessage = "Couldn't open ANGLE's libEGL: " + eglLibrary.getError();
       state = GLCONTEXT_STATE_ERROR;
       return;
     }
@@ -421,7 +452,7 @@ WebGLRenderingContext::WebGLRenderingContext(bool createWebGL2Context, const std
 
     auto getProcAddress = eglLibrary.getFunction<PFNEGLGETPROCADDRESSPROC>("eglGetProcAddress");
     if (!getProcAddress) {
-      errorMessage = "Error loading eglGetProcAddress from ANGLE shared library.";
+      errorMessage = "ANGLE's libEGL has no eglGetProcAddress";
       state = GLCONTEXT_STATE_ERROR;
       return;
     }
@@ -461,14 +492,14 @@ WebGLRenderingContext::WebGLRenderingContext(bool createWebGL2Context, const std
   EGLint num_config;
   lastEGLMessage.clear();
   if (!eglChooseConfig(display, attrib_list, &config, 1, &num_config)) {
-    errorMessage = EGLFailure("Error choosing EGL config");
+    errorMessage = EGLFailure("eglChooseConfig", "Couldn't choose a config");
     state = GLCONTEXT_STATE_ERROR;
     return;
   }
   if (num_config != 1) {
-    errorMessage = std::string("Error choosing EGL config: none supports OpenGL ES ") +
+    errorMessage = std::string("No EGL config supports OpenGL ES ") +
                    (createWebGL2Context ? "3" : "2") +
-                   " with 8-bit color, 24-bit depth and 8-bit stencil.";
+                   " with 8-bit color, 24-bit depth, and 8-bit stencil";
     state = GLCONTEXT_STATE_ERROR;
     return;
   }
@@ -486,7 +517,7 @@ WebGLRenderingContext::WebGLRenderingContext(bool createWebGL2Context, const std
   lastEGLMessage.clear();
   context = eglCreateContext(display, config, EGL_NO_CONTEXT, contextAttribs);
   if (context == EGL_NO_CONTEXT) {
-    errorMessage = EGLFailure("Error creating EGL context");
+    errorMessage = EGLFailure("eglCreateContext", "Couldn't create the context");
     state = GLCONTEXT_STATE_ERROR;
     return;
   }
@@ -496,7 +527,7 @@ WebGLRenderingContext::WebGLRenderingContext(bool createWebGL2Context, const std
   lastEGLMessage.clear();
   surface = eglCreatePbufferSurface(display, config, surfaceAttribs);
   if (surface == EGL_NO_SURFACE) {
-    errorMessage = EGLFailure("Error creating EGL surface");
+    errorMessage = EGLFailure("eglCreatePbufferSurface", "Couldn't create the surface");
     eglDestroyContext(display, context);
     state = GLCONTEXT_STATE_ERROR;
     return;
@@ -505,7 +536,7 @@ WebGLRenderingContext::WebGLRenderingContext(bool createWebGL2Context, const std
   // Set active
   lastEGLMessage.clear();
   if (!eglMakeCurrent(display, surface, surface, context)) {
-    errorMessage = EGLFailure("Error making context current");
+    errorMessage = EGLFailure("eglMakeCurrent", "Couldn't make the context current");
     eglDestroySurface(display, surface);
     eglDestroyContext(display, context);
     state = GLCONTEXT_STATE_ERROR;
@@ -764,12 +795,11 @@ GL_METHOD(New) {
   WebGLRenderingContext *instance = new WebGLRenderingContext(createWebGL2Context, backend);
 
   if (instance->state != GLCONTEXT_STATE_OK) {
-    std::string error = "Error creating WebGLContext";
-    if (!instance->errorMessage.empty()) {
-      error += ": " + instance->errorMessage;
-    }
+    // The JavaScript lists the message under the backend, so it's only the reason.
+    std::string message =
+        instance->errorMessage.empty() ? "Couldn't create the context" : instance->errorMessage;
     delete instance;
-    return Nan::ThrowError(error.c_str());
+    return Nan::ThrowError(message.c_str());
   }
 
   instance->Wrap(info.This());
