@@ -20,12 +20,15 @@ NAN_METHOD(ShowLog) { AngleLog::Show(*Nan::Utf8String(info[0])); }
 
 #define JS_CONSTANT(x, v) Nan::SetPrototypeTemplate(webgl_template, #x, Nan::New<v8::Integer>(v))
 
-#define JS_GL_CONSTANT(name) JS_CONSTANT(name, GL_##name)
+// The GL_ macros turn the name into a string themselves. Passing it on to JS_CONSTANT or JS_SET_CONSTANT would expand a name that's also a macro before turning it into a string, as with windows.h's WAIT_FAILED, which became a property named ((DWORD)0xFFFFFFFF).
+#define JS_GL_CONSTANT(name)                                                                       \
+  Nan::SetPrototypeTemplate(webgl_template, #name, Nan::New<v8::Integer>(GL_##name))
 
 #define JS_SET_CONSTANT(name, v)                                                                   \
   Nan::Set(target, Nan::New(#name).ToLocalChecked(), Nan::New(v))
 
-#define JS_SET_GL_CONSTANT(name) JS_SET_CONSTANT(name, GL_##name)
+#define JS_SET_GL_CONSTANT(name)                                                                   \
+  Nan::Set(target, Nan::New(#name).ToLocalChecked(), Nan::New(GL_##name))
 
 NAN_MODULE_INIT(Init) {
   v8::Local<v8::FunctionTemplate> webgl_template =
