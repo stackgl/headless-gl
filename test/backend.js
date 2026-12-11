@@ -111,7 +111,8 @@ tape('backend: a backend that can\'t work here is a creation failure', function 
   } catch (error) {
     t.equal(error.code, 'HEADLESS_GL_CONTEXT_CREATION_FAILED', 'createGL throws a creation error')
     t.ok(error.message.startsWith(`Couldn't create a WebGL context: the ${UNAVAILABLE} backend isn't available on ${process.platform}.`), `which names the backend: ${error.message}`)
-    t.ok(/This build supports auto, .+, and \w+\.$/.test(error.message), 'and lists the backends this build supports')
+    // Windows builds support only auto and d3d11, a list of two, with no commas.
+    t.ok(/This build supports auto(, .+,)? and \w+\.$/.test(error.message), 'and lists the backends this build supports')
   }
 
   const canvas = createCanvas(1, 1, { backend: UNAVAILABLE })
