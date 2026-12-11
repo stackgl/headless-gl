@@ -1,6 +1,6 @@
-# Khronos's WebGL 2 conformance tests, which gl doesn't pass yet, so this job is separate from ci.yml and not required.
-# test/webgl2-conformance/expectations/linux.json names each case expected not to pass, and the job fails only when a case it doesn't name stops passing. The step summary lists regressions, cases that now pass, and cases that fail differently.
-# It runs on Linux with SwiftShader, which gives the same results on any machine, unlike GitHub's macOS runners, whose renderers differ from a Mac's GPU.
+# Khronos's WebGL 2 conformance tests, which gl doesn't pass yet, so these jobs are separate from ci.yml and not required.
+# Each job runs them on one backend, and test/webgl2-conformance/expectations/<platform>-<backend>.json names each case expected not to pass there. A job fails only when a case its file doesn't name stops passing. The step summary lists regressions, cases that now pass, and cases that fail differently.
+# GitHub's runners render on a GPU only with Metal, on macOS's paravirtual device, so each file describes its runner rather than every machine with that backend.
 name: ci-webgl2
 on:
   push:
@@ -10,10 +10,24 @@ on:
   workflow_dispatch:
 jobs:
   webgl2-conformance:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     permissions:
       packages: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # SwiftShader, with no X server.
+          - { os: ubuntu-24.04, backend: swiftshader }
+          # Direct3D 11, on WARP, Microsoft's software renderer, since Windows runners have no GPU.
+          - { os: windows-2025, backend: d3d11 }
+          # Metal, on the runner's paravirtual GPU.
+          - { os: macos-15, backend: metal }
+          # OpenGL, on Apple's software renderer, since GitHub's Intel Macs have no Metal.
+          # It's slow enough that GLSL ES cases such as biConstants can go 10 seconds, the usual timeout, before their first result, and read-pixels-test draws for minutes without printing one.
+          # The runner kills a case after twice the timeout and 30 seconds more without a result, which is 270 seconds here.
+          - { os: macos-15-intel, backend: opengl, timeout: 120000 }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -25,11 +39,11 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - run: npm run rebuild
-      - run: npm run test:webgl2 -- --out webgl2-conformance-results
+      - run: npm run test:webgl2 -- --out webgl2-conformance-results --timeout ${{ matrix.timeout || 10000 }}
         env:
-          HEADLESS_GL_BACKEND: swiftshader
+          HEADLESS_GL_BACKEND: ${{ matrix.backend }}
       - if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: webgl2-conformance-results
+          name: webgl2-conformance-results-${{ matrix.os }}-${{ matrix.backend }}
           path: webgl2-conformance-results

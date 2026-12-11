@@ -9,7 +9,7 @@
 // node test/webgl2-conformance/run.js [options] [case name prefix ...]
 //   --jobs <n>             How many cases to run at once. By default, the number of CPUs.
 //   --timeout <ms>         How long a case can go without a result before it times out. 10000 by default.
-//   --expectations <file>  By default, expectations/<platform>.json, if it exists.
+//   --expectations <file>  By default, expectations/<platform>-<backend>.json, if it exists, for the backend the cases use.
 //   --update               Rewrites the expectations file with the results of the cases that ran.
 //   --browser              Also runs the cases that need a browser.
 //   --out <dir>            Writes results.json, and the TAP and stderr of each case that didn't pass, to dir.
@@ -19,6 +19,7 @@ const os = require('os')
 const path = require('path')
 const { spawn } = require('child_process')
 const { cases } = require('@stackgl/gl-conformance/webgl2')
+const { requestedBackend, backendsToTry } = require('../../src/javascript/backend')
 
 const CLI = require.resolve('@stackgl/gl-conformance/webgl2-cli.js')
 const ENVIRONMENT = path.join(__dirname, 'environment.js')
@@ -31,10 +32,19 @@ function usage (message) {
   process.exit(2)
 }
 
+// The backend the cases use: the one HEADLESS_GL_BACKEND names, or for 'auto', the first that 'auto' tries here, such as SwiftShader on Linux without DISPLAY. Each backend passes different cases, so each has its own expectations.
+let backend
+try {
+  const backends = backendsToTry(requestedBackend())
+  backend = (backends.find(({ reason }) => !reason) || backends[0]).backend
+} catch (error) {
+  usage(error.message)
+}
+
 const options = {
   jobs: os.availableParallelism(),
   timeout: 10000,
-  expectations: path.join(__dirname, 'expectations', process.platform + '.json'),
+  expectations: path.join(__dirname, 'expectations', `${process.platform}-${backend}.json`),
   update: false,
   browser: false,
   out: null,
@@ -237,7 +247,7 @@ function summarize (seconds) {
 
   if (process.env.GITHUB_STEP_SUMMARY) {
     const markdown = [
-      `### WebGL 2 conformance on ${process.platform}`,
+      `### WebGL 2 conformance on ${process.platform}, with ${backend}`,
       '',
       '| Result | Cases |',
       '|---|---|',

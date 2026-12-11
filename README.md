@@ -13,7 +13,7 @@
 
 It aspires to fully conform to the [WebGL 1.0.3 specification](https://www.khronos.org/registry/webgl/specs/1.0.3/). Of the 636 tests in the [WebGL 1.0.3 conformance suite](https://www.khronos.org/registry/webgl/conformance-suites/1.0.3/webgl-conformance-tests.html) that can run outside a browser, it runs 633, and they all pass on every backend our CI tests: Metal and OpenGL on macOS, OpenGL and SwiftShader on Linux, and Direct3D 11 on Windows. One more is skipped with Direct3D 11, and one with Apple's software OpenGL renderer. The other three need a browser's compositing or the browser's own context classes. The suite's remaining 42 tests need a browser, for example for image and video elements, workers or a page to show the canvas on.
 
-Every WebGL2 method is implemented, and Khronos's [WebGL 2 conformance tests](https://registry.khronos.org/webgl/sdk/tests/webgl-conformance-tests.html) run in CI, but not all of them pass yet. [`test/webgl2-conformance/expectations/linux.json`](test/webgl2-conformance/expectations/linux.json) lists the ones that don't.
+Every WebGL2 method is implemented, and Khronos's [WebGL 2 conformance tests](https://registry.khronos.org/webgl/sdk/tests/webgl-conformance-tests.html) run in CI, but not all of them pass yet. The files in [`test/webgl2-conformance/expectations`](test/webgl2-conformance/expectations) list the ones that don't, for each backend that CI runs them on.
 
 ## Install
 Installing `headless-gl` on a supported platform is a snap using one of the prebuilt binaries. Using [npm](https://www.npmjs.com/), run the command
@@ -260,7 +260,7 @@ To create a WebGL2 context, set the `contextType` property to `'webgl2'` in the 
 const gl = createGL(width, height, {}, { contextType: 'webgl2' })
 ```
 
-Every WebGL2 method is implemented, and Khronos's [WebGL 2 conformance tests](https://registry.khronos.org/webgl/sdk/tests/webgl-conformance-tests.html) run in CI, but not all of them pass yet. [`test/webgl2-conformance/expectations/linux.json`](test/webgl2-conformance/expectations/linux.json) lists the ones that don't.
+Every WebGL2 method is implemented, and Khronos's [WebGL 2 conformance tests](https://registry.khronos.org/webgl/sdk/tests/webgl-conformance-tests.html) run in CI, but not all of them pass yet. The files in [`test/webgl2-conformance/expectations`](test/webgl2-conformance/expectations) list the ones that don't, for each backend that CI runs them on.
 
 Unlike in browsers, query results and sync objects are ready as soon as the GPU finishes, which can be before control returns to the event loop, and `clientWaitSync` can wait for up to `MAX_CLIENT_WAIT_TIMEOUT_WEBGL` nanoseconds, which is `Number.MAX_SAFE_INTEGER`. Code that waits the way browsers require, by checking again in a later callback, works the same.
 
@@ -337,7 +337,7 @@ It hasn't been tested with NVIDIA's driver.
 * **No image export.** Canvases have no `toDataURL` or `toBlob`. Read the pixels and encode them, as [Canvases](#canvases) shows.
 * **No `<img>` or `<video>` elements.** Texture uploads take pixel data, as the [FAQ](#how-are-img-and-video-elements-implemented) describes.
 * **One thread per process.** `gl` works only in the first thread that loads it.
-* **WebGL2 conformance.** Some of Khronos's [WebGL 2 conformance tests](https://registry.khronos.org/webgl/sdk/tests/webgl-conformance-tests.html) don't pass yet. [`test/webgl2-conformance/expectations/linux.json`](test/webgl2-conformance/expectations/linux.json) lists them.
+* **WebGL2 conformance.** Some of Khronos's [WebGL 2 conformance tests](https://registry.khronos.org/webgl/sdk/tests/webgl-conformance-tests.html) don't pass yet. The files in [`test/webgl2-conformance/expectations`](test/webgl2-conformance/expectations) list them, for each backend that CI runs them on.
 
 ## System dependencies
 
@@ -500,7 +500,7 @@ After you have your [system dependencies installed](#system-dependencies), do th
 Once this is done, you should be good to go! A few more things:
 
 * To run the test cases, use the command `npm test`, or execute specific tests by just running them using `node`.
-* To run Khronos's WebGL 2 conformance tests, use `npm run test:webgl2`. To run only some, add the starts of their names, as in `npm run test:webgl2 -- conformance2_attribs`. They aren't part of `npm test`, since gl doesn't pass them all yet. Instead, a run fails only when a test stops passing that `test/webgl2-conformance/expectations/<platform>.json` doesn't list. After fixing a test, run `npm run test:webgl2 -- --update` to take it off the list. The list also gives the reason for each test that fails because headless-gl differs from browsers on purpose, as with antialiasing, and a run counts those apart from the failures. Tests that need a browser feature Node doesn't have, such as image elements or video, only run with `--browser`. `test/webgl2-conformance/run.js` describes the other options.
+* To run Khronos's WebGL 2 conformance tests, use `npm run test:webgl2`. To run only some, add the starts of their names, as in `npm run test:webgl2 -- conformance2_attribs`. They aren't part of `npm test`, since gl doesn't pass them all yet. Instead, a run fails only when a test stops passing that `test/webgl2-conformance/expectations/<platform>-<backend>.json` doesn't list for the backend it uses, which is the one `HEADLESS_GL_BACKEND` names, or the first that `'auto'` tries. After fixing a test, run `npm run test:webgl2 -- --update` to take it off the list. The list also gives the reason for each test that fails because headless-gl differs from browsers on purpose, as with antialiasing, and a run counts those apart from the failures. Tests that need a browser feature Node doesn't have, such as image elements or video, only run with `--browser`. `test/webgl2-conformance/run.js` describes the other options.
 * On a Unix-like platform, you can do incremental rebuilds by going into the `build/` directory and running `make`. This is **way faster** than running `npm run rebuild` each time you make a change.
 * `webgl.d.ts` holds WebGL declarations copied from TypeScript's DOM types. After updating the `typescript` dev dependency, run `node scripts/webgl-types.js` to copy them again.
 * When you replace the ANGLE libraries in `deps/`, run `node scripts/angle-assets.js <release tag> <folder>` with a new release tag, and commit the updated `src/angle.json` with the libraries. When the change reaches master, the ANGLE release workflow creates that release for source builds to download from.

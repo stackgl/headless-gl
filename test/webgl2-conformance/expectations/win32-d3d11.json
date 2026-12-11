@@ -1,0 +1,43 @@
+{
+  "conformance2_context_context-attributes-depth-stencil-antialias-obeyed": {
+    "status": "fail",
+    "difference": "headless-gl doesn't antialias, so the antialias context attribute is always false."
+  },
+  "conformance2_extensions_webgl-multi-draw-instanced-base-vertex-base-instance": {
+    "status": "fail",
+    "difference": "Nothing composites the drawing buffer in Node, so with preserveDrawingBuffer false it isn't cleared after compositing, as the test's last checks expect. The multi-draw checks pass."
+  },
+  "conformance2_glsl3_texture-bias": "fail",
+  "conformance2_glsl3_tricky-loop-conditions": "fail",
+  "conformance2_query_occlusion-query": {
+    "status": "fail",
+    "difference": "Query results are available as soon as the GPU has them, even in the task that ended the query, where browsers wait until control returns to the event loop. The README's WebGL2 section explains why."
+  },
+  "conformance2_rendering_blitframebuffer-filter-srgb": "fail",
+  "conformance2_rendering_blitframebuffer-resolve-to-back-buffer": {
+    "status": "fail",
+    "difference": "headless-gl doesn't antialias, so the antialias context attribute is always false."
+  },
+  "conformance2_rendering_framebuffer-mismatched-attachment-targets": "fail",
+  "conformance2_rendering_framebuffer-render-to-layer-angle-issue": "fail",
+  "conformance2_sync_sync-webgl-specific": {
+    "status": "fail",
+    "difference": "MAX_CLIENT_WAIT_TIMEOUT_WEBGL is Number.MAX_SAFE_INTEGER nanoseconds, so clientWaitSync can block as long as it's asked to, where browsers allow at most 1 second, and this test waits for the maximum."
+  },
+  "conformance2_textures_misc_copy-texture-image": "fail",
+  "conformance2_textures_misc_immutable-tex-render-feedback": "fail",
+  "conformance2_transform_feedback_transform_feedback": {
+    "status": "fail",
+    "difference": "Query results are available as soon as the GPU has them, even in the task that ended the query, where browsers wait until control returns to the event loop. The README's WebGL2 section explains why."
+  },
+  "conformance_context_context-attributes-alpha-depth-stencil-antialias": {
+    "status": "fail",
+    "difference": "headless-gl doesn't antialias, so the antialias context attribute is always false."
+  },
+  "conformance_extensions_webgl-multi-draw": {
+    "status": "fail",
+    "difference": "Nothing composites the drawing buffer in Node, so with preserveDrawingBuffer false it isn't cleared after compositing, as the test's last checks expect. The multi-draw checks pass."
+  },
+  "conformance_glsl_misc_shader-with-double-underscore": "fail",
+  "conformance_more_conformance_quickCheckAPI-S_V": "fail"
+}
