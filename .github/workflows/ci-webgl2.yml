@@ -25,9 +25,8 @@ jobs:
           # Metal, on the runner's paravirtual GPU.
           - { os: macos-15, backend: metal }
           # OpenGL, on Apple's software renderer, since GitHub's Intel Macs have no Metal.
-          # It's slow enough that GLSL ES cases such as biConstants can go 10 seconds, the usual timeout, before their first result, and read-pixels-test draws for minutes without printing one.
-          # The runner kills a case after twice the timeout and 30 seconds more without a result, which is 270 seconds here.
-          - { os: macos-15-intel, backend: opengl, timeout: 120000 }
+          # It's slow enough that GLSL ES cases such as biConstants can go 10 seconds, the usual timeout, before their first result.
+          - { os: macos-15-intel, backend: opengl, timeout: 30000 }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

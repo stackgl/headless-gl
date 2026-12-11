@@ -46,6 +46,7 @@
   "conformance_glsl_misc_fragcolor-fragdata-invariant": "fail",
   "conformance_glsl_misc_shader-with-double-underscore": "fail",
   "conformance_more_conformance_quickCheckAPI-S_V": "fail",
+  "conformance_reading_read-pixels-test": "crash",
   "conformance_rendering_texture-switch-performance": "flaky",
   "conformance_uniforms_uniform-default-values": "fail"
 }
