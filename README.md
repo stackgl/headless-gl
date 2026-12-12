@@ -336,7 +336,7 @@ It hasn't been tested with NVIDIA's driver.
 * **No antialiasing.** The `antialias` attribute is ignored. In WebGL2, you can draw into a multisampled renderbuffer and resolve it into the drawing buffer with `blitFramebuffer`. The renderbuffer's format has to match the drawing buffer's: `RGBA8`, or `RGB8` with `alpha: false`.
 * **No image export.** Canvases have no `toDataURL` or `toBlob`. Read the pixels and encode them, as [Canvases](#canvases) shows.
 * **No `<img>` or `<video>` elements.** Texture uploads take pixel data, as the [FAQ](#how-are-img-and-video-elements-implemented) describes.
-* **One thread per process.** `gl` works only in the first thread that loads it.
+* **One thread per process.** `gl` works only in the first thread that loads it, the main thread or a worker. Another thread that loads it gets the error `Module did not self-register`, even after the first one has ended. To render in parallel, use child processes.
 * **WebGL2 conformance.** Some of Khronos's [WebGL 2 conformance tests](https://registry.khronos.org/webgl/sdk/tests/webgl-conformance-tests.html) don't pass yet. The files in [`test/webgl2-conformance/expectations`](test/webgl2-conformance/expectations) list them, for each backend that CI runs them on.
 
 ## System dependencies
@@ -409,6 +409,24 @@ Yes, with a bundler that follows the `browser` field of `package.json`, such as 
 In a browser, `createGL` creates a canvas, or an `OffscreenCanvas` in a worker, and calls its `getContext`, and throws the same errors as in Node. The reason in the error message comes from the browser, which often gives little or no detail.
 
 `createCanvas` returns the same kind of canvas without a context, and `WebGLContextEvent` is the browser's. These are the browser's own canvases, not `HeadlessCanvas`es, which the browser build doesn't have. So they have the browser's image exports, such as `toDataURL`, and no `[Symbol.dispose]`. Their sizes follow the browser's rules, so an invalid size becomes 0 on a `<canvas>`.
+
+### Does headless-gl work in Electron?
+
+Yes, in Electron's main process, a [utility process](https://www.electronjs.org/docs/latest/api/utility-process), or a process that `child_process.fork` starts. Renderer processes have Chromium's own WebGL, so they don't need it.
+
+headless-gl's calls are synchronous, so heavy rendering in the main process blocks its event loop, and with it the app's windows and IPC. A utility process, which `utilityProcess.fork` starts, keeps that work out of the main process. As in Node, headless-gl works in only one thread of each process, as [Limitations](#limitations) says.
+
+The prebuilt binaries are built for Node.js, so in Electron, build headless-gl against Electron's headers after installing it:
+
+```
+npx @electron/rebuild -f -w gl
+```
+
+That needs the tools for building from source that [System dependencies](#system-dependencies) lists. On Linux, building against Electron 45's headers needs GCC 13 or later: GCC 12, which Debian 12 has, fails to compile V8's headers, as it would for any add-on.
+
+On macOS, Electron prints a warning that the class `ANGLESwapCGLLayer` is implemented in both Electron and headless-gl's `libGLESv2.dylib`, since each includes ANGLE. ANGLE uses that class to draw to windows, which headless-gl doesn't do, so the warning is harmless.
+
+The [`ci-electron` workflow](https://github.com/stackgl/headless-gl/blob/master/.github/workflows/ci-electron.yml) builds headless-gl against Electron 45 and runs its tests in Electron on Linux, macOS, and Windows.
 
 ### How are `<img>` and `<video>` elements implemented?
 
