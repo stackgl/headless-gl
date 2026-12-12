@@ -1,6 +1,6 @@
 {
   "name": "gl",
-  "version": "10.0.0-rc.1",
+  "version": "10.0.0-rc.2",
   "description": "Creates a WebGL context without a window",
   "main": "index.js",
   "browser": "src/javascript/browser-index.js",
