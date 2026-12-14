@@ -628,6 +628,7 @@ WebGLRenderingContext::WebGLRenderingContext(bool createWebGL2Context, const std
     webGLToANGLEExtensions.insert(
         {"EXT_color_buffer_half_float", {"GL_EXT_color_buffer_half_float"}});
     webGLToANGLEExtensions.insert({"WEBGL_multi_draw", {"GL_ANGLE_multi_draw"}});
+    webGLToANGLEExtensions.insert({"WEBGL_clip_cull_distance", {"GL_ANGLE_clip_cull_distance"}});
   } else {
     // ANGLE only makes 16-bit float color buffers renderable on WebGL1 with its OES_texture_half_float too. The JavaScript still rejects half-float textures until WebGL's OES_texture_half_float is enabled.
     webGLToANGLEExtensions.insert(
@@ -2425,6 +2426,14 @@ GL_METHOD(GetParameter) {
     return;
 
   case GL_BLEND:
+  case GL_CLIP_DISTANCE0_EXT:
+  case GL_CLIP_DISTANCE1_EXT:
+  case GL_CLIP_DISTANCE2_EXT:
+  case GL_CLIP_DISTANCE3_EXT:
+  case GL_CLIP_DISTANCE4_EXT:
+  case GL_CLIP_DISTANCE5_EXT:
+  case GL_CLIP_DISTANCE6_EXT:
+  case GL_CLIP_DISTANCE7_EXT:
   case GL_CULL_FACE:
   case GL_DEPTH_CLAMP_EXT:
   case GL_DEPTH_TEST:

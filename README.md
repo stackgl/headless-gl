@@ -481,6 +481,7 @@ Supported extensions by WebGL version. "Built in" means WebGL2 has the feature i
 | [`EXT_color_buffer_float`](https://www.khronos.org/registry/webgl/extensions/EXT_color_buffer_float/) | No | Yes |
 | [`WEBGL_provoking_vertex`](https://www.khronos.org/registry/webgl/extensions/WEBGL_provoking_vertex/) | No | Yes³ |
 | [`OES_draw_buffers_indexed`](https://www.khronos.org/registry/webgl/extensions/OES_draw_buffers_indexed/) | No | Yes |
+| [`WEBGL_clip_cull_distance`](https://www.khronos.org/registry/webgl/extensions/WEBGL_clip_cull_distance/) | No | Yes²,⁴ |
 | [`WEBGL_color_buffer_float`](https://www.khronos.org/registry/webgl/extensions/WEBGL_color_buffer_float/) | Yes | Use `EXT_color_buffer_float` |
 | [`ANGLE_instanced_arrays`](https://www.khronos.org/registry/webgl/extensions/ANGLE_instanced_arrays/) | Yes | Built in |
 | [`EXT_blend_minmax`](https://www.khronos.org/registry/webgl/extensions/EXT_blend_minmax/) | Yes | Built in |
@@ -502,6 +503,8 @@ Supported extensions by WebGL version. "Built in" means WebGL2 has the feature i
 ² Not with `'opengles'` on Mesa 22.3, as on Debian 12.
 
 ³ Not with SwiftShader or `'opengles'`.
+
+⁴ With Mesa's llvmpipe, through `'opengl'` or `'opengles'`, disabling a clip distance doesn't stop a shader that writes it from clipping. That's a bug in Mesa, which happens without headless-gl too.
 
 Float textures are built into WebGL2, but rendering to them still needs `EXT_color_buffer_float`, or `EXT_color_buffer_half_float` for 16-bit float textures.
 

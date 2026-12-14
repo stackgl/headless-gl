@@ -70,6 +70,10 @@ provokingVertex?.provokingVertexWEBGL(provokingVertex.FIRST_VERTEX_CONVENTION_WE
 gl2.getExtension('OES_draw_buffers_indexed')?.colorMaskiOES(1, true, false, true, false)
 const clipControl = gl.getExtension('EXT_clip_control')
 clipControl?.clipControlEXT(clipControl.UPPER_LEFT_EXT, clipControl.ZERO_TO_ONE_EXT)
+const clipCullDistance = gl2.getExtension('WEBGL_clip_cull_distance')
+if (clipCullDistance) {
+  gl2.enable(clipCullDistance.CLIP_DISTANCE0_WEBGL)
+}
 const texture3D: number = WebGL2RenderingContext.TEXTURE_3D
 const textureCube: number = WebGLRenderingContext.TEXTURE_CUBE_MAP
 // @ts-expect-error The classes have the constants but not the methods.

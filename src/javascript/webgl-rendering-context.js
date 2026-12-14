@@ -65,6 +65,7 @@ const { getWebGLProvokingVertex } = require('./extensions/webgl-provoking-vertex
 const { getOESDrawBuffersIndexed } = require('./extensions/oes-draw-buffers-indexed')
 const { getWebGLMultiDraw } = require('./extensions/webgl-multi-draw')
 const { getEXTClipControl } = require('./extensions/ext-clip-control')
+const { getWebGLClipCullDistance } = require('./extensions/webgl-clip-cull-distance')
 const { WebGLLoseContext } = require('./extensions/webgl-lose-context')
 const { LostContext } = require('./lost-context')
 
@@ -198,7 +199,8 @@ const availableExtensions = {
   webgl_provoking_vertex: getWebGLProvokingVertex,
   oes_draw_buffers_indexed: getOESDrawBuffersIndexed,
   webgl_multi_draw: getWebGLMultiDraw,
-  ext_clip_control: getEXTClipControl
+  ext_clip_control: getEXTClipControl,
+  webgl_clip_cull_distance: getWebGLClipCullDistance
 }
 
 // The most bytes a buffer can hold, as in Chrome, which bufferData sets INVALID_OPERATION for more than: the largest size a GLint holds, so that getBufferParameter's BUFFER_SIZE gives every buffer's size, and the native side can take sizes as 32-bit ints.
