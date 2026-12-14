@@ -473,6 +473,10 @@ Supported extensions by WebGL version. "Built in" means WebGL2 has the feature i
 | [`EXT_texture_filter_anisotropic`](https://www.khronos.org/registry/webgl/extensions/EXT_texture_filter_anisotropic/) | Yes | Yes |
 | [`EXT_texture_mirror_clamp_to_edge`](https://www.khronos.org/registry/webgl/extensions/EXT_texture_mirror_clamp_to_edge/) | Yes² | Yes² |
 | [`OES_texture_float_linear`](https://www.khronos.org/registry/webgl/extensions/OES_texture_float_linear/) | Yes | Yes |
+| [`WEBGL_compressed_texture_astc`](https://www.khronos.org/registry/webgl/extensions/WEBGL_compressed_texture_astc/) | Yes⁵ | Yes⁵ |
+| [`WEBGL_compressed_texture_etc`](https://www.khronos.org/registry/webgl/extensions/WEBGL_compressed_texture_etc/) | Yes⁵ | Yes⁵ |
+| [`WEBGL_compressed_texture_etc1`](https://www.khronos.org/registry/webgl/extensions/WEBGL_compressed_texture_etc1/) | Yes⁵ | Yes⁵ |
+| [`WEBGL_compressed_texture_pvrtc`](https://www.khronos.org/registry/webgl/extensions/WEBGL_compressed_texture_pvrtc/) | Yes⁶ | Yes⁶ |
 | [`WEBGL_compressed_texture_s3tc`](https://www.khronos.org/registry/webgl/extensions/WEBGL_compressed_texture_s3tc/) | Yes | Yes |
 | [`WEBGL_compressed_texture_s3tc_srgb`](https://www.khronos.org/registry/webgl/extensions/WEBGL_compressed_texture_s3tc_srgb/) | Yes | Yes |
 | [`WEBGL_debug_renderer_info`](https://www.khronos.org/registry/webgl/extensions/WEBGL_debug_renderer_info/) | Yes | Yes |
@@ -505,6 +509,10 @@ Supported extensions by WebGL version. "Built in" means WebGL2 has the feature i
 ³ Not with SwiftShader or `'opengles'`.
 
 ⁴ With Mesa's llvmpipe, through `'opengl'` or `'opengles'`, disabling a clip distance doesn't stop a shader that writes it from clipping. That's a bug in Mesa, which happens without headless-gl too.
+
+⁵ Only where the GPU, or SwiftShader, decodes the format itself, as in browsers: with Metal on Apple silicon, SwiftShader, and `'opengles'` on Mesa's llvmpipe, but not with `'opengl'`. ASTC's `getSupportedProfiles()` includes `'hdr'` only with Metal.
+
+⁶ Only with Metal on Apple silicon, whose GPU decodes PVRTC.
 
 Float textures are built into WebGL2, but rendering to them still needs `EXT_color_buffer_float`, or `EXT_color_buffer_half_float` for 16-bit float textures.
 

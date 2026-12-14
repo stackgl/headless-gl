@@ -621,6 +621,15 @@ WebGLRenderingContext::WebGLRenderingContext(bool createWebGL2Context, const std
   webGLToANGLEExtensions.insert(
       {"EXT_texture_compression_bptc", {"GL_EXT_texture_compression_bptc"}});
   webGLToANGLEExtensions.insert({"EXT_clip_control", {"GL_EXT_clip_control"}});
+  // ANGLE offers these compressed formats only where the GPU, or SwiftShader, decodes them itself, as browsers do.
+  webGLToANGLEExtensions.insert(
+      {"WEBGL_compressed_texture_astc", {"GL_KHR_texture_compression_astc_ldr"}});
+  webGLToANGLEExtensions.insert(
+      {"WEBGL_compressed_texture_etc", {"GL_ANGLE_compressed_texture_etc"}});
+  webGLToANGLEExtensions.insert(
+      {"WEBGL_compressed_texture_etc1", {"GL_OES_compressed_ETC1_RGB8_texture"}});
+  webGLToANGLEExtensions.insert(
+      {"WEBGL_compressed_texture_pvrtc", {"GL_IMG_texture_compression_pvrtc"}});
   if (createWebGL2Context) {
     webGLToANGLEExtensions.insert({"EXT_color_buffer_float", {"GL_EXT_color_buffer_float"}});
     webGLToANGLEExtensions.insert({"WEBGL_provoking_vertex", {"GL_ANGLE_provoking_vertex"}});
@@ -659,6 +668,10 @@ WebGLRenderingContext::WebGLRenderingContext(bool createWebGL2Context, const std
     webGLToANGLEExtensions.insert(
         {"WEBGL_depth_texture", {"GL_ANGLE_depth_texture", "GL_OES_packed_depth_stencil"}});
   }
+
+  // ASTC's HDR profile, where ANGLE has it, which getSupportedProfiles then lists, as in Chrome.
+  webGLToOptionalANGLEExtensions.insert(
+      {"WEBGL_compressed_texture_astc", {"GL_KHR_texture_compression_astc_hdr"}});
 
   // The float color buffer extensions also enable EXT_float_blend where ANGLE supports it, as the EXT_float_blend spec requires.
   if (createWebGL2Context) {
@@ -3081,6 +3094,13 @@ GL_METHOD(MultiDrawElementsInstancedANGLE) {
 GL_METHOD(ClipControlEXT) {
   GL_BOILERPLATE;
   glClipControlEXT(Nan::To<int32_t>(info[0]).ToChecked(), Nan::To<int32_t>(info[1]).ToChecked());
+}
+
+// Whether this context has an ANGLE extension enabled, such as an optional one that enabling a WebGL extension asked for.
+GL_METHOD(IsANGLEExtensionEnabled) {
+  GL_BOILERPLATE;
+  Nan::Utf8String name(info[0]);
+  info.GetReturnValue().Set(Nan::New<v8::Boolean>(inst->enabledExtensions.count(*name) != 0));
 }
 
 GL_METHOD(IsVertexArrayOES) {
