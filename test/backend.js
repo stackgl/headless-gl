@@ -325,3 +325,13 @@ tape('backend: two backends in one process', function (t) {
   destroy(b)
   t.end()
 })
+
+// The d3d11 display is set up once per process, for its first d3d11 context, so this runs in a process of its own. On a machine without a GPU, such as GitHub's runners, d3d11 renders with WARP anyway, so there it shows that ANGLE takes the attribute.
+tape('backend: HEADLESS_GL_FORCE_WARP=1 makes d3d11 render with WARP', { skip: process.platform !== 'win32' }, function (t) {
+  const env = Object.assign({}, process.env, { HEADLESS_GL_FORCE_WARP: '1' })
+  const script = 'const gl = require(process.argv[1])(1, 1, {}, { backend: "d3d11" }); gl.clearColor(0, 1, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); const pixel = new Uint8Array(4); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); process.stdout.write(gl.getParameter(gl.getExtension("WEBGL_debug_renderer_info").UNMASKED_RENDERER_WEBGL) + "\\n" + pixel.join())'
+  const [name, pixel] = execFileSync(process.execPath, ['-e', script, path.join(__dirname, '..')], { env, encoding: 'utf8' }).split('\n')
+  t.match(name, /Microsoft Basic Render Driver/, name)
+  t.equal(pixel, '0,255,0,255', 'and draws')
+  t.end()
+})

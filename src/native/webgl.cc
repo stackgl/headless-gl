@@ -286,6 +286,16 @@ static bool GetBackendDisplayAttributes(const std::string &backend,
     attributes = {EGL_PLATFORM_ANGLE_TYPE_ANGLE, EGL_PLATFORM_ANGLE_TYPE_METAL_ANGLE};
   } else if (backend == "d3d11") {
     attributes = {EGL_PLATFORM_ANGLE_TYPE_ANGLE, EGL_PLATFORM_ANGLE_TYPE_D3D11_ANGLE};
+#ifdef _WIN32
+    // HEADLESS_GL_FORCE_WARP=1 makes it render with WARP, Windows's CPU renderer, even on a machine with a GPU, whose adapter ANGLE otherwise asks Direct3D for. It's read when the process sets up its d3d11 display, for its first d3d11 context.
+    // GetEnvironmentVariable sees what process.env sets, which getenv doesn't on Windows. It returns 1 only for a one-character value.
+    char forceWarp[2];
+    if (GetEnvironmentVariableA("HEADLESS_GL_FORCE_WARP", forceWarp, sizeof(forceWarp)) == 1 &&
+        forceWarp[0] == '1') {
+      attributes.insert(attributes.end(), {EGL_PLATFORM_ANGLE_DEVICE_TYPE_ANGLE,
+                                           EGL_PLATFORM_ANGLE_DEVICE_TYPE_D3D_WARP_ANGLE});
+    }
+#endif
   } else if (backend == "opengles") {
     // ANGLE's OpenGL ES backend on the system's EGL, on Mesa's surfaceless platform, so it needs no window system. Mesa renders on a GPU it drives when the process can open its render node, and otherwise on the CPU with llvmpipe.
     attributes = {EGL_PLATFORM_ANGLE_TYPE_ANGLE,
