@@ -71,6 +71,7 @@ const { getWebGLCompressedTextureETC } = require('./extensions/webgl-compressed-
 const { getWebGLCompressedTextureETC1 } = require('./extensions/webgl-compressed-texture-etc1')
 const { getWebGLCompressedTexturePVRTC } = require('./extensions/webgl-compressed-texture-pvrtc')
 const { getEXTTextureNorm16 } = require('./extensions/ext-texture-norm16')
+const { getKHRParallelShaderCompile, COMPLETION_STATUS_KHR } = require('./extensions/khr-parallel-shader-compile')
 const { WebGLLoseContext } = require('./extensions/webgl-lose-context')
 const { LostContext } = require('./lost-context')
 
@@ -141,7 +142,7 @@ const DEFAULT_COLOR_ATTACHMENTS = [gl.COLOR_ATTACHMENT0]
 // OpenGL ES enums that WebGL leaves out, which ANGLE's WebGL compatibility mode still takes, so they're rejected with INVALID_ENUM here.
 // WebGL2 keeps primitive restart on with a fixed index, so it isn't a capability that can be turned off.
 const PRIMITIVE_RESTART_FIXED_INDEX = 0x8D69
-// State that WebGL has no use for: there are no shader or program binaries, compressed formats are a list, and extensions come from getSupportedExtensions.
+// State that WebGL has no use for: there are no shader or program binaries, compressed formats are a list, extensions come from getSupportedExtensions, and KHR_parallel_shader_compile leaves out the number of threads.
 const OMITTED_PARAMETERS = new Set([
   0x1F03, // EXTENSIONS
   0x86A2, // NUM_COMPRESSED_TEXTURE_FORMATS
@@ -150,6 +151,7 @@ const OMITTED_PARAMETERS = new Set([
   0x8DF8, // SHADER_BINARY_FORMATS
   0x8DF9, // NUM_SHADER_BINARY_FORMATS
   0x8DFA, // SHADER_COMPILER
+  0x91B0, // MAX_SHADER_COMPILER_THREADS_KHR
   PRIMITIVE_RESTART_FIXED_INDEX
 ])
 // The internal formats WebGL2's getInternalformatParameter takes, as browsers do: OpenGL ES 3.0's sized formats, and the unsized RGB, RGBA, and DEPTH_STENCIL. ANGLE also answers for others, such as 0x6AC0.
@@ -210,7 +212,8 @@ const availableExtensions = {
   webgl_compressed_texture_etc: getWebGLCompressedTextureETC,
   webgl_compressed_texture_etc1: getWebGLCompressedTextureETC1,
   webgl_compressed_texture_pvrtc: getWebGLCompressedTexturePVRTC,
-  ext_texture_norm16: getEXTTextureNorm16
+  ext_texture_norm16: getEXTTextureNorm16,
+  khr_parallel_shader_compile: getKHRParallelShaderCompile
 }
 
 // The most bytes a buffer can hold, as in Chrome, which bufferData sets INVALID_OPERATION for more than: the largest size a GLint holds, so that getBufferParameter's BUFFER_SIZE gives every buffer's size, and the native side can take sizes as 32-bit ints.
@@ -421,10 +424,16 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     return true
   }
 
-  _fixupLink (program) {
-    if (!super.getProgramParameter(program._, this.LINK_STATUS)) {
+  // Reads the results of the program's last link the first time they're needed, since linkProgram doesn't wait for the link, which KHR_parallel_shader_compile lets ANGLE do on another thread.
+  _readLink (program) {
+    if (!program._linkUnread) {
+      return
+    }
+    program._linkUnread = false
+    program._linkStatus = !!super.getProgramParameter(program._, this.LINK_STATUS)
+    if (!program._linkStatus) {
       program._linkInfoLog = super.getProgramInfoLog(program._)
-      return false
+      return
     }
 
     const numUniforms = this.getProgramParameter(program, this.ACTIVE_UNIFORMS)
@@ -434,7 +443,6 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     }
 
     program._linkInfoLog = ''
-    return true
   }
 
   _framebufferOk () {
@@ -1654,15 +1662,7 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     }
     if (this._checkWrapper(shader, WebGLShader) &&
       this._checkShaderSource(shader)) {
-      const prevError = this.getError()
       super.compileShader(shader._ | 0)
-      const error = this.getError()
-      shader._compileStatus = !!super.getShaderParameter(
-        shader._ | 0,
-        this.COMPILE_STATUS)
-      shader._compileInfo = super.getShaderInfoLog(shader._ | 0)
-      this.getError()
-      this.setError(prevError || error)
     }
   }
 
@@ -2335,6 +2335,7 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
       throw new TypeError('getActiveUniformBlockName(WebGLProgram, GLuint)')
     } else if (this._checkWrapper(program, WebGLProgram)) {
       // A program that hasn't linked has no blocks, for which GL would set INVALID_VALUE, but browsers check the link first.
+      this._readLink(program)
       if (!program._linkStatus) {
         this.setError(this.INVALID_OPERATION)
         return null
@@ -2735,6 +2736,7 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
           return program._pendingDelete
 
         case this.LINK_STATUS:
+          this._readLink(program)
           return program._linkStatus
 
         case this.VALIDATE_STATUS:
@@ -2747,6 +2749,11 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
         case this.TRANSFORM_FEEDBACK_BUFFER_MODE:
         case this.TRANSFORM_FEEDBACK_VARYINGS:
           return super.getProgramParameter(program._, pname)
+
+        case COMPLETION_STATUS_KHR:
+          if (this._extensions.khr_parallel_shader_compile) {
+            return !!super.getProgramParameter(program._, pname)
+          }
       }
       this.setError(this.INVALID_ENUM)
     }
@@ -2757,6 +2764,7 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     if (!checkNonNullObject(program)) {
       throw new TypeError('getProgramInfoLog(WebGLProgram)')
     } else if (this._checkWrapper(program, WebGLProgram)) {
+      this._readLink(program)
       return program._linkInfoLog
     }
     return null
@@ -2804,9 +2812,13 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
         case this.DELETE_STATUS:
           return shader._pendingDelete
         case this.COMPILE_STATUS:
-          return shader._compileStatus
+          return !!super.getShaderParameter(shader._ | 0, pname)
         case this.SHADER_TYPE:
           return shader._type
+        case COMPLETION_STATUS_KHR:
+          if (this._extensions.khr_parallel_shader_compile) {
+            return !!super.getShaderParameter(shader._ | 0, pname)
+          }
       }
       this.setError(this.INVALID_ENUM)
     }
@@ -2817,7 +2829,7 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     if (!checkNonNullObject(shader)) {
       throw new TypeError('getShaderInfoLog(WebGLShader)')
     } else if (this._checkWrapper(shader, WebGLShader)) {
-      return shader._compileInfo
+      return super.getShaderInfoLog(shader._ | 0)
     }
     return null
   }
@@ -2985,6 +2997,7 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     }
 
     if (this._checkWrapper(program, WebGLProgram)) {
+      this._readLink(program)
       const loc = super.getUniformLocation(program._ | 0, name)
       if (loc >= 0) {
         // GL takes an array's name without [0] as its first element, which the program's active uniforms name with [0].
@@ -3280,9 +3293,8 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
       super.linkProgram(program._ | 0)
       const error = this.getError()
       if (error === this.NO_ERROR) {
-        program._linkStatus = this._fixupLink(program)
+        program._linkUnread = true
       }
-      this.getError()
       this.setError(prevError || error)
     }
   }
@@ -4321,6 +4333,8 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
       throw new TypeError('validateProgram(WebGLProgram)')
     }
     if (this._checkWrapper(program, WebGLProgram)) {
+      // Read first, so that the link's results don't replace the validation's info log.
+      this._readLink(program)
       super.validateProgram(program._ | 0)
       const error = this.getError()
       if (error === this.NO_ERROR) {

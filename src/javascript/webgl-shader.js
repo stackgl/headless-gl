@@ -9,8 +9,6 @@ class WebGLShader extends Linkable {
     this._type = type
     this._ctx = ctx
     this._source = ''
-    this._compileStatus = false
-    this._compileInfo = ''
   }
 
   _performDelete () {

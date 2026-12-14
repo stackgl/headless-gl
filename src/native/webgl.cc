@@ -630,6 +630,11 @@ WebGLRenderingContext::WebGLRenderingContext(bool createWebGL2Context, const std
       {"WEBGL_compressed_texture_etc1", {"GL_OES_compressed_ETC1_RGB8_texture"}});
   webGLToANGLEExtensions.insert(
       {"WEBGL_compressed_texture_pvrtc", {"GL_IMG_texture_compression_pvrtc"}});
+  // With it enabled, ANGLE compiles shaders and links programs on its own threads. Its OpenGL and OpenGL ES backends offer it too, but with Mesa, compileShader still waits for the compile, so it gains nothing there, and Khronos's test of it, which waits for a compile to take long enough to see, never finishes. Browsers compile in another process, which the page doesn't wait for.
+  if (backend != "opengl" && backend != "opengles") {
+    webGLToANGLEExtensions.insert(
+        {"KHR_parallel_shader_compile", {"GL_KHR_parallel_shader_compile"}});
+  }
   if (createWebGL2Context) {
     webGLToANGLEExtensions.insert({"EXT_color_buffer_float", {"GL_EXT_color_buffer_float"}});
     webGLToANGLEExtensions.insert({"WEBGL_provoking_vertex", {"GL_ANGLE_provoking_vertex"}});

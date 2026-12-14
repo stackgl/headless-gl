@@ -13,6 +13,7 @@ const { WebGLTransformFeedback } = require('./webgl-transform-feedback')
 const { WebGLVertexArrayObject } = require('./webgl-vertex-array-object')
 const { getSTACKGLDestroyContext } = require('./extensions/stackgl-destroy-context')
 const { getSTACKGLResizeDrawingBuffer } = require('./extensions/stackgl-resize-drawing-buffer')
+const { COMPLETION_STATUS_KHR } = require('./extensions/khr-parallel-shader-compile')
 
 // What a lost context's methods return where it isn't null or nothing: the WebGL spec's values, and Chromium's for clientWaitSync and getUniformBlockIndex, which the spec doesn't give.
 const LOST_RESULTS = {
@@ -152,6 +153,15 @@ class LostContext {
       this._ownExtensions[str] = OWN_EXTENSIONS[str](this)
     }
     return this._ownExtensions[str]
+  }
+
+  // COMPLETION_STATUS_KHR is true, so that code waiting for a compile or link to finish stops waiting, as KHR_parallel_shader_compile's spec says, and as Chrome gives whether or not the extension was enabled. Anything else is null.
+  getShaderParameter (shader, pname) {
+    return (pname | 0) === COMPLETION_STATUS_KHR ? true : null
+  }
+
+  getProgramParameter (program, pname) {
+    return (pname | 0) === COMPLETION_STATUS_KHR ? true : null
   }
 
   // Disposing a lost context's canvas only stops the context from being restored, and fires nothing, since the context is already lost.
