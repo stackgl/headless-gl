@@ -464,6 +464,7 @@ Supported extensions by WebGL version. "Built in" means WebGL2 has the feature i
 | --- | --- | --- |
 | [`STACKGL_destroy_context`](https://github.com/stackgl/headless-gl#stackgl_destroy_context) | Yes | Yes |
 | [`STACKGL_resize_drawingbuffer`](https://github.com/stackgl/headless-gl#stackgl_resize_drawingbuffer) | Yes | Yes |
+| [`EXT_clip_control`](https://www.khronos.org/registry/webgl/extensions/EXT_clip_control/) | Yes¹ | Yes¹ |
 | [`EXT_color_buffer_half_float`](https://www.khronos.org/registry/webgl/extensions/EXT_color_buffer_half_float/) | Yes | Yes |
 | [`EXT_depth_clamp`](https://www.khronos.org/registry/webgl/extensions/EXT_depth_clamp/) | Yes | Yes |
 | [`EXT_float_blend`](https://www.khronos.org/registry/webgl/extensions/EXT_float_blend/) | Yes | Yes |
@@ -496,7 +497,7 @@ Supported extensions by WebGL version. "Built in" means WebGL2 has the feature i
 | [`WEBGL_depth_texture`](https://www.khronos.org/registry/webgl/extensions/WEBGL_depth_texture/) | Yes | Built in |
 | [`WEBGL_draw_buffers`](https://www.khronos.org/registry/webgl/extensions/WEBGL_draw_buffers/) | Yes | Built in |
 
-¹ Not with the `'opengl'` backend on macOS, since Apple's OpenGL has no BPTC textures. Metal, the default on macOS, has them.
+¹ Not with the `'opengl'` backend on macOS, since Apple's OpenGL doesn't have it. Metal, the default on macOS, does.
 
 ² Not with `'opengles'` on Mesa 22.3, as on Debian 12.
 

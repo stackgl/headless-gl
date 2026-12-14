@@ -620,6 +620,7 @@ WebGLRenderingContext::WebGLRenderingContext(bool createWebGL2Context, const std
       {"EXT_texture_compression_rgtc", {"GL_EXT_texture_compression_rgtc"}});
   webGLToANGLEExtensions.insert(
       {"EXT_texture_compression_bptc", {"GL_EXT_texture_compression_bptc"}});
+  webGLToANGLEExtensions.insert({"EXT_clip_control", {"GL_EXT_clip_control"}});
   if (createWebGL2Context) {
     webGLToANGLEExtensions.insert({"EXT_color_buffer_float", {"GL_EXT_color_buffer_float"}});
     webGLToANGLEExtensions.insert({"WEBGL_provoking_vertex", {"GL_ANGLE_provoking_vertex"}});
@@ -3065,6 +3066,12 @@ GL_METHOD(MultiDrawElementsInstancedANGLE) {
   glMultiDrawElementsInstancedANGLE(mode, counts->data(), type, indices.data(),
                                     instanceCounts->data(), drawcount);
   RENDERDOC_COUNTER();
+}
+
+// EXT_clip_control's method, for WebGL1 and WebGL2. ANGLE checks the enums, and getParameter reads the state back as CLIP_ORIGIN_EXT and CLIP_DEPTH_MODE_EXT once the extension is enabled.
+GL_METHOD(ClipControlEXT) {
+  GL_BOILERPLATE;
+  glClipControlEXT(Nan::To<int32_t>(info[0]).ToChecked(), Nan::To<int32_t>(info[1]).ToChecked());
 }
 
 GL_METHOD(IsVertexArrayOES) {

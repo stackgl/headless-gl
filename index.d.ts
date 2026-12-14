@@ -234,6 +234,16 @@ declare namespace createContext {
     enableiOES(target: GLenum, index: GLuint): void;
   }
 
+  interface EXT_clip_control {
+    readonly LOWER_LEFT_EXT: 0x8CA1;
+    readonly UPPER_LEFT_EXT: 0x8CA2;
+    readonly NEGATIVE_ONE_TO_ONE_EXT: 0x935E;
+    readonly ZERO_TO_ONE_EXT: 0x935F;
+    readonly CLIP_ORIGIN_EXT: 0x935C;
+    readonly CLIP_DEPTH_MODE_EXT: 0x935D;
+    clipControlEXT(origin: GLenum, depth: GLenum): void;
+  }
+
   /**
    * getExtension for the extensions headless-gl supports that TypeScript's DOM types don't declare yet.
    */
@@ -242,6 +252,7 @@ declare namespace createContext {
     getExtension(extensionName: "EXT_texture_mirror_clamp_to_edge"): EXT_texture_mirror_clamp_to_edge | null;
     getExtension(extensionName: "WEBGL_provoking_vertex"): WEBGL_provoking_vertex | null;
     getExtension(extensionName: "OES_draw_buffers_indexed"): OES_draw_buffers_indexed | null;
+    getExtension(extensionName: "EXT_clip_control"): EXT_clip_control | null;
   }
 
   /**

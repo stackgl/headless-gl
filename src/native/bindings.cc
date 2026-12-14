@@ -182,6 +182,7 @@ NAN_MODULE_INIT(Init) {
   JS_GL_METHOD("multiDrawElementsANGLE", MultiDrawElementsANGLE);
   JS_GL_METHOD("multiDrawArraysInstancedANGLE", MultiDrawArraysInstancedANGLE);
   JS_GL_METHOD("multiDrawElementsInstancedANGLE", MultiDrawElementsInstancedANGLE);
+  JS_GL_METHOD("clipControlEXT", ClipControlEXT);
 
   // WebGL 2.0 functions:
   JS_GL_METHOD("copyBufferSubData", CopyBufferSubData);
