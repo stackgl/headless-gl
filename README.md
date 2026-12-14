@@ -476,6 +476,7 @@ Supported extensions by WebGL version. "Built in" means WebGL2 has the feature i
 | [`WEBGL_compressed_texture_s3tc_srgb`](https://www.khronos.org/registry/webgl/extensions/WEBGL_compressed_texture_s3tc_srgb/) | Yes | Yes |
 | [`WEBGL_debug_renderer_info`](https://www.khronos.org/registry/webgl/extensions/WEBGL_debug_renderer_info/) | Yes | Yes |
 | [`WEBGL_lose_context`](https://www.khronos.org/registry/webgl/extensions/WEBGL_lose_context/) | Yes | Yes |
+| [`WEBGL_multi_draw`](https://www.khronos.org/registry/webgl/extensions/WEBGL_multi_draw/) | Yes | Yes |
 | [`EXT_color_buffer_float`](https://www.khronos.org/registry/webgl/extensions/EXT_color_buffer_float/) | No | Yes |
 | [`WEBGL_provoking_vertex`](https://www.khronos.org/registry/webgl/extensions/WEBGL_provoking_vertex/) | No | Yes³ |
 | [`OES_draw_buffers_indexed`](https://www.khronos.org/registry/webgl/extensions/OES_draw_buffers_indexed/) | No | Yes |

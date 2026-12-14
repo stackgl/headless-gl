@@ -178,6 +178,10 @@ NAN_MODULE_INIT(Init) {
   JS_GL_METHOD("blendFunciOES", BlendFunciOES);
   JS_GL_METHOD("blendFuncSeparateiOES", BlendFuncSeparateiOES);
   JS_GL_METHOD("colorMaskiOES", ColorMaskiOES);
+  JS_GL_METHOD("multiDrawArraysANGLE", MultiDrawArraysANGLE);
+  JS_GL_METHOD("multiDrawElementsANGLE", MultiDrawElementsANGLE);
+  JS_GL_METHOD("multiDrawArraysInstancedANGLE", MultiDrawArraysInstancedANGLE);
+  JS_GL_METHOD("multiDrawElementsInstancedANGLE", MultiDrawElementsInstancedANGLE);
 
   // WebGL 2.0 functions:
   JS_GL_METHOD("copyBufferSubData", CopyBufferSubData);

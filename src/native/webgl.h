@@ -280,6 +280,10 @@ struct WebGLRenderingContext : public node::ObjectWrap {
   static NAN_METHOD(BlendFunciOES);
   static NAN_METHOD(BlendFuncSeparateiOES);
   static NAN_METHOD(ColorMaskiOES);
+  static NAN_METHOD(MultiDrawArraysANGLE);
+  static NAN_METHOD(MultiDrawElementsANGLE);
+  static NAN_METHOD(MultiDrawArraysInstancedANGLE);
+  static NAN_METHOD(MultiDrawElementsInstancedANGLE);
   static NAN_METHOD(CreateVertexArrayOES);
   static NAN_METHOD(DeleteVertexArrayOES);
   static NAN_METHOD(IsVertexArrayOES);

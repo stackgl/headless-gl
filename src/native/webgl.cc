@@ -626,12 +626,16 @@ WebGLRenderingContext::WebGLRenderingContext(bool createWebGL2Context, const std
     webGLToANGLEExtensions.insert({"OES_draw_buffers_indexed", {"GL_OES_draw_buffers_indexed"}});
     webGLToANGLEExtensions.insert(
         {"EXT_color_buffer_half_float", {"GL_EXT_color_buffer_half_float"}});
+    webGLToANGLEExtensions.insert({"WEBGL_multi_draw", {"GL_ANGLE_multi_draw"}});
   } else {
     // ANGLE only makes 16-bit float color buffers renderable on WebGL1 with its OES_texture_half_float too. The JavaScript still rejects half-float textures until WebGL's OES_texture_half_float is enabled.
     webGLToANGLEExtensions.insert(
         {"EXT_color_buffer_half_float",
          {"GL_EXT_color_buffer_half_float", "GL_OES_texture_half_float"}});
     webGLToANGLEExtensions.insert({"ANGLE_instanced_arrays", {"GL_ANGLE_instanced_arrays"}});
+    // WEBGL_multi_draw enables ANGLE_instanced_arrays too, as its spec says, for its instanced draws and the attribute divisors they use.
+    webGLToANGLEExtensions.insert(
+        {"WEBGL_multi_draw", {"GL_ANGLE_multi_draw", "GL_ANGLE_instanced_arrays"}});
     webGLToANGLEExtensions.insert({"OES_element_index_uint", {"GL_OES_element_index_uint"}});
     webGLToANGLEExtensions.insert({"EXT_blend_minmax", {"GL_EXT_blend_minmax"}});
     webGLToANGLEExtensions.insert({"OES_standard_derivatives", {"GL_OES_standard_derivatives"}});
@@ -2955,6 +2959,112 @@ GL_METHOD(ColorMaskiOES) {
   glColorMaskiOES(Nan::To<uint32_t>(info[0]).ToChecked(), Nan::To<bool>(info[1]).ToChecked(),
                   Nan::To<bool>(info[2]).ToChecked(), Nan::To<bool>(info[3]).ToChecked(),
                   Nan::To<bool>(info[4]).ToChecked());
+}
+
+// WEBGL_multi_draw's methods, for WebGL1 and WebGL2. Each list is an Int32Array, followed by the offset in it of the first of the drawcount values the draws use, which the JavaScript has checked are there. ANGLE checks the mode, the type, and each draw, as it does for drawArrays and drawElements.
+// Returns the drawcount values of the Int32Array in info[index] from the offset in info[index + 1], or nothing after throwing, so that a wrong argument can't read past the array.
+static std::optional<std::span<const GLint>> GetMultiDrawList(Nan::NAN_METHOD_ARGS_TYPE info,
+                                                              int index, GLsizei drawcount,
+                                                              const char *method) {
+  if (!info[index]->IsInt32Array()) {
+    Nan::ThrowTypeError((std::string(method) + ": expected an Int32Array").c_str());
+    return std::nullopt;
+  }
+  std::span<const GLint> list = GetArrayBufferViewContents<const GLint>(info[index]);
+  double offset = Nan::To<double>(info[index + 1]).ToChecked();
+  if (drawcount < 0 || !(offset >= 0 && offset <= static_cast<double>(list.size())) ||
+      list.size() - static_cast<size_t>(offset) < static_cast<size_t>(drawcount)) {
+    Nan::ThrowRangeError((std::string(method) + ": the list is too short").c_str());
+    return std::nullopt;
+  }
+  return list.subspan(static_cast<size_t>(offset), static_cast<size_t>(drawcount));
+}
+
+// The element offsets of multiDrawElements, as the pointers ANGLE takes them as.
+static std::vector<const void *> GetMultiDrawIndices(std::span<const GLint> offsets) {
+  std::vector<const void *> indices(offsets.size());
+  for (size_t i = 0; i < offsets.size(); i++) {
+    indices[i] = reinterpret_cast<const void *>(static_cast<GLintptr>(offsets[i]));
+  }
+  return indices;
+}
+
+GL_METHOD(MultiDrawArraysANGLE) {
+  GL_BOILERPLATE;
+  GLenum mode = Nan::To<int32_t>(info[0]).ToChecked();
+  GLsizei drawcount = Nan::To<int32_t>(info[5]).ToChecked();
+  auto firsts = GetMultiDrawList(info, 1, drawcount, "multiDrawArraysWEBGL");
+  if (!firsts) {
+    return;
+  }
+  auto counts = GetMultiDrawList(info, 3, drawcount, "multiDrawArraysWEBGL");
+  if (!counts) {
+    return;
+  }
+  glMultiDrawArraysANGLE(mode, firsts->data(), counts->data(), drawcount);
+  RENDERDOC_COUNTER();
+}
+
+GL_METHOD(MultiDrawElementsANGLE) {
+  GL_BOILERPLATE;
+  GLenum mode = Nan::To<int32_t>(info[0]).ToChecked();
+  GLenum type = Nan::To<int32_t>(info[3]).ToChecked();
+  GLsizei drawcount = Nan::To<int32_t>(info[6]).ToChecked();
+  auto counts = GetMultiDrawList(info, 1, drawcount, "multiDrawElementsWEBGL");
+  if (!counts) {
+    return;
+  }
+  auto offsets = GetMultiDrawList(info, 4, drawcount, "multiDrawElementsWEBGL");
+  if (!offsets) {
+    return;
+  }
+  std::vector<const void *> indices = GetMultiDrawIndices(*offsets);
+  glMultiDrawElementsANGLE(mode, counts->data(), type, indices.data(), drawcount);
+  RENDERDOC_COUNTER();
+}
+
+GL_METHOD(MultiDrawArraysInstancedANGLE) {
+  GL_BOILERPLATE;
+  GLenum mode = Nan::To<int32_t>(info[0]).ToChecked();
+  GLsizei drawcount = Nan::To<int32_t>(info[7]).ToChecked();
+  auto firsts = GetMultiDrawList(info, 1, drawcount, "multiDrawArraysInstancedWEBGL");
+  if (!firsts) {
+    return;
+  }
+  auto counts = GetMultiDrawList(info, 3, drawcount, "multiDrawArraysInstancedWEBGL");
+  if (!counts) {
+    return;
+  }
+  auto instanceCounts = GetMultiDrawList(info, 5, drawcount, "multiDrawArraysInstancedWEBGL");
+  if (!instanceCounts) {
+    return;
+  }
+  glMultiDrawArraysInstancedANGLE(mode, firsts->data(), counts->data(), instanceCounts->data(),
+                                  drawcount);
+  RENDERDOC_COUNTER();
+}
+
+GL_METHOD(MultiDrawElementsInstancedANGLE) {
+  GL_BOILERPLATE;
+  GLenum mode = Nan::To<int32_t>(info[0]).ToChecked();
+  GLenum type = Nan::To<int32_t>(info[3]).ToChecked();
+  GLsizei drawcount = Nan::To<int32_t>(info[8]).ToChecked();
+  auto counts = GetMultiDrawList(info, 1, drawcount, "multiDrawElementsInstancedWEBGL");
+  if (!counts) {
+    return;
+  }
+  auto offsets = GetMultiDrawList(info, 4, drawcount, "multiDrawElementsInstancedWEBGL");
+  if (!offsets) {
+    return;
+  }
+  auto instanceCounts = GetMultiDrawList(info, 6, drawcount, "multiDrawElementsInstancedWEBGL");
+  if (!instanceCounts) {
+    return;
+  }
+  std::vector<const void *> indices = GetMultiDrawIndices(*offsets);
+  glMultiDrawElementsInstancedANGLE(mode, counts->data(), type, indices.data(),
+                                    instanceCounts->data(), drawcount);
+  RENDERDOC_COUNTER();
 }
 
 GL_METHOD(IsVertexArrayOES) {
