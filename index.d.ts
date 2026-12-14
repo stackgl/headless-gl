@@ -258,6 +258,17 @@ declare namespace createContext {
     readonly CLIP_DISTANCE7_WEBGL: 0x3007;
   }
 
+  interface EXT_texture_norm16 {
+    readonly R16_EXT: 0x822A;
+    readonly RG16_EXT: 0x822C;
+    readonly RGB16_EXT: 0x8054;
+    readonly RGBA16_EXT: 0x805B;
+    readonly R16_SNORM_EXT: 0x8F98;
+    readonly RG16_SNORM_EXT: 0x8F99;
+    readonly RGB16_SNORM_EXT: 0x8F9A;
+    readonly RGBA16_SNORM_EXT: 0x8F9B;
+  }
+
   /**
    * getExtension for the extensions headless-gl supports that TypeScript's DOM types don't declare yet.
    */
@@ -268,6 +279,7 @@ declare namespace createContext {
     getExtension(extensionName: "OES_draw_buffers_indexed"): OES_draw_buffers_indexed | null;
     getExtension(extensionName: "EXT_clip_control"): EXT_clip_control | null;
     getExtension(extensionName: "WEBGL_clip_cull_distance"): WEBGL_clip_cull_distance | null;
+    getExtension(extensionName: "EXT_texture_norm16"): EXT_texture_norm16 | null;
   }
 
   /**

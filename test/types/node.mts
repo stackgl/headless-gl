@@ -74,6 +74,10 @@ const clipCullDistance = gl2.getExtension('WEBGL_clip_cull_distance')
 if (clipCullDistance) {
   gl2.enable(clipCullDistance.CLIP_DISTANCE0_WEBGL)
 }
+const norm16 = gl2.getExtension('EXT_texture_norm16')
+if (norm16) {
+  gl2.texImage2D(gl2.TEXTURE_2D, 0, norm16.R16_EXT, 1, 1, 0, gl2.RED, gl2.UNSIGNED_SHORT, new Uint16Array(1))
+}
 const texture3D: number = WebGL2RenderingContext.TEXTURE_3D
 const textureCube: number = WebGLRenderingContext.TEXTURE_CUBE_MAP
 // @ts-expect-error The classes have the constants but not the methods.

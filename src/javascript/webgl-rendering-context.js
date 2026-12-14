@@ -70,6 +70,7 @@ const { getWebGLCompressedTextureASTC } = require('./extensions/webgl-compressed
 const { getWebGLCompressedTextureETC } = require('./extensions/webgl-compressed-texture-etc')
 const { getWebGLCompressedTextureETC1 } = require('./extensions/webgl-compressed-texture-etc1')
 const { getWebGLCompressedTexturePVRTC } = require('./extensions/webgl-compressed-texture-pvrtc')
+const { getEXTTextureNorm16 } = require('./extensions/ext-texture-norm16')
 const { WebGLLoseContext } = require('./extensions/webgl-lose-context')
 const { LostContext } = require('./lost-context')
 
@@ -208,7 +209,8 @@ const availableExtensions = {
   webgl_compressed_texture_astc: getWebGLCompressedTextureASTC,
   webgl_compressed_texture_etc: getWebGLCompressedTextureETC,
   webgl_compressed_texture_etc1: getWebGLCompressedTextureETC1,
-  webgl_compressed_texture_pvrtc: getWebGLCompressedTexturePVRTC
+  webgl_compressed_texture_pvrtc: getWebGLCompressedTexturePVRTC,
+  ext_texture_norm16: getEXTTextureNorm16
 }
 
 // The most bytes a buffer can hold, as in Chrome, which bufferData sets INVALID_OPERATION for more than: the largest size a GLint holds, so that getBufferParameter's BUFFER_SIZE gives every buffer's size, and the native side can take sizes as 32-bit ints.
@@ -2436,7 +2438,10 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
       this.setError(this.INVALID_ENUM)
       return null
     }
-    if (!INTERNALFORMAT_NAMES.some(name => this[name] === internalformat)) {
+    // EXT_texture_norm16 adds its formats that can be rendered to, as in Chrome.
+    const norm16 = this._extensions.ext_texture_norm16
+    if (!INTERNALFORMAT_NAMES.some(name => this[name] === internalformat) &&
+      !(norm16 && (internalformat === norm16.R16_EXT || internalformat === norm16.RG16_EXT || internalformat === norm16.RGBA16_EXT))) {
       this.setError(this.INVALID_ENUM)
       return null
     }

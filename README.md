@@ -486,6 +486,7 @@ Supported extensions by WebGL version. "Built in" means WebGL2 has the feature i
 | [`WEBGL_provoking_vertex`](https://www.khronos.org/registry/webgl/extensions/WEBGL_provoking_vertex/) | No | Yes³ |
 | [`OES_draw_buffers_indexed`](https://www.khronos.org/registry/webgl/extensions/OES_draw_buffers_indexed/) | No | Yes |
 | [`WEBGL_clip_cull_distance`](https://www.khronos.org/registry/webgl/extensions/WEBGL_clip_cull_distance/) | No | Yes²,⁴ |
+| [`EXT_texture_norm16`](https://www.khronos.org/registry/webgl/extensions/EXT_texture_norm16/) | No | Yes⁷,⁸ |
 | [`WEBGL_color_buffer_float`](https://www.khronos.org/registry/webgl/extensions/WEBGL_color_buffer_float/) | Yes | Use `EXT_color_buffer_float` |
 | [`ANGLE_instanced_arrays`](https://www.khronos.org/registry/webgl/extensions/ANGLE_instanced_arrays/) | Yes | Built in |
 | [`EXT_blend_minmax`](https://www.khronos.org/registry/webgl/extensions/EXT_blend_minmax/) | Yes | Built in |
@@ -513,6 +514,10 @@ Supported extensions by WebGL version. "Built in" means WebGL2 has the feature i
 ⁵ Only where the GPU, or SwiftShader, decodes the format itself, as in browsers: with Metal on Apple silicon, SwiftShader, and `'opengles'` on Mesa's llvmpipe, but not with `'opengl'`. ASTC's `getSupportedProfiles()` includes `'hdr'` only with Metal.
 
 ⁶ Only with Metal on Apple silicon, whose GPU decodes PVRTC.
+
+⁷ Not with SwiftShader.
+
+⁸ With `'opengles'` on Mesa, `readPixels` from an `RG16_EXT` texture or renderbuffer gives zeros, a bug in ANGLE's OpenGL ES backend. Rendering to it, and sampling it, work.
 
 Float textures are built into WebGL2, but rendering to them still needs `EXT_color_buffer_float`, or `EXT_color_buffer_half_float` for 16-bit float textures.
 
