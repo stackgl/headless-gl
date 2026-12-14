@@ -41,3 +41,25 @@ for (const [webgl2, limit] of [[false, 256], [true, 1024]]) {
     t.end()
   })
 }
+
+tape('attribute locations: a relink can bind an attribute to the location the last link gave another', function (t) {
+  const gl = createContext(1, 1)
+
+  const vertexShader = `attribute vec4 a;
+attribute vec4 b;
+void main() {
+  gl_Position = a + b;
+}`
+  const program = makeProgram(gl, vertexShader, FRAGMENT_SHADERS.webgl1)
+  const location = gl.getAttribLocation(program, 'a')
+  t.notEqual(gl.getAttribLocation(program, 'b'), location, 'the first link gives a and b different locations')
+  gl.bindAttribLocation(program, location, 'b')
+  gl.linkProgram(program)
+  t.equal(gl.getProgramParameter(program, gl.LINK_STATUS), true, 'the program links, as in browsers, since a has no binding')
+  t.equal(gl.getAttribLocation(program, 'b'), location, 'b takes the location')
+  t.notEqual(gl.getAttribLocation(program, 'a'), location, 'and a moves')
+  t.equal(gl.getError(), gl.NO_ERROR, 'no GL errors')
+
+  gl.getExtension('STACKGL_destroy_context').destroy()
+  t.end()
+})
