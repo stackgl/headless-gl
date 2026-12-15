@@ -17,8 +17,9 @@ const depthClamp: number | undefined = gl.getExtension('EXT_depth_clamp')?.DEPTH
 gl.getExtension('EXT_texture_mirror_clamp_to_edge').MIRROR_CLAMP_TO_EDGE_EXT
 
 gl.unpackColorSpace = 'display-p3'
+gl.drawingBufferColorSpace = 'srgb-linear'
 const drawingBufferColorSpace: PredefinedColorSpace = gl.drawingBufferColorSpace
-// @ts-expect-error The color spaces are the ones browsers ship.
+// @ts-expect-error The color spaces are the ones Chrome ships.
 gl.drawingBufferColorSpace = 'rec2020'
 
 gl.canvas.width = 2

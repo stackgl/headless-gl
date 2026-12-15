@@ -445,7 +445,7 @@ gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, info.width, info.height, 0, gl.RGBA, gl
 
 ### Can colors be in Display P3?
 
-Yes. As in browsers, a context's `unpackColorSpace` is the color space images are converted to when they're uploaded, and its `drawingBufferColorSpace` is the one its drawing buffer's pixels are taken to be in. Both are `'srgb'` at first, and can be set to `'display-p3'`, the wider color space that Chrome, Firefox, and Safari ship:
+Yes. As in browsers, a context's `unpackColorSpace` is the color space images are converted to when they're uploaded, and its `drawingBufferColorSpace` is the one its drawing buffer's pixels are taken to be in. Both are `'srgb'` at first, and can be set to `'display-p3'`, the wider color space that Chrome, Firefox, and Safari ship, or to `'srgb-linear'` or `'display-p3-linear'`, which hold the same colors without sRGB's transfer function, as Chrome has them:
 
 ```javascript
 import createGL from 'gl'
@@ -460,7 +460,7 @@ gl.unpackColorSpace = 'display-p3'
 * As in Chrome and Firefox, setting `UNPACK_COLORSPACE_CONVERSION_WEBGL` to `NONE` only stops images from being converted from the color profiles they're decoded with, so `ImageData` and canvases are still converted, though the WebGL spec says `NONE` stops every conversion. headless-gl takes pixels without a `colorSpace`, as image libraries decode them, to be a decoded image, so with `NONE` they're uploaded as they are.
 * `FLOAT` and `HALF_FLOAT` uploads of `ImageData` keep the colors that the target color space can't show, below 0 or above 1, as Chrome's do. Canvases are converted with 8 bits per channel, as Chrome converts them, and other types clamp those colors.
 * Changing `drawingBufferColorSpace` clears the drawing buffer, as browsers reallocate it. headless-gl doesn't change the values that are drawn: the code that renders, such as three.js with its `outputColorSpace`, writes colors in that color space, and code that saves the pixels should tag them with it.
-* The HTML spec's `'srgb-linear'` and `'display-p3-linear'`, which Chrome only has behind a flag, throw a `TypeError`, as they do in Chrome.
+* The color spaces Chrome only has behind a flag, `'rec2020'`, `'rec2100-hlg'`, `'rec2100-pq'`, and `'rec2100-linear'`, throw a `TypeError`, as they do in Chrome.
 
 ### Which typed arrays can pixel data be in?
 

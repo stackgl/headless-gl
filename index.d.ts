@@ -42,7 +42,6 @@ declare namespace createContext {
   type OES_texture_half_float_linear = WebGL.OES_texture_half_float_linear;
   type OES_vertex_array_object = WebGL.OES_vertex_array_object;
   type OVR_multiview2 = WebGL.OVR_multiview2;
-  type PredefinedColorSpace = WebGL.PredefinedColorSpace;
   type Uint32List = WebGL.Uint32List;
   type WEBGL_color_buffer_float = WebGL.WEBGL_color_buffer_float;
   type WEBGL_compressed_texture_astc = WebGL.WEBGL_compressed_texture_astc;
@@ -80,6 +79,11 @@ declare namespace createContext {
   type WebGLUniformLocation = WebGL.WebGLUniformLocation;
   type WebGLVertexArrayObject = WebGL.WebGLVertexArrayObject;
   type WebGLVertexArrayObjectOES = WebGL.WebGLVertexArrayObjectOES;
+
+  /**
+   * The color spaces of drawingBufferColorSpace and unpackColorSpace: the HTML spec's, which Chrome ships. TypeScript's DOM types don't have the linear ones yet.
+   */
+  type PredefinedColorSpace = "display-p3" | "display-p3-linear" | "srgb" | "srgb-linear";
 
   /**
    * What texImage2D, texSubImage2D and texSubImage3D accept in place of a typed array: an object with pixel data, like ImageData, an object with a 2D context, like a node-canvas Canvas, or a HeadlessCanvas, whose drawing buffer is taken as an image. Another library's canvas whose getContext returns a headless-gl context also works, once its getContext('2d') returns null.

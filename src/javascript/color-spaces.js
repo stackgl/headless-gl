@@ -1,11 +1,12 @@
 // Converts image pixels between the color spaces of WebGL's drawingBufferColorSpace and unpackColorSpace, as Chrome does with Skia: it decodes the transfer function, converts the linear colors with a 3x3 matrix, and encodes them again.
-// The matrices are Skia's SkNamedGamut ones, which take each color space to XYZ adapted to D50, and the transfer function is sRGB's, which Display P3 shares.
+// The matrices are Skia's SkNamedGamut ones, which take each color space to XYZ adapted to D50. The transfer function is sRGB's, which Display P3 shares, and the linear color spaces have none.
 
-// The color spaces browsers ship. The HTML spec also has 'srgb-linear' and 'display-p3-linear', which Chrome has behind a flag.
-const COLOR_SPACES = ['srgb', 'display-p3']
+// The HTML spec's PredefinedColorSpace, all of which Chrome ships.
+const COLOR_SPACES = ['srgb', 'srgb-linear', 'display-p3', 'display-p3-linear']
+const LINEAR_COLOR_SPACES = new Set(['srgb-linear', 'display-p3-linear'])
 
 // The other values of Chrome's PredefinedColorSpace, which it only has behind flags, so that setting one throws a TypeError there.
-const FLAGGED_COLOR_SPACES = ['srgb-linear', 'display-p3-linear', 'rec2020', 'rec2100-hlg', 'rec2100-pq', 'rec2100-linear']
+const FLAGGED_COLOR_SPACES = ['rec2020', 'rec2100-hlg', 'rec2100-pq', 'rec2100-linear']
 
 // Converts a value set to drawingBufferColorSpace or unpackColorSpace as Chrome does: it gives one of COLOR_SPACES, or undefined for any other string, which WebIDL says to ignore, and throws a TypeError for a value Chrome only has behind a flag, or a Symbol.
 function toColorSpace (value) {
@@ -19,17 +20,21 @@ function toColorSpace (value) {
   return undefined
 }
 
+const SRGB_TO_XYZ_D50 = [
+  [0x6FA2 / 0x10000, 0x6299 / 0x10000, 0x24A0 / 0x10000],
+  [0x38F5 / 0x10000, 0xB785 / 0x10000, 0x0F84 / 0x10000],
+  [0x0390 / 0x10000, 0x18DA / 0x10000, 0xB6CF / 0x10000]
+]
+const DISPLAY_P3_TO_XYZ_D50 = [
+  [0.515102, 0.291965, 0.157153],
+  [0.241182, 0.692236, 0.0665819],
+  [-0.00104941, 0.0418818, 0.784378]
+]
 const TO_XYZ_D50 = {
-  srgb: [
-    [0x6FA2 / 0x10000, 0x6299 / 0x10000, 0x24A0 / 0x10000],
-    [0x38F5 / 0x10000, 0xB785 / 0x10000, 0x0F84 / 0x10000],
-    [0x0390 / 0x10000, 0x18DA / 0x10000, 0xB6CF / 0x10000]
-  ],
-  'display-p3': [
-    [0.515102, 0.291965, 0.157153],
-    [0.241182, 0.692236, 0.0665819],
-    [-0.00104941, 0.0418818, 0.784378]
-  ]
+  srgb: SRGB_TO_XYZ_D50,
+  'srgb-linear': SRGB_TO_XYZ_D50,
+  'display-p3': DISPLAY_P3_TO_XYZ_D50,
+  'display-p3-linear': DISPLAY_P3_TO_XYZ_D50
 }
 
 function multiply (a, b) {
@@ -58,6 +63,10 @@ function encode (value) {
   return value < 0 ? -encoded : encoded
 }
 
+function identity (value) {
+  return value
+}
+
 // Each 8-bit channel decoded, and 8-bit channels for linear values from 0 to 1 in 65536 steps, which is close enough that rounding is all that differs.
 const DECODED = Float64Array.from({ length: 256 }, (_, i) => decode(i / 255))
 let encodedBytes = null
@@ -66,6 +75,12 @@ function encodeByte (linear) {
     encodedBytes = Uint8Array.from({ length: 65536 }, (_, i) => Math.round(encode(i / 65535) * 255))
   }
   return encodedBytes[Math.round(Math.min(Math.max(linear, 0), 1) * 65535)]
+}
+
+// The same for the linear color spaces.
+const LINEAR_DECODED = Float64Array.from({ length: 256 }, (_, i) => i / 255)
+function linearByte (linear) {
+  return Math.round(Math.min(Math.max(linear, 0), 1) * 255)
 }
 
 const matrices = new Map()
@@ -88,23 +103,27 @@ function isFloatPixels (pixels) {
 function convertColorSpace (pixels, from, to, float) {
   const [[m00, m01, m02], [m10, m11, m12], [m20, m21, m22]] = conversionMatrix(from, to)
   const floatPixels = isFloatPixels(pixels)
+  const decodeFloat = LINEAR_COLOR_SPACES.has(from) ? identity : decode
+  const decoded = LINEAR_COLOR_SPACES.has(from) ? LINEAR_DECODED : DECODED
+  const encodeFloat = LINEAR_COLOR_SPACES.has(to) ? identity : encode
+  const encodeToByte = LINEAR_COLOR_SPACES.has(to) ? linearByte : encodeByte
   const result = float || floatPixels ? new Float32Array(pixels.length) : new Uint8ClampedArray(pixels.length)
   for (let i = 0; i < pixels.length; i += 4) {
-    const r = floatPixels ? decode(pixels[i]) : DECODED[pixels[i]]
-    const g = floatPixels ? decode(pixels[i + 1]) : DECODED[pixels[i + 1]]
-    const b = floatPixels ? decode(pixels[i + 2]) : DECODED[pixels[i + 2]]
+    const r = floatPixels ? decodeFloat(pixels[i]) : decoded[pixels[i]]
+    const g = floatPixels ? decodeFloat(pixels[i + 1]) : decoded[pixels[i + 1]]
+    const b = floatPixels ? decodeFloat(pixels[i + 2]) : decoded[pixels[i + 2]]
     const red = m00 * r + m01 * g + m02 * b
     const green = m10 * r + m11 * g + m12 * b
     const blue = m20 * r + m21 * g + m22 * b
     if (float || floatPixels) {
-      result[i] = encode(red)
-      result[i + 1] = encode(green)
-      result[i + 2] = encode(blue)
+      result[i] = encodeFloat(red)
+      result[i + 1] = encodeFloat(green)
+      result[i + 2] = encodeFloat(blue)
       result[i + 3] = floatPixels ? pixels[i + 3] : pixels[i + 3] / 255
     } else {
-      result[i] = encodeByte(red)
-      result[i + 1] = encodeByte(green)
-      result[i + 2] = encodeByte(blue)
+      result[i] = encodeToByte(red)
+      result[i + 1] = encodeToByte(green)
+      result[i + 2] = encodeToByte(blue)
       result[i + 3] = pixels[i + 3]
     }
   }

@@ -136,15 +136,57 @@ tape('color spaces: drawingBufferColorSpace and unpackColorSpace', function (t) 
   for (const contextType of ['webgl', 'webgl2']) {
     const gl = createContext(1, 1, {}, { contextType })
     t.deepEqual([gl.drawingBufferColorSpace, gl.unpackColorSpace], ['srgb', 'srgb'], `are srgb at first, in ${contextType}`)
-    gl.unpackColorSpace = 'display-p3'
-    t.equal(gl.unpackColorSpace, 'display-p3', 'and can be display-p3')
+    for (const value of ['srgb-linear', 'display-p3-linear', 'display-p3']) {
+      gl.unpackColorSpace = value
+      t.equal(gl.unpackColorSpace, value, `and can be ${value}`)
+    }
     gl.unpackColorSpace = 'adobe-rgb'
     t.equal(gl.unpackColorSpace, 'display-p3', 'a value that isn\'t a color space is ignored, as WebIDL says')
-    for (const value of ['srgb-linear', 'display-p3-linear', 'rec2020']) {
+    for (const value of ['rec2020', 'rec2100-hlg', 'rec2100-pq', 'rec2100-linear']) {
       t.throws(() => { gl.drawingBufferColorSpace = value }, TypeError, `${value}, which Chrome only has behind a flag, throws a TypeError, as in Chrome`)
     }
     t.equal(gl.drawingBufferColorSpace, 'srgb', 'and changes nothing')
     gl.getExtension('STACKGL_destroy_context').destroy()
+  }
+  t.end()
+})
+
+// sRGB's transfer function and its inverse, as the CSS Color spec gives them.
+function srgbToLinear (value) {
+  return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+}
+function linearToSrgb (value) {
+  return value <= 0.0031308 ? value * 12.92 : 1.055 * value ** (1 / 2.4) - 0.055
+}
+
+tape('color spaces: srgb-linear and display-p3-linear have the same colors without the transfer function', function (t) {
+  const { image, srgbFloat } = p3Canvas()
+  const gl = createContext(P3_COLORS.length, 1)
+  const pixels = colorSpace => ({ width: P3_COLORS.length, height: 1, data: Uint8ClampedArray.from(P3_COLORS.flat()), colorSpace })
+  const channels = convert => P3_COLORS.flat().map((value, i) => i % 4 === 3 ? value : Math.round(convert(value / 255) * 255))
+  gl.unpackColorSpace = 'srgb-linear'
+  t.deepEqual(opaque(upload(gl, pixels('srgb'))), opaque(channels(srgbToLinear)), 'sRGB images are decoded into srgb-linear')
+  const linear = srgbFloat.map((value, i) => i % 4 === 3 ? 255 : Math.round(Math.min(Math.max(Math.sign(value) * srgbToLinear(Math.abs(value)), 0), 1) * 255))
+  t.ok(near(opaque(upload(gl, image)), opaque(linear), 1), 'and Display P3 ones are converted to it, as Skia\'s sRGB colors decoded')
+  gl.unpackColorSpace = 'srgb'
+  t.ok(near(opaque(upload(gl, pixels('srgb-linear'))), opaque(channels(linearToSrgb)), 1), 'images in srgb-linear are encoded into srgb')
+  gl.unpackColorSpace = 'display-p3'
+  t.ok(near(opaque(upload(gl, pixels('display-p3-linear'))), opaque(channels(linearToSrgb)), 1), 'and ones in display-p3-linear into display-p3')
+
+  // A canvas whose drawing buffer holds the colors in srgb-linear.
+  const source = createContext(P3_COLORS.length, 1)
+  source.drawingBufferColorSpace = 'srgb-linear'
+  source.enable(source.SCISSOR_TEST)
+  P3_COLORS.forEach(([r, g, b, a], x) => {
+    source.scissor(x, 0, 1, 1)
+    source.clearColor(r / 255, g / 255, b / 255, a / 255)
+    source.clear(source.COLOR_BUFFER_BIT)
+  })
+  gl.unpackColorSpace = 'srgb'
+  t.ok(near(opaque(upload(gl, source.canvas)), opaque(channels(linearToSrgb)), 1), 'a WebGL canvas in srgb-linear is encoded into srgb')
+  t.equal(gl.getError(), gl.NO_ERROR, 'no GL errors')
+  for (const context of [gl, source]) {
+    context.getExtension('STACKGL_destroy_context').destroy()
   }
   t.end()
 })
