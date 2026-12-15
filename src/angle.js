@@ -1,10 +1,10 @@
 // binding.gyp runs this to find the folder in deps/ with the ANGLE libraries for the target, and it prints that folder.
 // The npm package leaves deps/ out, so when the libraries are missing, it downloads them from a GitHub release and checks their SHA-256 hashes from angle.json.
 // HEADLESS_GL_ANGLE_MIRROR can name a URL or a local folder to get the .gz files from instead.
-const crypto = require('crypto')
-const fs = require('fs')
-const path = require('path')
-const zlib = require('zlib')
+const crypto = require('node:crypto')
+const fs = require('node:fs')
+const path = require('node:path')
+const zlib = require('node:zlib')
 const { release, libraries } = require('./angle.json')
 
 // The folders are named as Linux's are: the x64 one has no architecture in its name.

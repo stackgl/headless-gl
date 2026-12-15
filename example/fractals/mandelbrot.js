@@ -1,5 +1,5 @@
 /* global __line */
-const path = require('path')
+const path = require('node:path')
 const createContext = require('../../index')
 const utils = require('../common/utils.js')
 const utilsLog = require('../common/utils_log.js')

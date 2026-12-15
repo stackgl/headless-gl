@@ -466,7 +466,7 @@ tape('canvas: [Symbol.dispose] destroys its context', function (t) {
 })
 
 tape('canvas: posting a canvas to a worker throws a DataCloneError', function (t) {
-  if (!require('worker_threads').markAsUncloneable) {
+  if (!require('node:worker_threads').markAsUncloneable) {
     t.comment('this Node has no markAsUncloneable')
     t.end()
     return

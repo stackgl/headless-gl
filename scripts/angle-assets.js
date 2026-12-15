@@ -2,10 +2,10 @@
 // Usage: node scripts/angle-assets.js <release tag> <output folder>
 // It writes each library gzipped as <folder>-<file>.gz to the output folder, and records the tag and each library's SHA-256 hash in src/angle.json.
 // Use a new tag whenever the libraries change, and commit src/angle.json. The ANGLE release workflow then creates that release on master and uploads the .gz files to it.
-const crypto = require('crypto')
-const fs = require('fs')
-const path = require('path')
-const zlib = require('zlib')
+const crypto = require('node:crypto')
+const fs = require('node:fs')
+const path = require('node:path')
+const zlib = require('node:zlib')
 
 const [release, output] = process.argv.slice(2)
 if (!release || !output) {

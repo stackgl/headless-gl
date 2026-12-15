@@ -1,7 +1,7 @@
 'use strict'
 
-const childProcess = require('child_process')
-const path = require('path')
+const childProcess = require('node:child_process')
+const path = require('node:path')
 const tape = require('tape')
 
 // In Electron on macOS, Electron's framework and gl's libGLESv2 both contain ANGLE, so the Objective-C runtime warns on stderr about the duplicate class ANGLESwapCGLLayer when the child process loads gl, and these tests, which expect nothing else there, are skipped.

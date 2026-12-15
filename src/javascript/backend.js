@@ -1,5 +1,5 @@
-const fs = require('fs')
-const path = require('path')
+const fs = require('node:fs')
+const path = require('node:path')
 const { NativeWebGL, debug } = require('./native-gl')
 
 // The values of the backend option and of HEADLESS_GL_BACKEND. 'auto' tries the OS's own backends, then SwiftShader where this build includes it.

@@ -1,4 +1,4 @@
-const fs = require('fs')
+const fs = require('node:fs')
 
 function bufferToStdout (gl, width, height) {
   // Write output

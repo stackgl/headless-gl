@@ -1,4 +1,4 @@
-const util = require('util')
+const util = require('node:util')
 const NativeWebGL = require('bindings')('webgl')
 const { WebGLRenderingContext: NativeWebGLRenderingContext } = NativeWebGL
 process.on('exit', NativeWebGL.cleanup)

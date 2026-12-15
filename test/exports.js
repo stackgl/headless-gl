@@ -17,8 +17,8 @@ tape('exports for ES modules', async function (t) {
 
 tape('exports where the browser\'s WebGL classes are globals, as in an Electron renderer with Node integration', function (t) {
   // In a process of its own, since the globals would change what require('gl') gives the other tests.
-  const { spawnSync } = require('child_process')
-  const path = require('path')
+  const { spawnSync } = require('node:child_process')
+  const path = require('node:path')
   const script = `
     const names = ${JSON.stringify(CLASS_NAMES)}
     for (const name of names) globalThis[name] = class {}

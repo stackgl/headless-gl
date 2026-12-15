@@ -14,10 +14,10 @@
 //   --browser              Also runs the cases that need a browser.
 //   --out <dir>            Writes results.json, and the TAP and stderr of each case that didn't pass, to dir.
 
-const fs = require('fs')
-const os = require('os')
-const path = require('path')
-const { spawn } = require('child_process')
+const fs = require('node:fs')
+const os = require('node:os')
+const path = require('node:path')
+const { spawn } = require('node:child_process')
 const { cases } = require('@stackgl/gl-conformance/webgl2')
 const { requestedBackend, backendsToTry } = require('../../src/javascript/backend')
 

@@ -1,7 +1,7 @@
 'use strict'
 
-const { execFileSync } = require('child_process')
-const path = require('path')
+const { execFileSync } = require('node:child_process')
+const path = require('node:path')
 const tape = require('tape')
 const createContext = require('../index')
 const { createCanvas, HeadlessCanvas } = createContext

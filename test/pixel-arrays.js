@@ -47,7 +47,7 @@ tape('pixel arrays: WebGL1 texture uploads take only the typed array of their ty
   // A Buffer is a Uint8Array, and a typed array made in another realm, such as a vm context, isn't an instance of this realm's.
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, Buffer.alloc(4))
   t.equal(gl.getError(), gl.NO_ERROR, 'UNSIGNED_BYTE takes a Buffer')
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, require('vm').runInNewContext('new Uint8Array(4)'))
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, require('node:vm').runInNewContext('new Uint8Array(4)'))
   t.equal(gl.getError(), gl.NO_ERROR, 'and a Uint8Array from another realm')
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.FLOAT, Buffer.alloc(16))
   t.equal(gl.getError(), gl.INVALID_OPERATION, 'but FLOAT doesn\'t take a Buffer')

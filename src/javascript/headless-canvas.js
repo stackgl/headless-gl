@@ -1,4 +1,4 @@
-const { markAsUncloneable } = require('worker_threads')
+const { markAsUncloneable } = require('node:worker_threads')
 const { requestedBackend } = require('./backend')
 const { createContextFor } = require('./create-context')
 const { WebGL2RenderingContext, canvasImage, transparentImage, unwrapContext } = require('./webgl-rendering-context')
