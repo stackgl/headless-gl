@@ -623,6 +623,8 @@ WebGLRenderingContext::WebGLRenderingContext(bool createWebGL2Context, const std
   webGLToANGLEExtensions.insert({"EXT_clip_control", {"GL_EXT_clip_control"}});
   webGLToANGLEExtensions.insert({"EXT_polygon_offset_clamp", {"GL_EXT_polygon_offset_clamp"}});
   webGLToANGLEExtensions.insert({"WEBGL_polygon_mode", {"GL_ANGLE_polygon_mode"}});
+  webGLToANGLEExtensions.insert(
+      {"WEBGL_debug_shaders", {"GL_ANGLE_translated_shader_source"}});
   // ANGLE offers these compressed formats only where the GPU, or SwiftShader, decodes them itself, as browsers do.
   webGLToANGLEExtensions.insert(
       {"WEBGL_compressed_texture_astc", {"GL_KHR_texture_compression_astc_ldr"}});
@@ -1153,6 +1155,23 @@ GL_METHOD(GetShaderInfoLog) {
   glGetShaderInfoLog(id, infoLogLength + 1, &infoLogLength, error.data());
 
   info.GetReturnValue().Set(Nan::New<v8::String>(error.data()).ToLocalChecked());
+}
+
+// WEBGL_debug_shaders's method, for WebGL1 and WebGL2: the source ANGLE made from the shader's last successful compile, for the backend's own compiler, or '' when there's none.
+GL_METHOD(GetTranslatedShaderSourceANGLE) {
+  GL_BOILERPLATE;
+
+  GLuint shader = Nan::To<uint32_t>(info[0]).ToChecked();
+
+  // The length includes the null that ends the source, and is 0 when there's no source.
+  GLint length = 0;
+  glGetShaderiv(shader, GL_TRANSLATED_SHADER_SOURCE_LENGTH_ANGLE, &length);
+
+  std::vector<char> source(std::max(length, 1), '\0');
+  glGetTranslatedShaderSourceANGLE(shader, static_cast<GLsizei>(source.size()), nullptr,
+                                   source.data());
+
+  info.GetReturnValue().Set(Nan::New<v8::String>(source.data()).ToLocalChecked());
 }
 
 GL_METHOD(CreateProgram) {

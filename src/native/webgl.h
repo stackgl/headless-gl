@@ -274,6 +274,7 @@ struct WebGLRenderingContext : public node::ObjectWrap {
   static NAN_METHOD(BindVertexArrayOES);
   static NAN_METHOD(ProvokingVertexANGLE);
   static NAN_METHOD(PolygonModeANGLE);
+  static NAN_METHOD(GetTranslatedShaderSourceANGLE);
   static NAN_METHOD(EnableiOES);
   static NAN_METHOD(DisableiOES);
   static NAN_METHOD(BlendEquationiOES);
