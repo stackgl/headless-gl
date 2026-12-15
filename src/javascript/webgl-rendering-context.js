@@ -89,6 +89,7 @@ const { getEXTDisjointTimerQuery } = require('./extensions/ext-disjoint-timer-qu
 const { getEXTDisjointTimerQueryWebGL2, QUERY_COUNTER_BITS_EXT, TIMESTAMP_EXT } = require('./extensions/ext-disjoint-timer-query-webgl2')
 const { WebGLLoseContext } = require('./extensions/webgl-lose-context')
 const { LostContext } = require('./lost-context')
+const { sourceColorSpace } = require('./color-spaces')
 
 // The longest uniform and attribute locations, from the WebGL 1.0 and 2.0 specs.
 const WEBGL1_MAX_LOCATION_LENGTH = 256
@@ -3617,6 +3618,9 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
       }
     }
 
+    // Images are converted to sRGB, the color space they're uploaded in, unless UNPACK_COLORSPACE_CONVERSION_WEBGL is NONE.
+    const uploadColorSpace = 'srgb'
+    const colorSpace = super.getParameter(this.UNPACK_COLORSPACE_CONVERSION_WEBGL) === this.NONE ? uploadColorSpace : sourceColorSpace(image)
     const converted = convertImagePixels(
       data,
       image.width,
@@ -3624,7 +3628,9 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
       format | 0,
       type | 0,
       super.getParameter(this.UNPACK_PREMULTIPLY_ALPHA_WEBGL),
-      super.getParameter(this.UNPACK_FLIP_Y_WEBGL))
+      super.getParameter(this.UNPACK_FLIP_Y_WEBGL),
+      colorSpace,
+      uploadColorSpace)
     if (!converted) {
       this.setError(this.INVALID_ENUM)
       return

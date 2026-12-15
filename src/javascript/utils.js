@@ -1,5 +1,6 @@
 const { gl } = require('./native-gl')
 
+const { convertColorSpace } = require('./color-spaces')
 const { WebGLUniformLocation } = require('./webgl-uniform-location')
 
 function checkObject (object) {
@@ -263,13 +264,14 @@ function toFloat10 (value) {
 
 // Half floats are packed by a Float16Array where Node has one, and passed on as a Uint16Array, which HALF_FLOAT data must come in.
 const HALF_FLOAT_IMAGE_TYPE = globalThis.Float16Array
-  ? { TypedArray: globalThis.Float16Array, float: true, packChannel: value => value, view: result => new Uint16Array(result.buffer) }
-  : { TypedArray: Uint16Array, float: true, packChannel: toHalfFloat }
+  ? { TypedArray: globalThis.Float16Array, float: true, extended: true, packChannel: value => value, view: result => new Uint16Array(result.buffer) }
+  : { TypedArray: Uint16Array, float: true, extended: true, packChannel: toHalfFloat }
 
 // How images are converted to each type, either a channel at a time or a pixel at a time. Float types take channels from 0 to 1, and the others from 0 to 255.
+// Extended types keep the colors a color space conversion gives outside 0 to 1, as Chrome's FLOAT and HALF_FLOAT uploads do, where the others are clamped.
 const IMAGE_TYPES = new Map([
   [gl.UNSIGNED_BYTE, { TypedArray: Uint8Array, packChannel: value => value }],
-  [gl.FLOAT, { TypedArray: Float32Array, float: true, packChannel: value => value }],
+  [gl.FLOAT, { TypedArray: Float32Array, float: true, extended: true, packChannel: value => value }],
   [HALF_FLOAT, HALF_FLOAT_IMAGE_TYPE],
   [HALF_FLOAT_OES, HALF_FLOAT_IMAGE_TYPE],
   [gl.UNSIGNED_SHORT_5_6_5, { TypedArray: Uint16Array, packPixel: ([r, g, b]) => ((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3) }],
@@ -291,15 +293,21 @@ const IMAGE_TYPES = new Map([
 const INTEGER_IMAGE_FORMATS = new Set([RED_INTEGER, RG_INTEGER, RGB_INTEGER, RGBA_INTEGER])
 
 // Converts an image's RGBA pixels, with 8 bits per channel, to the format and type of a texture upload, as browsers do.
-// It premultiplies alpha and flips the rows if asked, then packs the pixels tightly. Returns null for a format or type that images can't be uploaded as.
-function convertImagePixels (pixels, width, height, format, type, premultiplyAlpha, flipY) {
+// It converts them from the color space they're in to the upload's, as the WebGL spec says to first, then premultiplies alpha and flips the rows if asked, and packs the pixels tightly. Returns null for a format or type that images can't be uploaded as.
+function convertImagePixels (pixels, width, height, format, type, premultiplyAlpha, flipY, colorSpace = 'srgb', uploadColorSpace = colorSpace) {
   const formatInfo = IMAGE_FORMATS.get(format)
   const typeInfo = IMAGE_TYPES.get(type)
   if (!formatInfo || !typeInfo || (INTEGER_IMAGE_FORMATS.has(format) && type !== gl.UNSIGNED_BYTE)) {
     return null
   }
   const { channels } = formatInfo
-  const { TypedArray, float, packChannel, packPixel, view = result => result } = typeInfo
+  const { TypedArray, float, extended, packChannel, packPixel, view = result => result } = typeInfo
+
+  if (colorSpace !== uploadColorSpace) {
+    pixels = convertColorSpace(pixels, colorSpace, uploadColorSpace, !!extended)
+  }
+  // An extended type's converted channels are floats from 0 to 1, or beyond, rather than 8 bits.
+  const scale = pixels instanceof Float32Array ? 1 : 255
 
   // Most uploads from images are RGBA with 8 bits per channel, which only need their rows reordered if they're flipped.
   if (format === gl.RGBA && type === gl.UNSIGNED_BYTE && !premultiplyAlpha) {
@@ -326,9 +334,9 @@ function convertImagePixels (pixels, width, height, format, type, premultiplyAlp
       for (let channel = 0; channel < 4; channel++) {
         let value = pixels[source + channel]
         if (float) {
-          value /= 255
+          value /= scale
           if (premultiplyAlpha && channel < 3) {
-            value *= alpha / 255
+            value *= alpha / scale
           }
         } else if (premultiplyAlpha && channel < 3) {
           value = Math.floor(value * alpha / 255)

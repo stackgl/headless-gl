@@ -1,0 +1,97 @@
+// Converts image pixels between the color spaces of WebGL's drawingBufferColorSpace and unpackColorSpace, as Chrome does with Skia: it decodes the transfer function, converts the linear colors with a 3x3 matrix, and encodes them again.
+// The matrices are Skia's SkNamedGamut ones, which take each color space to XYZ adapted to D50, and the transfer function is sRGB's, which Display P3 shares.
+
+// The color spaces browsers ship. The HTML spec also has 'srgb-linear' and 'display-p3-linear', which Chrome has behind a flag.
+const COLOR_SPACES = ['srgb', 'display-p3']
+
+const TO_XYZ_D50 = {
+  srgb: [
+    [0x6FA2 / 0x10000, 0x6299 / 0x10000, 0x24A0 / 0x10000],
+    [0x38F5 / 0x10000, 0xB785 / 0x10000, 0x0F84 / 0x10000],
+    [0x0390 / 0x10000, 0x18DA / 0x10000, 0xB6CF / 0x10000]
+  ],
+  'display-p3': [
+    [0.515102, 0.291965, 0.157153],
+    [0.241182, 0.692236, 0.0665819],
+    [-0.00104941, 0.0418818, 0.784378]
+  ]
+}
+
+function multiply (a, b) {
+  return a.map(row => [0, 1, 2].map(column => row[0] * b[0][column] + row[1] * b[1][column] + row[2] * b[2][column]))
+}
+
+function invert ([[a, b, c], [d, e, f], [g, h, i]]) {
+  const determinant = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g)
+  return [
+    [(e * i - f * h) / determinant, (c * h - b * i) / determinant, (b * f - c * e) / determinant],
+    [(f * g - d * i) / determinant, (a * i - c * g) / determinant, (c * d - a * f) / determinant],
+    [(d * h - e * g) / determinant, (b * g - a * h) / determinant, (a * e - b * d) / determinant]
+  ]
+}
+
+// sRGB's transfer function, and its inverse, extended to negative values by symmetry, as Skia extends them.
+function decode (value) {
+  const magnitude = Math.abs(value)
+  const linear = magnitude < 0.04045 ? magnitude / 12.92 : ((magnitude + 0.055) / 1.055) ** 2.4
+  return value < 0 ? -linear : linear
+}
+
+function encode (value) {
+  const magnitude = Math.abs(value)
+  const encoded = magnitude < 0.04045 / 12.92 ? magnitude * 12.92 : 1.055 * magnitude ** (1 / 2.4) - 0.055
+  return value < 0 ? -encoded : encoded
+}
+
+// Each 8-bit channel decoded, and 8-bit channels for linear values from 0 to 1 in 65536 steps, which is close enough that rounding is all that differs.
+const DECODED = Float64Array.from({ length: 256 }, (_, i) => decode(i / 255))
+let encodedBytes = null
+function encodeByte (linear) {
+  if (!encodedBytes) {
+    encodedBytes = Uint8Array.from({ length: 65536 }, (_, i) => Math.round(encode(i / 65535) * 255))
+  }
+  return encodedBytes[Math.round(Math.min(Math.max(linear, 0), 1) * 65535)]
+}
+
+const matrices = new Map()
+function conversionMatrix (from, to) {
+  const key = `${from} ${to}`
+  if (!matrices.has(key)) {
+    matrices.set(key, multiply(invert(TO_XYZ_D50[to]), TO_XYZ_D50[from]))
+  }
+  return matrices.get(key)
+}
+
+// Converts RGBA pixels, with 8 bits per channel and alpha that isn't premultiplied, from one color space to another.
+// With float, it gives a Float32Array with channels from 0 to 1, or outside that range for colors the target can't show, as Chrome keeps them for FLOAT and HALF_FLOAT uploads. Otherwise it gives 8 bits per channel, clamped.
+function convertColorSpace (pixels, from, to, float) {
+  const [[m00, m01, m02], [m10, m11, m12], [m20, m21, m22]] = conversionMatrix(from, to)
+  const result = float ? new Float32Array(pixels.length) : new Uint8ClampedArray(pixels.length)
+  for (let i = 0; i < pixels.length; i += 4) {
+    const r = DECODED[pixels[i]]
+    const g = DECODED[pixels[i + 1]]
+    const b = DECODED[pixels[i + 2]]
+    const red = m00 * r + m01 * g + m02 * b
+    const green = m10 * r + m11 * g + m12 * b
+    const blue = m20 * r + m21 * g + m22 * b
+    if (float) {
+      result[i] = encode(red)
+      result[i + 1] = encode(green)
+      result[i + 2] = encode(blue)
+      result[i + 3] = pixels[i + 3] / 255
+    } else {
+      result[i] = encodeByte(red)
+      result[i + 1] = encodeByte(green)
+      result[i + 2] = encodeByte(blue)
+      result[i + 3] = pixels[i + 3]
+    }
+  }
+  return result
+}
+
+// The color space an image source's pixels are in: an ImageData's colorSpace, as 2D canvases give it, or sRGB for anything else.
+function sourceColorSpace (image) {
+  return COLOR_SPACES.includes(image.colorSpace) ? image.colorSpace : 'srgb'
+}
+
+module.exports = { COLOR_SPACES, convertColorSpace, sourceColorSpace }
