@@ -1,6 +1,6 @@
 const { gl } = require('./native-gl')
 
-const { convertColorSpace } = require('./color-spaces')
+const { convertColorSpace, isFloatPixels } = require('./color-spaces')
 const { WebGLUniformLocation } = require('./webgl-uniform-location')
 
 function checkObject (object) {
@@ -292,9 +292,9 @@ const IMAGE_TYPES = new Map([
 // WebGL2 takes images into integer formats only as UNSIGNED_BYTE, for R8UI, RG8UI, RGB8UI, and RGBA8UI.
 const INTEGER_IMAGE_FORMATS = new Set([RED_INTEGER, RG_INTEGER, RGB_INTEGER, RGBA_INTEGER])
 
-// Converts an image's RGBA pixels, with 8 bits per channel, to the format and type of a texture upload, as browsers do.
-// It converts them from the color space they're in to the upload's, as the WebGL spec says to first, then premultiplies alpha and flips the rows if asked, and packs the pixels tightly. Returns null for a format or type that images can't be uploaded as.
-function convertImagePixels (pixels, width, height, format, type, premultiplyAlpha, flipY, colorSpace = 'srgb', uploadColorSpace = colorSpace) {
+// Converts an image's RGBA pixels, with 8 bits per channel and alpha that isn't premultiplied, to the format and type of a texture upload, as browsers do.
+// It converts them from colorSpace to uploadColorSpace, as the WebGL spec says to first, then premultiplies alpha and flips the rows if asked, and packs the pixels tightly. With clamp, they're converted to 8 bits per channel for every type, as Chrome converts canvases, so FLOAT and HALF_FLOAT only get colors from 0 to 1. Returns null for a format or type that images can't be uploaded as.
+function convertImagePixels (pixels, width, height, format, type, { premultiplyAlpha = false, flipY = false, colorSpace = 'srgb', uploadColorSpace = colorSpace, clamp = false } = {}) {
   const formatInfo = IMAGE_FORMATS.get(format)
   const typeInfo = IMAGE_TYPES.get(type)
   if (!formatInfo || !typeInfo || (INTEGER_IMAGE_FORMATS.has(format) && type !== gl.UNSIGNED_BYTE)) {
@@ -303,14 +303,15 @@ function convertImagePixels (pixels, width, height, format, type, premultiplyAlp
   const { channels } = formatInfo
   const { TypedArray, float, extended, packChannel, packPixel, view = result => result } = typeInfo
 
+  // Converting to floats keeps the colors the target can't show until alpha is premultiplied, as Chrome does, and for the extended types.
   if (colorSpace !== uploadColorSpace) {
-    pixels = convertColorSpace(pixels, colorSpace, uploadColorSpace, !!extended)
+    pixels = convertColorSpace(pixels, colorSpace, uploadColorSpace, (extended && !clamp) || premultiplyAlpha)
   }
-  // An extended type's converted channels are floats from 0 to 1, or beyond, rather than 8 bits.
-  const scale = pixels instanceof Float32Array ? 1 : 255
+  const floatPixels = isFloatPixels(pixels)
+  const keepsRange = extended && !clamp
 
   // Most uploads from images are RGBA with 8 bits per channel, which only need their rows reordered if they're flipped.
-  if (format === gl.RGBA && type === gl.UNSIGNED_BYTE && !premultiplyAlpha) {
+  if (!floatPixels && format === gl.RGBA && type === gl.UNSIGNED_BYTE && !premultiplyAlpha) {
     const source = ArrayBuffer.isView(pixels) ? pixels : Uint8Array.from(pixels)
     if (!flipY) {
       return source
@@ -333,10 +334,20 @@ function convertImagePixels (pixels, width, height, format, type, premultiplyAlp
       const alpha = pixels[source + 3]
       for (let channel = 0; channel < 4; channel++) {
         let value = pixels[source + channel]
-        if (float) {
-          value /= scale
+        if (floatPixels) {
           if (premultiplyAlpha && channel < 3) {
-            value *= alpha / scale
+            value *= alpha
+          }
+          if (!keepsRange) {
+            value = Math.min(Math.max(value, 0), 1)
+          }
+          if (!float) {
+            value = Math.round(value * 255)
+          }
+        } else if (float) {
+          value /= 255
+          if (premultiplyAlpha && channel < 3) {
+            value *= alpha / 255
           }
         } else if (premultiplyAlpha && channel < 3) {
           value = Math.floor(value * alpha / 255)

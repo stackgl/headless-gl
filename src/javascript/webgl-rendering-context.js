@@ -370,23 +370,33 @@ function transparentImage (width, height) {
 // The method a HeadlessCanvas gives its pixels with, as imageData takes them. headless-canvas.js can't be required here without a cycle, so the canvas implements this instead.
 const canvasImage = Symbol('canvasImage')
 
-// What texture uploads take an image source as: ImageData-like pixels, or null for something that isn't one.
+// What texture uploads take an image source as: ImageData-like pixels, with the kind of source they're from, or null for something that isn't one.
+// The kind is 'canvas', 'image' for an image, which is drawn on a document's canvas to read it, or 'pixels' for ImageData and other objects with pixels in a data array.
 // A canvas with a WebGL context gives its drawing buffer, whether it's a HeadlessCanvas or another library's canvas that wraps a headless-gl context, which its getContext returns once getContext('2d') has returned null. Asking then can't create a context.
 function imageData (pixels) {
-  if (pixels !== null && typeof pixels === 'object') {
-    if (typeof pixels[canvasImage] === 'function') {
-      return pixels[canvasImage]()
-    }
-    if (typeof pixels.getContext === 'function' && !hasPixelData(pixels) && pixels.getContext('2d') === null) {
-      for (const contextId of ['webgl2', 'webgl']) {
-        const ctx = unwrapContext(pixels.getContext(contextId))
-        if (ctx) {
-          return ctx._destroyed ? transparentImage(pixels.width, pixels.height) : ctx._drawingBufferImage()
-        }
+  if (pixels === null || typeof pixels !== 'object') {
+    return null
+  }
+  let image = null
+  if (typeof pixels[canvasImage] === 'function') {
+    image = pixels[canvasImage]()
+  } else if (typeof pixels.getContext === 'function' && !hasPixelData(pixels) && pixels.getContext('2d') === null) {
+    for (const contextId of ['webgl2', 'webgl']) {
+      const ctx = unwrapContext(pixels.getContext(contextId))
+      if (ctx) {
+        image = ctx._destroyed ? transparentImage(pixels.width, pixels.height) : ctx._drawingBufferImage()
+        break
       }
     }
+  } else {
+    image = extractImageData(pixels)
   }
-  return extractImageData(pixels)
+  if (image === null) {
+    return null
+  }
+  const kind = hasPixelData(pixels) ? 'pixels' : typeof pixels.getContext === 'function' || typeof pixels[canvasImage] === 'function' ? 'canvas' : 'image'
+  const { width, height, data, colorSpace } = image
+  return { width, height, data, colorSpace, kind }
 }
 
 // Converts a value to a GLuint64 as WebIDL does, the way `| 0` converts to a GLint: NaN and the infinities become 0, and other numbers are truncated and wrapped modulo 2^64.
@@ -3654,19 +3664,18 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
       }
     }
 
-    // Images are converted to unpackColorSpace, unless UNPACK_COLORSPACE_CONVERSION_WEBGL is NONE.
+    // As in Chrome and Firefox, ImageData and canvases are converted from their color space to unpackColorSpace whatever UNPACK_COLORSPACE_CONVERSION_WEBGL is, though the WebGL spec says NONE stops the conversion. Browsers only decode images without their color profiles with NONE, so then an image's pixels are uploaded as they are, and so are pixels that don't say which color space they're in, as a PNG decoded by pngjs gives them.
     const uploadColorSpace = this._colorSpaces().unpack
-    const colorSpace = super.getParameter(this.UNPACK_COLORSPACE_CONVERSION_WEBGL) === this.NONE ? uploadColorSpace : sourceColorSpace(image)
-    const converted = convertImagePixels(
-      data,
-      image.width,
-      image.height,
-      format | 0,
-      type | 0,
-      super.getParameter(this.UNPACK_PREMULTIPLY_ALPHA_WEBGL),
-      super.getParameter(this.UNPACK_FLIP_Y_WEBGL),
+    const decoded = image.kind === 'image' || (image.kind === 'pixels' && image.colorSpace == null)
+    const colorSpace = decoded && super.getParameter(this.UNPACK_COLORSPACE_CONVERSION_WEBGL) === this.NONE ? uploadColorSpace : sourceColorSpace(image)
+    const converted = convertImagePixels(data, image.width, image.height, format | 0, type | 0, {
+      premultiplyAlpha: super.getParameter(this.UNPACK_PREMULTIPLY_ALPHA_WEBGL),
+      flipY: super.getParameter(this.UNPACK_FLIP_Y_WEBGL),
       colorSpace,
-      uploadColorSpace)
+      uploadColorSpace,
+      // Chrome converts canvases with 8 bits per channel, so FLOAT and HALF_FLOAT keep colors outside 0 to 1 only from ImageData and images.
+      clamp: image.kind === 'canvas'
+    })
     if (!converted) {
       this.setError(this.INVALID_ENUM)
       return

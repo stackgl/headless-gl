@@ -77,8 +77,14 @@ function conversionMatrix (from, to) {
   return matrices.get(key)
 }
 
+// Whether pixels are floats, as convertColorSpace gives them, rather than 8 bits per channel.
+function isFloatPixels (pixels) {
+  const tag = Object.prototype.toString.call(pixels)
+  return tag === '[object Float32Array]' || tag === '[object Float16Array]'
+}
+
 // Converts RGBA pixels, with 8 bits per channel and alpha that isn't premultiplied, from one color space to another.
-// With float, it gives a Float32Array with channels from 0 to 1, or outside that range for colors the target can't show, as Chrome keeps them for FLOAT and HALF_FLOAT uploads. Otherwise it gives 8 bits per channel, clamped.
+// With float, it gives a Float32Array with channels from 0 to 1, or outside that range for colors the target can't show, which Chrome keeps for FLOAT and HALF_FLOAT uploads, and until it premultiplies alpha. Otherwise it gives 8 bits per channel, clamped.
 function convertColorSpace (pixels, from, to, float) {
   const [[m00, m01, m02], [m10, m11, m12], [m20, m21, m22]] = conversionMatrix(from, to)
   const result = float ? new Float32Array(pixels.length) : new Uint8ClampedArray(pixels.length)
@@ -109,4 +115,4 @@ function sourceColorSpace (image) {
   return COLOR_SPACES.includes(image.colorSpace) ? image.colorSpace : 'srgb'
 }
 
-module.exports = { COLOR_SPACES, convertColorSpace, sourceColorSpace, toColorSpace }
+module.exports = { COLOR_SPACES, convertColorSpace, isFloatPixels, sourceColorSpace, toColorSpace }

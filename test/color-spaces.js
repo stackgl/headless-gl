@@ -2,7 +2,7 @@
 
 // Khronos's tests only upload Display P3 images from videos, which headless-gl can't, so these check the conversions against Skia's, which Chrome uses, through @napi-rs/canvas.
 const tape = require('tape')
-const { createCanvas } = require('@napi-rs/canvas')
+const { createCanvas, loadImage } = require('@napi-rs/canvas')
 const createContext = require('../index')
 
 // Display P3's primaries, which sRGB can't show, gray, a color inside sRGB, and one that's half transparent.
@@ -59,7 +59,7 @@ tape('color spaces: Display P3 images are converted to sRGB when they\'re upload
     t.ok(near(upload(gl, canvas), srgb, 1), 'and a Display P3 canvas')
     t.deepEqual(upload(gl, { width: image.width, height: image.height, data: image.data }), [...image.data], 'but pixels without a colorSpace are taken to be sRGB, as they are')
     gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE)
-    t.deepEqual(upload(gl, image), [...image.data], 'with UNPACK_COLORSPACE_CONVERSION_WEBGL NONE, a Display P3 image isn\'t converted')
+    t.ok(near(upload(gl, image), srgb, 1), 'and with UNPACK_COLORSPACE_CONVERSION_WEBGL NONE too, which only leaves images as they are, as in Chrome')
     t.equal(gl.getError(), gl.NO_ERROR, 'no GL errors')
     gl.getExtension('STACKGL_destroy_context').destroy()
   }
@@ -72,12 +72,16 @@ tape('color spaces: an image is converted before UNPACK_PREMULTIPLY_ALPHA_WEBGL 
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true)
   const premultiplied = srgb.map((value, i) => i % 4 === 3 ? value : Math.floor(value * srgb[i - (i % 4) + 3] / 255))
   t.ok(near(upload(gl, image), premultiplied, 1), 'Skia\'s sRGB colors, premultiplied')
+  // Display P3's red at half alpha, whose red in sRGB is over 1 until it's premultiplied.
+  const red = createCanvas(1, 1).getContext('2d', { colorSpace: 'display-p3' }).createImageData(1, 1, { colorSpace: 'display-p3' })
+  red.data.set([255, 0, 0, 128])
+  t.deepEqual(upload(gl, red), [140, 0, 0, 128], 'a color sRGB can\'t show is premultiplied before it\'s clamped, as Chrome gives it')
   gl.getExtension('STACKGL_destroy_context').destroy()
   t.end()
 })
 
 tape('color spaces: FLOAT and HALF_FLOAT uploads keep colors sRGB can\'t show, as Chrome\'s do', function (t) {
-  const { image, srgbFloat } = p3Canvas()
+  const { canvas, image, srgb, srgbFloat } = p3Canvas()
   const gl = createContext(P3_COLORS.length, 1, {}, { contextType: 'webgl2' })
   if (!gl.getExtension('EXT_color_buffer_float')) {
     t.skip('without EXT_color_buffer_float, float textures can\'t be read back')
@@ -86,6 +90,7 @@ tape('color spaces: FLOAT and HALF_FLOAT uploads keep colors sRGB can\'t show, a
     t.ok(near(opaque(upload(gl, image, gl.RGBA32F, gl.FLOAT)), opaque(srgbFloat), 0.001), 'and FLOAT uploads keep them')
     t.ok(near(opaque(upload(gl, image, gl.RGBA16F, gl.HALF_FLOAT)), opaque(srgbFloat), 0.002), 'as do HALF_FLOAT ones')
     t.ok(upload(gl, image).every(value => value >= 0 && value <= 255), 'where UNSIGNED_BYTE clamps them')
+    t.ok(near(opaque(upload(gl, canvas, gl.RGBA32F, gl.FLOAT)), opaque(srgb).map(value => value / 255), 1 / 255 + 1e-6), 'but from a canvas, they\'re converted with 8 bits per channel, as Chrome converts canvases')
   }
   t.equal(gl.getError(), gl.NO_ERROR, 'no GL errors')
   gl.getExtension('STACKGL_destroy_context').destroy()
@@ -100,6 +105,7 @@ function srgbCanvas () {
   image.data.set(P3_COLORS.flat())
   ctx.putImageData(image, 0, 0)
   return {
+    canvas,
     image: ctx.getImageData(0, 0, P3_COLORS.length, 1),
     p3: [...ctx.getImageData(0, 0, P3_COLORS.length, 1, { colorSpace: 'display-p3' }).data]
   }
@@ -145,6 +151,29 @@ tape('color spaces: with unpackColorSpace display-p3, sRGB images are converted 
   t.ok(near(upload(gl, { width: image.width, height: image.height, data: image.data }), p3, 1), 'and pixels without a colorSpace')
   const { image: p3Image } = p3Canvas()
   t.deepEqual(upload(gl, p3Image), [...p3Image.data], 'while Display P3 images are uploaded as they are')
+  gl.getExtension('STACKGL_destroy_context').destroy()
+  t.end()
+})
+
+tape('color spaces: with UNPACK_COLORSPACE_CONVERSION_WEBGL NONE, only images are uploaded as they are, as in Chrome', async function (t) {
+  const { canvas, image, p3 } = srgbCanvas()
+  const gl = createContext(P3_COLORS.length, 1)
+  gl.unpackColorSpace = 'display-p3'
+  gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE)
+  t.ok(near(upload(gl, image), p3, 1), 'ImageData is converted to unpackColorSpace all the same')
+  t.ok(near(upload(gl, canvas), p3, 1), 'and so is a canvas')
+  t.deepEqual(upload(gl, { width: image.width, height: image.height, data: image.data }), [...image.data], 'but pixels without a colorSpace, as a decoded image gives them, are uploaded as they are')
+  // An image, which headless-gl reads by drawing it on a document's canvas.
+  const png = await loadImage(canvas.toBuffer('image/png'))
+  global.document = { createElement: () => createCanvas(1, 1) }
+  try {
+    t.deepEqual(opaque(upload(gl, png)), opaque([...image.data]), 'and so is an image')
+    gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.BROWSER_DEFAULT_WEBGL)
+    t.ok(near(opaque(upload(gl, png)), opaque(p3), 1), 'which is converted without NONE')
+  } finally {
+    delete global.document
+  }
+  t.equal(gl.getError(), gl.NO_ERROR, 'no GL errors')
   gl.getExtension('STACKGL_destroy_context').destroy()
   t.end()
 })
