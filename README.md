@@ -166,7 +166,7 @@ await sharp(pixels, { raw: { width, height, channels: 4 } }).flip().toFile('imag
 
 ### TypeScript
 
-headless-gl includes TypeScript types for its contexts, so projects don't need TypeScript's DOM types. They follow the DOM's WebGL types, except that a context's `canvas` is headless-gl's own, the contexts have no color space members, and texture uploads take an object with pixel data, like `ImageData`, an object with a 2D context, like a node-canvas `Canvas`, or a headless-gl canvas, instead of DOM elements.
+headless-gl includes TypeScript types for its contexts, so projects don't need TypeScript's DOM types. They follow the DOM's WebGL types, except that a context's `canvas` is headless-gl's own, and texture uploads take an object with pixel data, like `ImageData`, an object with a 2D context, like a node-canvas `Canvas`, or a headless-gl canvas, instead of DOM elements.
 
 To pass a context to code that expects the DOM's `WebGLRenderingContext`, such as three.js, cast it with `gl as WebGLRenderingContext`. That's why `gl.canvas` is typed without `[Symbol.dispose]`, which a DOM `<canvas>` doesn't have; cast it to `HeadlessCanvas` to call that. To type every context as the DOM's, add this to your project:
 
@@ -434,7 +434,7 @@ The [`ci-electron` workflow](https://github.com/stackgl/headless-gl/blob/master/
 
 ### How are `<img>` and `<video>` elements implemented?
 
-They aren't. Texture uploads take a typed array, an object with pixel data like `ImageData`, an object with a 2D context like a node-canvas `Canvas`, or a canvas with a headless-gl context. The RGBA pixels of the last three are converted to the upload's format and type, as browsers convert images. In WebGL2 contexts, an upload's width and height, with `UNPACK_SKIP_PIXELS` and `UNPACK_SKIP_ROWS`, select a rectangle of the image, and 3D uploads take slices of it, as in browsers. To upload an image file, decode it to RGBA pixels with an image library, such as [sharp](https://sharp.pixelplumbing.com), which can also save what you've drawn, as [Canvases](#canvases) shows:
+They aren't. Texture uploads take a typed array, an object with pixel data like `ImageData`, an object with a 2D context like a node-canvas `Canvas`, or a canvas with a headless-gl context. The RGBA pixels of the last three are converted to the upload's [color space](#can-colors-be-in-display-p3), format, and type, as browsers convert images. In WebGL2 contexts, an upload's width and height, with `UNPACK_SKIP_PIXELS` and `UNPACK_SKIP_ROWS`, select a rectangle of the image, and 3D uploads take slices of it, as in browsers. To upload an image file, decode it to RGBA pixels with an image library, such as [sharp](https://sharp.pixelplumbing.com), which can also save what you've drawn, as [Canvases](#canvases) shows:
 
 ```javascript
 import sharp from 'sharp'
@@ -442,6 +442,24 @@ import sharp from 'sharp'
 const { data, info } = await sharp('image.png').ensureAlpha().raw().toBuffer({ resolveWithObject: true })
 gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, info.width, info.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, data)
 ```
+
+### Can colors be in Display P3?
+
+Yes. As in browsers, a context's `unpackColorSpace` is the color space images are converted to when they're uploaded, and its `drawingBufferColorSpace` is the one its drawing buffer's pixels are taken to be in. Both are `'srgb'` at first, and can be set to `'display-p3'`, the wider color space that Chrome, Firefox, and Safari ship:
+
+```javascript
+import createGL from 'gl'
+
+const gl = createGL(256, 256, {}, { contextType: 'webgl2' })
+gl.drawingBufferColorSpace = 'display-p3'
+gl.unpackColorSpace = 'display-p3'
+```
+
+* An image's color space is its `ImageData`'s `colorSpace`, which 2D canvases give, as @napi-rs/canvas does for a Display P3 canvas, and sRGB for pixels without one. A canvas with a headless-gl context gives its context's `drawingBufferColorSpace`, so uploading it into another context converts its colors, as in browsers.
+* Colors are converted as Chrome converts them, to within one level in 8 bits. Uploads with `UNPACK_COLORSPACE_CONVERSION_WEBGL` set to `NONE` aren't converted, and typed arrays never are.
+* `FLOAT` and `HALF_FLOAT` uploads keep the colors that the target color space can't show, below 0 or above 1, as Chrome's do. Other types clamp them.
+* Changing `drawingBufferColorSpace` clears the drawing buffer, as browsers reallocate it. headless-gl doesn't change the values that are drawn: the code that renders, such as three.js with its `outputColorSpace`, writes colors in that color space, and code that saves the pixels should tag them with it.
+* The HTML spec's `'srgb-linear'` and `'display-p3-linear'`, which Chrome only has behind a flag, throw a `TypeError`, as they do in Chrome.
 
 ### Which typed arrays can pixel data be in?
 
