@@ -8,6 +8,10 @@ const texture: WebGLTexture | null = gl.createTexture()
 const target: GLenum = gl.TEXTURE_2D
 gl.bindTexture(target, texture)
 gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, { width: 1, height: 1, data: new Uint8Array(4) })
+gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, { width: 1, height: 1, data: new Uint8Array(4), colorSpace: 'display-p3' })
+gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, { width: 1, height: 1, data: new Float32Array(4), pixelFormat: 'rgba-float32' })
+// @ts-expect-error An image's colorSpace is one of the color spaces Chrome ships.
+gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, { width: 1, height: 1, data: new Uint8Array(4), colorSpace: 'rec2020' })
 gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4))
 const isProgram: boolean = gl.createProgram() instanceof WebGLProgram
 gl.getExtension('STACKGL_resize_drawingbuffer').resize(2, 2)

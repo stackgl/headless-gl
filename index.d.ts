@@ -95,6 +95,14 @@ declare namespace createContext {
     readonly width: number;
     readonly height: number;
     readonly data: ArrayBufferView;
+    /**
+     * The color space of the pixels, as ImageData gives it. Pixels without one are taken to be sRGB.
+     */
+    readonly colorSpace?: PredefinedColorSpace;
+    /**
+     * As ImageData gives it: with 'rgba-float16' or 'rgba-float32', the pixels are floats from 0 to 1.
+     */
+    readonly pixelFormat?: "rgba-unorm8" | "rgba-float16" | "rgba-float32";
   }
 
   interface TexImageCanvas {
