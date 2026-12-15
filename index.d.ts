@@ -291,6 +291,8 @@ declare namespace createContext {
 
   interface EXT_render_snorm {}
 
+  interface EXT_conservative_depth {}
+
   /**
    * getExtension for the extensions headless-gl supports that TypeScript's DOM types don't declare yet.
    */
@@ -307,6 +309,7 @@ declare namespace createContext {
     getExtension(extensionName: "WEBGL_polygon_mode"): WEBGL_polygon_mode | null;
     getExtension(extensionName: "WEBGL_render_shared_exponent"): WEBGL_render_shared_exponent | null;
     getExtension(extensionName: "EXT_render_snorm"): EXT_render_snorm | null;
+    getExtension(extensionName: "EXT_conservative_depth"): EXT_conservative_depth | null;
   }
 
   /**
