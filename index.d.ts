@@ -295,6 +295,8 @@ declare namespace createContext {
 
   interface NV_shader_noperspective_interpolation {}
 
+  interface OES_sample_variables {}
+
   /**
    * getExtension for the extensions headless-gl supports that TypeScript's DOM types don't declare yet.
    */
@@ -313,6 +315,7 @@ declare namespace createContext {
     getExtension(extensionName: "EXT_render_snorm"): EXT_render_snorm | null;
     getExtension(extensionName: "EXT_conservative_depth"): EXT_conservative_depth | null;
     getExtension(extensionName: "NV_shader_noperspective_interpolation"): NV_shader_noperspective_interpolation | null;
+    getExtension(extensionName: "OES_sample_variables"): OES_sample_variables | null;
   }
 
   /**

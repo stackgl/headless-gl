@@ -655,6 +655,7 @@ WebGLRenderingContext::WebGLRenderingContext(bool createWebGL2Context, const std
     webGLToANGLEExtensions.insert({"EXT_conservative_depth", {"GL_EXT_conservative_depth"}});
     webGLToANGLEExtensions.insert(
         {"NV_shader_noperspective_interpolation", {"GL_NV_shader_noperspective_interpolation"}});
+    webGLToANGLEExtensions.insert({"OES_sample_variables", {"GL_OES_sample_variables"}});
   } else {
     // ANGLE only makes 16-bit float color buffers renderable on WebGL1 with its OES_texture_half_float too. The JavaScript still rejects half-float textures until WebGL's OES_texture_half_float is enabled.
     webGLToANGLEExtensions.insert(

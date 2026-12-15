@@ -80,6 +80,7 @@ const { getWebGLRenderSharedExponent } = require('./extensions/webgl-render-shar
 const { getEXTRenderSnorm } = require('./extensions/ext-render-snorm')
 const { getEXTConservativeDepth } = require('./extensions/ext-conservative-depth')
 const { getNVShaderNoperspectiveInterpolation } = require('./extensions/nv-shader-noperspective-interpolation')
+const { getOESSampleVariables } = require('./extensions/oes-sample-variables')
 const { WebGLLoseContext } = require('./extensions/webgl-lose-context')
 const { LostContext } = require('./lost-context')
 
@@ -229,7 +230,8 @@ const availableExtensions = {
   webgl_render_shared_exponent: getWebGLRenderSharedExponent,
   ext_render_snorm: getEXTRenderSnorm,
   ext_conservative_depth: getEXTConservativeDepth,
-  nv_shader_noperspective_interpolation: getNVShaderNoperspectiveInterpolation
+  nv_shader_noperspective_interpolation: getNVShaderNoperspectiveInterpolation,
+  oes_sample_variables: getOESSampleVariables
 }
 
 // The most bytes a buffer can hold, as in Chrome, which bufferData sets INVALID_OPERATION for more than: the largest size a GLint holds, so that getBufferParameter's BUFFER_SIZE gives every buffer's size, and the native side can take sizes as 32-bit ints.
