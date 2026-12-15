@@ -1,5 +1,4 @@
-// From node:timers, since there's no global setImmediate in some places gl runs, such as Jest's jsdom environment.
-const { setImmediate } = require('node:timers')
+const timers = require('node:timers')
 const { gl } = require('./native-gl')
 const { webgl1Methods, webgl2OnlyMethods } = require('./webgl-methods')
 const { WebGLContextEvent } = require('./webgl-context-event')
@@ -16,6 +15,12 @@ const { WebGLVertexArrayObject } = require('./webgl-vertex-array-object')
 const { getSTACKGLDestroyContext } = require('./extensions/stackgl-destroy-context')
 const { getSTACKGLResizeDrawingBuffer } = require('./extensions/stackgl-resize-drawing-buffer')
 const { COMPLETION_STATUS_KHR } = require('./extensions/khr-parallel-shader-compile')
+
+// Runs callback after the current task, as browsers fire context loss events. It uses the global setImmediate, which fake timers such as Jest's replace, when there's one, and node:timers' where there isn't, such as in Jest's jsdom environment.
+function afterTask (callback) {
+  const setImmediate = typeof globalThis.setImmediate === 'function' ? globalThis.setImmediate : timers.setImmediate
+  setImmediate(callback)
+}
 
 // What a lost context's methods return where it isn't null or nothing: the WebGL spec's values, and Chromium's for clientWaitSync and getUniformBlockIndex, which the spec doesn't give.
 const LOST_RESULTS = {
@@ -196,7 +201,7 @@ class LostContext {
       this.setError(gl.INVALID_OPERATION)
     } else if (!this._restorePending) {
       this._restorePending = true
-      setImmediate(() => this._restore())
+      afterTask(() => this._restore())
     }
   }
 
@@ -231,4 +236,4 @@ for (const name of new Set(webgl1Methods.concat(webgl2OnlyMethods))) {
   }[name]
 }
 
-module.exports = { LostContext, guardExtensionMethods }
+module.exports = { LostContext, afterTask, guardExtensionMethods }

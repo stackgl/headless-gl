@@ -1,5 +1,3 @@
-// From node:timers, since there's no global setImmediate in some places gl runs, such as Jest's jsdom environment.
-const { setImmediate } = require('node:timers')
 const HEADLESS_VERSION = require('../../package.json').version
 const { gl, NativeWebGLRenderingContext, NativeWebGL } = require('./native-gl')
 const { getANGLEInstancedArrays } = require('./extensions/angle-instanced-arrays')
@@ -88,7 +86,7 @@ const { getWebGLBlendFuncExtended, SRC1_FACTORS } = require('./extensions/webgl-
 const { getEXTDisjointTimerQuery } = require('./extensions/ext-disjoint-timer-query')
 const { getEXTDisjointTimerQueryWebGL2, QUERY_COUNTER_BITS_EXT, TIMESTAMP_EXT } = require('./extensions/ext-disjoint-timer-query-webgl2')
 const { WebGLLoseContext } = require('./extensions/webgl-lose-context')
-const { LostContext } = require('./lost-context')
+const { LostContext, afterTask } = require('./lost-context')
 const { isFloatPixels, sourceColorSpace, toColorSpace } = require('./color-spaces')
 
 // The pixelFormats of float ImageData: the HTML spec's 'rgba-float16', and 'rgba-float32', which Chrome and @napi-rs/canvas also take.
@@ -2124,7 +2122,7 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     }
     const lost = new LostContext(this, restorable, currentContext(this._wrapper))
     rebinders.get(this._wrapper)(lost)
-    setImmediate(() => lost._fireContextLost())
+    afterTask(() => lost._fireContextLost())
   }
 
   // WEBGL_lose_context's loseContext: it loses the context as destroy does, but canceling webglcontextlost lets restoreContext restore it.

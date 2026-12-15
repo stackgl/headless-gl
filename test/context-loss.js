@@ -277,3 +277,43 @@ tape('context loss: losing, restoring, and destroying a context work without a g
   t.ok(gl.isContextLost())
   t.end()
 })
+
+// Calls fn with the global setImmediate replaced, as fake timers such as Jest's replace it, and returns the callbacks it was given.
+function withFakeSetImmediate (fn) {
+  const saved = globalThis.setImmediate
+  const callbacks = []
+  globalThis.setImmediate = callback => callbacks.push(callback)
+  try {
+    fn()
+  } finally {
+    globalThis.setImmediate = saved
+  }
+  return callbacks
+}
+
+tape('context loss: losses and restores are scheduled with the global setImmediate, so fake timers control them', async function (t) {
+  const gl = createContext(2, 2)
+  const lose = gl.getExtension('WEBGL_lose_context')
+  let lostEvents = 0
+  let restoredEvents = 0
+  gl.canvas.addEventListener('webglcontextlost', event => {
+    lostEvents++
+    event.preventDefault()
+  })
+  gl.canvas.addEventListener('webglcontextrestored', () => restoredEvents++)
+
+  const lost = withFakeSetImmediate(() => lose.loseContext())
+  await nextTask()
+  t.equal(lostEvents, 0, 'webglcontextlost waits for the fake setImmediate')
+  lost.forEach(callback => callback())
+  t.equal(lostEvents, 1, 'and fires when its callback runs')
+
+  const restored = withFakeSetImmediate(() => lose.restoreContext())
+  await nextTask()
+  t.equal(restoredEvents, 0, 'so does webglcontextrestored')
+  restored.forEach(callback => callback())
+  t.equal(restoredEvents, 1, 'which fires when its callback runs')
+  t.notOk(gl.isContextLost(), 'and the context is restored')
+  gl.getExtension('STACKGL_destroy_context').destroy()
+  t.end()
+})
