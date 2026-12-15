@@ -621,6 +621,7 @@ WebGLRenderingContext::WebGLRenderingContext(bool createWebGL2Context, const std
   webGLToANGLEExtensions.insert(
       {"EXT_texture_compression_bptc", {"GL_EXT_texture_compression_bptc"}});
   webGLToANGLEExtensions.insert({"EXT_clip_control", {"GL_EXT_clip_control"}});
+  webGLToANGLEExtensions.insert({"EXT_polygon_offset_clamp", {"GL_EXT_polygon_offset_clamp"}});
   // ANGLE offers these compressed formats only where the GPU, or SwiftShader, decodes them itself, as browsers do.
   webGLToANGLEExtensions.insert(
       {"WEBGL_compressed_texture_astc", {"GL_KHR_texture_compression_astc_ldr"}});
@@ -2480,6 +2481,7 @@ GL_METHOD(GetParameter) {
   case GL_POLYGON_OFFSET_FACTOR:
   case GL_POLYGON_OFFSET_UNITS:
   case GL_SAMPLE_COVERAGE_VALUE:
+  case GL_POLYGON_OFFSET_CLAMP_EXT:
   case GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT: {
     GLfloat params = 0;
     glGetFloatvRobustANGLE(name, sizeof(GLfloat), &bytesWritten, &params);
@@ -3100,6 +3102,17 @@ GL_METHOD(MultiDrawElementsInstancedANGLE) {
 GL_METHOD(ClipControlEXT) {
   GL_BOILERPLATE;
   glClipControlEXT(Nan::To<int32_t>(info[0]).ToChecked(), Nan::To<int32_t>(info[1]).ToChecked());
+}
+
+// EXT_polygon_offset_clamp's method, for WebGL1 and WebGL2: polygonOffset with a limit on the offset, which is at most clamp when clamp is positive, and at least clamp when it's negative. 0 and NaN don't limit it, and polygonOffset sets it to 0. getParameter reads it back as POLYGON_OFFSET_CLAMP_EXT once the extension is enabled.
+GL_METHOD(PolygonOffsetClampEXT) {
+  GL_BOILERPLATE;
+
+  GLfloat factor = static_cast<GLfloat>(Nan::To<double>(info[0]).ToChecked());
+  GLfloat units = static_cast<GLfloat>(Nan::To<double>(info[1]).ToChecked());
+  GLfloat clamp = static_cast<GLfloat>(Nan::To<double>(info[2]).ToChecked());
+
+  glPolygonOffsetClampEXT(factor, units, clamp);
 }
 
 // Whether this context has an ANGLE extension enabled, such as an optional one that enabling a WebGL extension asked for.

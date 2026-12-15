@@ -269,6 +269,11 @@ declare namespace createContext {
     readonly RGBA16_SNORM_EXT: 0x8F9B;
   }
 
+  interface EXT_polygon_offset_clamp {
+    readonly POLYGON_OFFSET_CLAMP_EXT: 0x8E1B;
+    polygonOffsetClampEXT(factor: GLfloat, units: GLfloat, clamp: GLfloat): void;
+  }
+
   /**
    * getExtension for the extensions headless-gl supports that TypeScript's DOM types don't declare yet.
    */
@@ -280,6 +285,7 @@ declare namespace createContext {
     getExtension(extensionName: "EXT_clip_control"): EXT_clip_control | null;
     getExtension(extensionName: "WEBGL_clip_cull_distance"): WEBGL_clip_cull_distance | null;
     getExtension(extensionName: "EXT_texture_norm16"): EXT_texture_norm16 | null;
+    getExtension(extensionName: "EXT_polygon_offset_clamp"): EXT_polygon_offset_clamp | null;
   }
 
   /**

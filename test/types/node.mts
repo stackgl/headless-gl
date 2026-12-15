@@ -70,6 +70,7 @@ provokingVertex?.provokingVertexWEBGL(provokingVertex.FIRST_VERTEX_CONVENTION_WE
 gl2.getExtension('OES_draw_buffers_indexed')?.colorMaskiOES(1, true, false, true, false)
 const clipControl = gl.getExtension('EXT_clip_control')
 clipControl?.clipControlEXT(clipControl.UPPER_LEFT_EXT, clipControl.ZERO_TO_ONE_EXT)
+gl.getExtension('EXT_polygon_offset_clamp')?.polygonOffsetClampEXT(1, 1, 0.01)
 const clipCullDistance = gl2.getExtension('WEBGL_clip_cull_distance')
 if (clipCullDistance) {
   gl2.enable(clipCullDistance.CLIP_DISTANCE0_WEBGL)
