@@ -264,6 +264,8 @@ Every WebGL2 method is implemented, and Khronos's [WebGL 2 conformance tests](ht
 
 Unlike in browsers, query results, including those of `EXT_disjoint_timer_query` in WebGL1, and sync objects are ready as soon as the GPU finishes, which can be before control returns to the event loop, and `clientWaitSync` can wait for up to `MAX_CLIENT_WAIT_TIMEOUT_WEBGL` nanoseconds, which is `Number.MAX_SAFE_INTEGER`. Code that waits the way browsers require, by checking again in a later callback, works the same.
 
+The GPU only starts on commands once they've been submitted, and nothing submits them while Node is idle, as compositing the page does in a browser, so a single check after a delay can still find a result pending. Checking a pending query or fence submits them, as in Chrome, so checking again in a later callback gets the result. Calling `gl.flush()` after `endQuery()` or `fenceSync()` gets it a callback sooner, in browsers too. After `gl.finish()`, every result is ready, though browsers only give it in a later callback.
+
 ### Backends
 
 headless-gl renders with [ANGLE](https://chromium.googlesource.com/angle/angle), which runs WebGL on one of several graphics APIs, its backends. The `backend` option chooses one, in `createGL`'s options or `createCanvas`'s:
