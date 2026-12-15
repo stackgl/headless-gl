@@ -493,6 +493,7 @@ Supported extensions by WebGL version. "Built in" means WebGL2 has the feature i
 | [`EXT_texture_norm16`](https://www.khronos.org/registry/webgl/extensions/EXT_texture_norm16/) | No | Yes⁷,⁸ |
 | [`WEBGL_stencil_texturing`](https://www.khronos.org/registry/webgl/extensions/WEBGL_stencil_texturing/) | No | Yes¹ |
 | [`WEBGL_render_shared_exponent`](https://www.khronos.org/registry/webgl/extensions/WEBGL_render_shared_exponent/) | No | Yes¹¹ |
+| [`EXT_render_snorm`](https://www.khronos.org/registry/webgl/extensions/EXT_render_snorm/) | No | Yes²,⁷ |
 | [`WEBGL_color_buffer_float`](https://www.khronos.org/registry/webgl/extensions/WEBGL_color_buffer_float/) | Yes | Use `EXT_color_buffer_float` |
 | [`ANGLE_instanced_arrays`](https://www.khronos.org/registry/webgl/extensions/ANGLE_instanced_arrays/) | Yes | Built in |
 | [`EXT_blend_minmax`](https://www.khronos.org/registry/webgl/extensions/EXT_blend_minmax/) | Yes | Built in |

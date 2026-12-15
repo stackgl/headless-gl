@@ -651,6 +651,7 @@ WebGLRenderingContext::WebGLRenderingContext(bool createWebGL2Context, const std
     webGLToANGLEExtensions.insert({"WEBGL_stencil_texturing", {"GL_ANGLE_stencil_texturing"}});
     webGLToANGLEExtensions.insert(
         {"WEBGL_render_shared_exponent", {"GL_QCOM_render_shared_exponent"}});
+    webGLToANGLEExtensions.insert({"EXT_render_snorm", {"GL_EXT_render_snorm"}});
   } else {
     // ANGLE only makes 16-bit float color buffers renderable on WebGL1 with its OES_texture_half_float too. The JavaScript still rejects half-float textures until WebGL's OES_texture_half_float is enabled.
     webGLToANGLEExtensions.insert(
