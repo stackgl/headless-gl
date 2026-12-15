@@ -495,6 +495,7 @@ Supported extensions by WebGL version. "Built in" means WebGL2 has the feature i
 | [`WEBGL_render_shared_exponent`](https://www.khronos.org/registry/webgl/extensions/WEBGL_render_shared_exponent/) | No | Yes¹¹ |
 | [`EXT_render_snorm`](https://www.khronos.org/registry/webgl/extensions/EXT_render_snorm/) | No | Yes²,⁷ |
 | [`EXT_conservative_depth`](https://www.khronos.org/registry/webgl/extensions/EXT_conservative_depth/) | No | Yes¹,² |
+| [`NV_shader_noperspective_interpolation`](https://www.khronos.org/registry/webgl/extensions/NV_shader_noperspective_interpolation/) | No | Yes |
 | [`WEBGL_color_buffer_float`](https://www.khronos.org/registry/webgl/extensions/WEBGL_color_buffer_float/) | Yes | Use `EXT_color_buffer_float` |
 | [`ANGLE_instanced_arrays`](https://www.khronos.org/registry/webgl/extensions/ANGLE_instanced_arrays/) | Yes | Built in |
 | [`EXT_blend_minmax`](https://www.khronos.org/registry/webgl/extensions/EXT_blend_minmax/) | Yes | Built in |
