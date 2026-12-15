@@ -79,6 +79,10 @@ const norm16 = gl2.getExtension('EXT_texture_norm16')
 if (norm16) {
   gl2.texImage2D(gl2.TEXTURE_2D, 0, norm16.R16_EXT, 1, 1, 0, gl2.RED, gl2.UNSIGNED_SHORT, new Uint16Array(1))
 }
+const stencilTexturing = gl2.getExtension('WEBGL_stencil_texturing')
+if (stencilTexturing) {
+  gl2.texParameteri(gl2.TEXTURE_2D, stencilTexturing.DEPTH_STENCIL_TEXTURE_MODE_WEBGL, stencilTexturing.STENCIL_INDEX_WEBGL)
+}
 const texture3D: number = WebGL2RenderingContext.TEXTURE_3D
 const textureCube: number = WebGLRenderingContext.TEXTURE_CUBE_MAP
 // @ts-expect-error The classes have the constants but not the methods.

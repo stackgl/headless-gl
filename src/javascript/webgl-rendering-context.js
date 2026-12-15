@@ -73,6 +73,7 @@ const { getWebGLCompressedTexturePVRTC } = require('./extensions/webgl-compresse
 const { getEXTTextureNorm16 } = require('./extensions/ext-texture-norm16')
 const { getKHRParallelShaderCompile, COMPLETION_STATUS_KHR } = require('./extensions/khr-parallel-shader-compile')
 const { getEXTPolygonOffsetClamp } = require('./extensions/ext-polygon-offset-clamp')
+const { getWebGLStencilTexturing } = require('./extensions/webgl-stencil-texturing')
 const { WebGLLoseContext } = require('./extensions/webgl-lose-context')
 const { LostContext } = require('./lost-context')
 
@@ -215,7 +216,8 @@ const availableExtensions = {
   webgl_compressed_texture_pvrtc: getWebGLCompressedTexturePVRTC,
   ext_texture_norm16: getEXTTextureNorm16,
   khr_parallel_shader_compile: getKHRParallelShaderCompile,
-  ext_polygon_offset_clamp: getEXTPolygonOffsetClamp
+  ext_polygon_offset_clamp: getEXTPolygonOffsetClamp,
+  webgl_stencil_texturing: getWebGLStencilTexturing
 }
 
 // The most bytes a buffer can hold, as in Chrome, which bufferData sets INVALID_OPERATION for more than: the largest size a GLint holds, so that getBufferParameter's BUFFER_SIZE gives every buffer's size, and the native side can take sizes as 32-bit ints.
@@ -2869,6 +2871,10 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     }
 
     if (this._extensions.ext_texture_filter_anisotropic && pname === this._extensions.ext_texture_filter_anisotropic.TEXTURE_MAX_ANISOTROPY_EXT) {
+      return super.getTexParameter(target, pname)
+    }
+
+    if (this._extensions.webgl_stencil_texturing && pname === this._extensions.webgl_stencil_texturing.DEPTH_STENCIL_TEXTURE_MODE_WEBGL) {
       return super.getTexParameter(target, pname)
     }
 

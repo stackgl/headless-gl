@@ -274,6 +274,11 @@ declare namespace createContext {
     polygonOffsetClampEXT(factor: GLfloat, units: GLfloat, clamp: GLfloat): void;
   }
 
+  interface WEBGL_stencil_texturing {
+    readonly DEPTH_STENCIL_TEXTURE_MODE_WEBGL: 0x90EA;
+    readonly STENCIL_INDEX_WEBGL: 0x1901;
+  }
+
   /**
    * getExtension for the extensions headless-gl supports that TypeScript's DOM types don't declare yet.
    */
@@ -286,6 +291,7 @@ declare namespace createContext {
     getExtension(extensionName: "WEBGL_clip_cull_distance"): WEBGL_clip_cull_distance | null;
     getExtension(extensionName: "EXT_texture_norm16"): EXT_texture_norm16 | null;
     getExtension(extensionName: "EXT_polygon_offset_clamp"): EXT_polygon_offset_clamp | null;
+    getExtension(extensionName: "WEBGL_stencil_texturing"): WEBGL_stencil_texturing | null;
   }
 
   /**
