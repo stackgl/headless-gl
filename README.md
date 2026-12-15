@@ -492,6 +492,7 @@ Supported extensions by WebGL version. "Built in" means WebGL2 has the feature i
 | [`WEBGL_clip_cull_distance`](https://www.khronos.org/registry/webgl/extensions/WEBGL_clip_cull_distance/) | No | Yes²,⁴ |
 | [`EXT_texture_norm16`](https://www.khronos.org/registry/webgl/extensions/EXT_texture_norm16/) | No | Yes⁷,⁸ |
 | [`WEBGL_stencil_texturing`](https://www.khronos.org/registry/webgl/extensions/WEBGL_stencil_texturing/) | No | Yes¹ |
+| [`WEBGL_render_shared_exponent`](https://www.khronos.org/registry/webgl/extensions/WEBGL_render_shared_exponent/) | No | Yes¹¹ |
 | [`WEBGL_color_buffer_float`](https://www.khronos.org/registry/webgl/extensions/WEBGL_color_buffer_float/) | Yes | Use `EXT_color_buffer_float` |
 | [`ANGLE_instanced_arrays`](https://www.khronos.org/registry/webgl/extensions/ANGLE_instanced_arrays/) | Yes | Built in |
 | [`EXT_blend_minmax`](https://www.khronos.org/registry/webgl/extensions/EXT_blend_minmax/) | Yes | Built in |
@@ -527,6 +528,8 @@ Supported extensions by WebGL version. "Built in" means WebGL2 has the feature i
 ⁹ Only with Metal and Direct3D 11, where ANGLE compiles shaders and links programs on its own threads, so that `compileShader` and `linkProgram` return before they finish. With Mesa, through `'opengl'` or `'opengles'`, ANGLE still compiles before `compileShader` returns.
 
 ¹⁰ Not with `'opengles'` on Mesa, which doesn't have the `NV_polygon_mode` extension ANGLE needs for it.
+
+¹¹ Only with Metal. Clearing or drawing to an `RGB9_E5` color buffer sets `INVALID_OPERATION` when its color mask differs between red, green, and blue, but not when only alpha differs, as the extension's latest revision says it should. The ANGLE headless-gl uses predates that revision. Chrome, with a newer ANGLE, checks alpha too.
 
 Float textures are built into WebGL2, but rendering to them still needs `EXT_color_buffer_float`, or `EXT_color_buffer_half_float` for 16-bit float textures.
 

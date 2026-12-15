@@ -7,6 +7,7 @@
     "status": "fail",
     "difference": "Nothing composites the drawing buffer in Node, so with preserveDrawingBuffer false it isn't cleared after compositing, as the test's last checks expect. The multi-draw checks pass."
   },
+  "conformance2_extensions_webgl-render-shared-exponent": "fail",
   "conformance2_query_occlusion-query": {
     "status": "fail",
     "difference": "Query results are available as soon as the GPU has them, even in the task that ended the query, where browsers wait until control returns to the event loop. The README's WebGL2 section explains why."

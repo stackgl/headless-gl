@@ -287,6 +287,8 @@ declare namespace createContext {
     polygonModeWEBGL(face: GLenum, mode: GLenum): void;
   }
 
+  interface WEBGL_render_shared_exponent {}
+
   /**
    * getExtension for the extensions headless-gl supports that TypeScript's DOM types don't declare yet.
    */
@@ -301,6 +303,7 @@ declare namespace createContext {
     getExtension(extensionName: "EXT_polygon_offset_clamp"): EXT_polygon_offset_clamp | null;
     getExtension(extensionName: "WEBGL_stencil_texturing"): WEBGL_stencil_texturing | null;
     getExtension(extensionName: "WEBGL_polygon_mode"): WEBGL_polygon_mode | null;
+    getExtension(extensionName: "WEBGL_render_shared_exponent"): WEBGL_render_shared_exponent | null;
   }
 
   /**

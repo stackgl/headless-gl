@@ -1,6 +1,6 @@
 // A Node project without the DOM types, importing gl as an ES module.
 import createGL, { createCanvas, HeadlessCanvas, WebGLContextEvent, WebGLRenderingContext, WebGL2RenderingContext, WebGLProgram } from 'gl'
-import type { CanvasOptions, ContextOptions, GLenum, WebGLTexture } from 'gl'
+import type { CanvasOptions, ContextOptions, GLenum, WebGLTexture, WEBGL_render_shared_exponent } from 'gl'
 
 const gl = createGL(1, 1)
 gl.clearColor(1, 0, 0, 1)
@@ -81,6 +81,7 @@ const norm16 = gl2.getExtension('EXT_texture_norm16')
 if (norm16) {
   gl2.texImage2D(gl2.TEXTURE_2D, 0, norm16.R16_EXT, 1, 1, 0, gl2.RED, gl2.UNSIGNED_SHORT, new Uint16Array(1))
 }
+const renderSharedExponent: WEBGL_render_shared_exponent | null = gl2.getExtension('WEBGL_render_shared_exponent')
 const stencilTexturing = gl2.getExtension('WEBGL_stencil_texturing')
 if (stencilTexturing) {
   gl2.texParameteri(gl2.TEXTURE_2D, stencilTexturing.DEPTH_STENCIL_TEXTURE_MODE_WEBGL, stencilTexturing.STENCIL_INDEX_WEBGL)

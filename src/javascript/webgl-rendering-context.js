@@ -76,6 +76,7 @@ const { getEXTPolygonOffsetClamp } = require('./extensions/ext-polygon-offset-cl
 const { getWebGLStencilTexturing } = require('./extensions/webgl-stencil-texturing')
 const { getWebGLPolygonMode } = require('./extensions/webgl-polygon-mode')
 const { getWebGLDebugShaders } = require('./extensions/webgl-debug-shaders')
+const { getWebGLRenderSharedExponent } = require('./extensions/webgl-render-shared-exponent')
 const { WebGLLoseContext } = require('./extensions/webgl-lose-context')
 const { LostContext } = require('./lost-context')
 
@@ -221,7 +222,8 @@ const availableExtensions = {
   ext_polygon_offset_clamp: getEXTPolygonOffsetClamp,
   webgl_stencil_texturing: getWebGLStencilTexturing,
   webgl_polygon_mode: getWebGLPolygonMode,
-  webgl_debug_shaders: getWebGLDebugShaders
+  webgl_debug_shaders: getWebGLDebugShaders,
+  webgl_render_shared_exponent: getWebGLRenderSharedExponent
 }
 
 // The most bytes a buffer can hold, as in Chrome, which bufferData sets INVALID_OPERATION for more than: the largest size a GLint holds, so that getBufferParameter's BUFFER_SIZE gives every buffer's size, and the native side can take sizes as 32-bit ints.
