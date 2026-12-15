@@ -126,5 +126,11 @@ tape('create context: getContextAttributes reports the standard attributes', fun
     other.getExtension('STACKGL_destroy_context').destroy()
   }
   t.throws(() => createContext(1, 1, { powerPreference: 'fast' }), TypeError, 'createContext throws a TypeError for a powerPreference that isn\'t one of its values')
+
+  for (const premultipliedAlpha of [true, false]) {
+    const opaque = createContext(1, 1, { alpha: false, premultipliedAlpha })
+    t.equal(opaque.getContextAttributes().premultipliedAlpha, premultipliedAlpha, `premultipliedAlpha is ${premultipliedAlpha} as asked for, even without alpha, as Chrome reports it`)
+    opaque.getExtension('STACKGL_destroy_context').destroy()
+  }
   t.end()
 })

@@ -821,7 +821,8 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     for (let y = 0; y < height; ++y) {
       data.set(pixels.subarray((height - 1 - y) * rowLength, (height - y) * rowLength), y * rowLength)
     }
-    if (this._contextAttributes.premultipliedAlpha) {
+    // Without alpha, the drawing buffer is opaque, so there's nothing to divide, whatever premultipliedAlpha says.
+    if (this._contextAttributes.premultipliedAlpha && this._contextAttributes.alpha) {
       for (let i = 0; i < data.length; i += 4) {
         const alpha = data[i + 3]
         if (alpha !== 255) {

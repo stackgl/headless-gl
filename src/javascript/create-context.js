@@ -125,10 +125,6 @@ function createContextFor (canvas, attributes, contextType, wrapper, extensions)
     flag(attributes, 'desynchronized', false),
     flag(attributes, 'xrCompatible', false))
 
-  // Can only use premultipliedAlpha if alpha is set
-  contextAttributes.premultipliedAlpha =
-    contextAttributes.premultipliedAlpha && contextAttributes.alpha
-
   const ctx = createNativeContext(canvas, contextType, contextAttributes.failIfMajorPerformanceCaveat)
 
   ctx._ = CONTEXT_COUNTER++
