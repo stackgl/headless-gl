@@ -303,6 +303,11 @@ function convertImagePixels (pixels, width, height, format, type, { premultiplyA
   const { channels } = formatInfo
   const { TypedArray, float, extended, packChannel, packPixel, view = result => result } = typeInfo
 
+  // Pixels in a plain array are taken as a Uint8Array takes them, wrapping values outside 0 to 255, and truncating fractions.
+  if (Array.isArray(pixels)) {
+    pixels = Uint8Array.from(pixels)
+  }
+
   // Converting to floats keeps the colors the target can't show until alpha is premultiplied, as Chrome does, and for the extended types.
   if (colorSpace !== uploadColorSpace) {
     pixels = convertColorSpace(pixels, colorSpace, uploadColorSpace, (extended && !clamp) || premultiplyAlpha)
@@ -312,15 +317,14 @@ function convertImagePixels (pixels, width, height, format, type, { premultiplyA
 
   // Most uploads from images are RGBA with 8 bits per channel, which only need their rows reordered if they're flipped.
   if (!floatPixels && format === gl.RGBA && type === gl.UNSIGNED_BYTE && !premultiplyAlpha) {
-    const source = ArrayBuffer.isView(pixels) ? pixels : Uint8Array.from(pixels)
     if (!flipY) {
-      return source
+      return pixels
     }
     const result = new Uint8Array(width * height * 4)
     const rowSize = width * 4
     for (let row = 0; row < height; row++) {
       const sourceRow = height - 1 - row
-      result.set(source.subarray(sourceRow * rowSize, (sourceRow + 1) * rowSize), row * rowSize)
+      result.set(pixels.subarray(sourceRow * rowSize, (sourceRow + 1) * rowSize), row * rowSize)
     }
     return result
   }

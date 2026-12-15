@@ -66,6 +66,14 @@ tape('color spaces: Display P3 images are converted to sRGB when they\'re upload
   t.end()
 })
 
+tape('color spaces: pixels in a plain array are converted as a Uint8Array would hold them', function (t) {
+  const gl = createContext(1, 1)
+  const pixels = data => ({ width: 1, height: 1, data, colorSpace: 'display-p3' })
+  t.deepEqual(upload(gl, pixels([127.5, 300, -1, 255])), upload(gl, pixels(Uint8Array.from([127.5, 300, -1, 255]))), 'with fractions truncated and values outside 0 to 255 wrapped')
+  gl.getExtension('STACKGL_destroy_context').destroy()
+  t.end()
+})
+
 tape('color spaces: an image is converted before UNPACK_PREMULTIPLY_ALPHA_WEBGL premultiplies it', function (t) {
   const { image, srgb } = p3Canvas()
   const gl = createContext(P3_COLORS.length, 1)
