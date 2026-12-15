@@ -354,7 +354,8 @@ function convertImagePixels (pixels, width, height, format, type, { premultiplyA
             value *= alpha / 255
           }
         } else if (premultiplyAlpha && channel < 3) {
-          value = Math.floor(value * alpha / 255)
+          // Rounded, as Chrome premultiplies ImageData, though Chromium's WebGLImageConversion truncates.
+          value = Math.round(value * alpha / 255)
         }
         rgba[channel] = value
       }

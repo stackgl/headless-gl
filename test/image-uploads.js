@@ -129,6 +129,9 @@ tape('image uploads: UNPACK_FLIP_Y_WEBGL and UNPACK_PREMULTIPLY_ALPHA_WEBGL', fu
   t.deepEqual(sample(gl), [128, 51, 0, 255], 'RGB UNSIGNED_BYTE is premultiplied before alpha is dropped')
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.FLOAT, translucent)
   t.deepEqual(sample(gl), [128, 51, 0, 128], 'RGBA FLOAT is premultiplied')
+  // 201 × 129 / 255 is 101.68, 77 × 129 / 255 is 38.95, and 99 × 129 / 255 is 50.08.
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image([201, 77, 99, 129]))
+  t.deepEqual(sample(gl), [102, 39, 50, 129], 'premultiplied channels are rounded, as Chrome rounds them')
   t.equal(gl.getError(), gl.NO_ERROR, 'no GL errors')
 
   gl.getExtension('STACKGL_destroy_context').destroy()

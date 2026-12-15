@@ -78,7 +78,7 @@ tape('color spaces: an image is converted before UNPACK_PREMULTIPLY_ALPHA_WEBGL 
   const { image, srgb } = p3Canvas()
   const gl = createContext(P3_COLORS.length, 1)
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true)
-  const premultiplied = srgb.map((value, i) => i % 4 === 3 ? value : Math.floor(value * srgb[i - (i % 4) + 3] / 255))
+  const premultiplied = srgb.map((value, i) => i % 4 === 3 ? value : Math.round(value * srgb[i - (i % 4) + 3] / 255))
   t.ok(near(upload(gl, image), premultiplied, 1), 'Skia\'s sRGB colors, premultiplied')
   // Display P3's red at half alpha, whose red in sRGB is over 1 until it's premultiplied.
   const red = createCanvas(1, 1).getContext('2d', { colorSpace: 'display-p3' }).createImageData(1, 1, { colorSpace: 'display-p3' })
