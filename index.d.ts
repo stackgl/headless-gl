@@ -279,6 +279,14 @@ declare namespace createContext {
     readonly STENCIL_INDEX_WEBGL: 0x1901;
   }
 
+  interface WEBGL_polygon_mode {
+    readonly POLYGON_MODE_WEBGL: 0x0B40;
+    readonly POLYGON_OFFSET_LINE_WEBGL: 0x2A02;
+    readonly LINE_WEBGL: 0x1B01;
+    readonly FILL_WEBGL: 0x1B02;
+    polygonModeWEBGL(face: GLenum, mode: GLenum): void;
+  }
+
   /**
    * getExtension for the extensions headless-gl supports that TypeScript's DOM types don't declare yet.
    */
@@ -292,6 +300,7 @@ declare namespace createContext {
     getExtension(extensionName: "EXT_texture_norm16"): EXT_texture_norm16 | null;
     getExtension(extensionName: "EXT_polygon_offset_clamp"): EXT_polygon_offset_clamp | null;
     getExtension(extensionName: "WEBGL_stencil_texturing"): WEBGL_stencil_texturing | null;
+    getExtension(extensionName: "WEBGL_polygon_mode"): WEBGL_polygon_mode | null;
   }
 
   /**

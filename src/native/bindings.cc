@@ -171,6 +171,7 @@ NAN_MODULE_INIT(Init) {
   JS_GL_METHOD("isVertexArrayOES", IsVertexArrayOES);
   JS_GL_METHOD("bindVertexArrayOES", BindVertexArrayOES);
   JS_GL_METHOD("provokingVertexANGLE", ProvokingVertexANGLE);
+  JS_GL_METHOD("polygonModeANGLE", PolygonModeANGLE);
   JS_GL_METHOD("enableiOES", EnableiOES);
   JS_GL_METHOD("disableiOES", DisableiOES);
   JS_GL_METHOD("blendEquationiOES", BlendEquationiOES);

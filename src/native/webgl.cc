@@ -622,6 +622,7 @@ WebGLRenderingContext::WebGLRenderingContext(bool createWebGL2Context, const std
       {"EXT_texture_compression_bptc", {"GL_EXT_texture_compression_bptc"}});
   webGLToANGLEExtensions.insert({"EXT_clip_control", {"GL_EXT_clip_control"}});
   webGLToANGLEExtensions.insert({"EXT_polygon_offset_clamp", {"GL_EXT_polygon_offset_clamp"}});
+  webGLToANGLEExtensions.insert({"WEBGL_polygon_mode", {"GL_ANGLE_polygon_mode"}});
   // ANGLE offers these compressed formats only where the GPU, or SwiftShader, decodes them itself, as browsers do.
   webGLToANGLEExtensions.insert(
       {"WEBGL_compressed_texture_astc", {"GL_KHR_texture_compression_astc_ldr"}});
@@ -2461,6 +2462,7 @@ GL_METHOD(GetParameter) {
   case GL_DEPTH_WRITEMASK:
   case GL_DITHER:
   case GL_POLYGON_OFFSET_FILL:
+  case GL_POLYGON_OFFSET_LINE_ANGLE:
   case GL_RASTERIZER_DISCARD:
   case GL_SAMPLE_ALPHA_TO_COVERAGE:
   case GL_SAMPLE_COVERAGE:
@@ -2946,6 +2948,15 @@ GL_METHOD(ProvokingVertexANGLE) {
   GL_BOILERPLATE;
 
   glProvokingVertexANGLE(Nan::To<int32_t>(info[0]).ToChecked());
+}
+
+// WEBGL_polygon_mode's method, for WebGL1 and WebGL2. ANGLE takes only FRONT_AND_BACK, and LINE_ANGLE or FILL_ANGLE, as the WebGL extension does.
+GL_METHOD(PolygonModeANGLE) {
+  GL_BOILERPLATE;
+
+  GLenum face = Nan::To<int32_t>(info[0]).ToChecked();
+  GLenum mode = Nan::To<int32_t>(info[1]).ToChecked();
+  glPolygonModeANGLE(face, mode);
 }
 
 // OES_draw_buffers_indexed's methods, for WebGL2. ANGLE checks the targets, the draw buffer indices, and the enums.

@@ -74,6 +74,7 @@ const { getEXTTextureNorm16 } = require('./extensions/ext-texture-norm16')
 const { getKHRParallelShaderCompile, COMPLETION_STATUS_KHR } = require('./extensions/khr-parallel-shader-compile')
 const { getEXTPolygonOffsetClamp } = require('./extensions/ext-polygon-offset-clamp')
 const { getWebGLStencilTexturing } = require('./extensions/webgl-stencil-texturing')
+const { getWebGLPolygonMode } = require('./extensions/webgl-polygon-mode')
 const { WebGLLoseContext } = require('./extensions/webgl-lose-context')
 const { LostContext } = require('./lost-context')
 
@@ -217,7 +218,8 @@ const availableExtensions = {
   ext_texture_norm16: getEXTTextureNorm16,
   khr_parallel_shader_compile: getKHRParallelShaderCompile,
   ext_polygon_offset_clamp: getEXTPolygonOffsetClamp,
-  webgl_stencil_texturing: getWebGLStencilTexturing
+  webgl_stencil_texturing: getWebGLStencilTexturing,
+  webgl_polygon_mode: getWebGLPolygonMode
 }
 
 // The most bytes a buffer can hold, as in Chrome, which bufferData sets INVALID_OPERATION for more than: the largest size a GLint holds, so that getBufferParameter's BUFFER_SIZE gives every buffer's size, and the native side can take sizes as 32-bit ints.

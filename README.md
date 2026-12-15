@@ -484,6 +484,7 @@ Supported extensions by WebGL version. "Built in" means WebGL2 has the feature i
 | [`WEBGL_debug_renderer_info`](https://www.khronos.org/registry/webgl/extensions/WEBGL_debug_renderer_info/) | Yes | Yes |
 | [`WEBGL_lose_context`](https://www.khronos.org/registry/webgl/extensions/WEBGL_lose_context/) | Yes | Yes |
 | [`WEBGL_multi_draw`](https://www.khronos.org/registry/webgl/extensions/WEBGL_multi_draw/) | Yes | Yes |
+| [`WEBGL_polygon_mode`](https://www.khronos.org/registry/webgl/extensions/WEBGL_polygon_mode/) | Yes¹⁰ | Yes¹⁰ |
 | [`EXT_color_buffer_float`](https://www.khronos.org/registry/webgl/extensions/EXT_color_buffer_float/) | No | Yes |
 | [`WEBGL_provoking_vertex`](https://www.khronos.org/registry/webgl/extensions/WEBGL_provoking_vertex/) | No | Yes³ |
 | [`OES_draw_buffers_indexed`](https://www.khronos.org/registry/webgl/extensions/OES_draw_buffers_indexed/) | No | Yes |
@@ -523,6 +524,8 @@ Supported extensions by WebGL version. "Built in" means WebGL2 has the feature i
 ⁸ With `'opengles'` on Mesa, `readPixels` from an `RG16_EXT` texture or renderbuffer gives zeros, a bug in ANGLE's OpenGL ES backend. Rendering to it, and sampling it, work.
 
 ⁹ Only with Metal and Direct3D 11, where ANGLE compiles shaders and links programs on its own threads, so that `compileShader` and `linkProgram` return before they finish. With Mesa, through `'opengl'` or `'opengles'`, ANGLE still compiles before `compileShader` returns.
+
+¹⁰ Not with `'opengles'` on Mesa, which doesn't have the `NV_polygon_mode` extension ANGLE needs for it.
 
 Float textures are built into WebGL2, but rendering to them still needs `EXT_color_buffer_float`, or `EXT_color_buffer_half_float` for 16-bit float textures.
 
