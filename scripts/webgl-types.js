@@ -1,6 +1,6 @@
 // Copies the WebGL declarations from TypeScript's lib.dom.d.ts into webgl.d.ts, which index.d.ts re-exports, so the types work without the DOM types.
 // Usage: node scripts/webgl-types.js
-// It leaves out the members headless-gl contexts don't have (the color space attributes), types canvas as headless-gl's ContextCanvas, renames the two context interfaces to HeadlessWebGLRenderingContext and HeadlessWebGL2RenderingContext, turns the constants on the two context classes into WebGLRenderingContextConstants and WebGL2RenderingContextConstants, and drops typed array type arguments, which TypeScript before 5.7 doesn't accept.
+// It leaves out the members headless-gl contexts don't have, which are none at the moment, types canvas as headless-gl's ContextCanvas, renames the two context interfaces to HeadlessWebGLRenderingContext and HeadlessWebGL2RenderingContext, turns the constants on the two context classes into WebGLRenderingContextConstants and WebGL2RenderingContextConstants, and drops typed array type arguments, which TypeScript before 5.7 doesn't accept.
 // index.d.ts is written by hand, including ContextCanvas and TexImageSource, which webgl.d.ts imports from it, and the list of re-exports, which this script checks.
 // It uses the compiler API of TypeScript 6, which TypeScript 7 no longer has. As of 7.0.2, TypeScript 7's WebGL declarations are the same as 6's.
 const fs = require('node:fs')
@@ -12,7 +12,8 @@ const outputPath = path.join(__dirname, '..', 'webgl.d.ts')
 
 const roots = ['WebGLRenderingContext', 'WebGL2RenderingContext', 'WebGLContextAttributes']
 const renamed = { WebGLRenderingContext: 'HeadlessWebGLRenderingContext', WebGL2RenderingContext: 'HeadlessWebGL2RenderingContext' }
-const removedMembers = new Set(['drawingBufferColorSpace', 'unpackColorSpace'])
+// Members of the DOM's contexts that headless-gl's don't have, such as drawingBufferStorage, if TypeScript adds it.
+const removedMembers = new Set()
 // Members whose type is declared by hand in index.d.ts.
 const retypedMembers = new Map([['canvas', 'ContextCanvas']])
 // Declared by hand in index.d.ts.

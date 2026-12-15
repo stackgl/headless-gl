@@ -1,4 +1,4 @@
-// headless-gl declares its own WebGL types, so projects don't need TypeScript's DOM types. Its contexts' canvas is a ContextCanvas, they don't have the browser's color space members, and texture uploads take a TexImageSource as declared below instead of DOM elements.
+// headless-gl declares its own WebGL types, so projects don't need TypeScript's DOM types. Its contexts' canvas is a ContextCanvas, and texture uploads take a TexImageSource as declared below instead of DOM elements.
 // To use a context where the DOM's WebGLRenderingContext is expected, cast it with `gl as WebGLRenderingContext`, or retype every context through CustomContextTypes.
 import type * as WebGL from './webgl';
 
@@ -42,6 +42,7 @@ declare namespace createContext {
   type OES_texture_half_float_linear = WebGL.OES_texture_half_float_linear;
   type OES_vertex_array_object = WebGL.OES_vertex_array_object;
   type OVR_multiview2 = WebGL.OVR_multiview2;
+  type PredefinedColorSpace = WebGL.PredefinedColorSpace;
   type Uint32List = WebGL.Uint32List;
   type WEBGL_color_buffer_float = WebGL.WEBGL_color_buffer_float;
   type WEBGL_compressed_texture_astc = WebGL.WEBGL_compressed_texture_astc;

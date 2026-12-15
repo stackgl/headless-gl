@@ -91,3 +91,102 @@ tape('color spaces: FLOAT and HALF_FLOAT uploads keep colors sRGB can\'t show, a
   gl.getExtension('STACKGL_destroy_context').destroy()
   t.end()
 })
+
+// An sRGB canvas with a pixel of each color, and Skia's conversions of them to Display P3.
+function srgbCanvas () {
+  const canvas = createCanvas(P3_COLORS.length, 1)
+  const ctx = canvas.getContext('2d')
+  const image = ctx.createImageData(P3_COLORS.length, 1)
+  image.data.set(P3_COLORS.flat())
+  ctx.putImageData(image, 0, 0)
+  return {
+    image: ctx.getImageData(0, 0, P3_COLORS.length, 1),
+    p3: [...ctx.getImageData(0, 0, P3_COLORS.length, 1, { colorSpace: 'display-p3' }).data]
+  }
+}
+
+tape('color spaces: drawingBufferColorSpace and unpackColorSpace', function (t) {
+  for (const contextType of ['webgl', 'webgl2']) {
+    const gl = createContext(1, 1, {}, { contextType })
+    t.deepEqual([gl.drawingBufferColorSpace, gl.unpackColorSpace], ['srgb', 'srgb'], `are srgb at first, in ${contextType}`)
+    gl.unpackColorSpace = 'display-p3'
+    t.equal(gl.unpackColorSpace, 'display-p3', 'and can be display-p3')
+    gl.unpackColorSpace = 'adobe-rgb'
+    t.equal(gl.unpackColorSpace, 'display-p3', 'a value that isn\'t a color space is ignored, as WebIDL says')
+    for (const value of ['srgb-linear', 'display-p3-linear', 'rec2020']) {
+      t.throws(() => { gl.drawingBufferColorSpace = value }, TypeError, `${value}, which Chrome only has behind a flag, throws a TypeError, as in Chrome`)
+    }
+    t.equal(gl.drawingBufferColorSpace, 'srgb', 'and changes nothing')
+    gl.getExtension('STACKGL_destroy_context').destroy()
+  }
+  t.end()
+})
+
+tape('color spaces: changing drawingBufferColorSpace clears the drawing buffer', function (t) {
+  const gl = createContext(1, 1)
+  const pixel = new Uint8Array(4)
+  gl.clearColor(1, 0, 0, 1)
+  gl.clear(gl.COLOR_BUFFER_BIT)
+  gl.drawingBufferColorSpace = 'srgb'
+  gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
+  t.deepEqual([...pixel], [255, 0, 0, 255], 'setting the color space it has keeps it')
+  gl.drawingBufferColorSpace = 'display-p3'
+  gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
+  t.deepEqual([...pixel], [0, 0, 0, 0], 'another reallocates it, so it\'s cleared, as the WebGL spec says')
+  gl.getExtension('STACKGL_destroy_context').destroy()
+  t.end()
+})
+
+tape('color spaces: with unpackColorSpace display-p3, sRGB images are converted to Display P3', function (t) {
+  const { image, p3 } = srgbCanvas()
+  const gl = createContext(P3_COLORS.length, 1)
+  gl.unpackColorSpace = 'display-p3'
+  t.ok(near(upload(gl, image), p3, 1), 'as Skia converts them')
+  t.ok(near(upload(gl, { width: image.width, height: image.height, data: image.data }), p3, 1), 'and pixels without a colorSpace')
+  const { image: p3Image } = p3Canvas()
+  t.deepEqual(upload(gl, p3Image), [...p3Image.data], 'while Display P3 images are uploaded as they are')
+  gl.getExtension('STACKGL_destroy_context').destroy()
+  t.end()
+})
+
+tape('color spaces: a WebGL canvas is uploaded from its drawingBufferColorSpace', function (t) {
+  const { srgb } = p3Canvas()
+  // A canvas whose drawing buffer holds the Display P3 colors, cleared into it a pixel at a time.
+  const source = createContext(P3_COLORS.length, 1)
+  source.drawingBufferColorSpace = 'display-p3'
+  source.enable(source.SCISSOR_TEST)
+  P3_COLORS.forEach(([r, g, b, a], x) => {
+    source.scissor(x, 0, 1, 1)
+    source.clearColor(r / 255, g / 255, b / 255, a / 255)
+    source.clear(source.COLOR_BUFFER_BIT)
+  })
+
+  const gl = createContext(P3_COLORS.length, 1)
+  t.ok(near(opaque(upload(gl, source.canvas)), opaque(srgb), 1), 'into an sRGB context, its colors are converted to sRGB')
+  gl.unpackColorSpace = 'display-p3'
+  t.deepEqual(opaque(upload(gl, source.canvas)), opaque(P3_COLORS.flat()), 'and into a Display P3 one, they\'re as drawn')
+  for (const context of [gl, source]) {
+    context.getExtension('STACKGL_destroy_context').destroy()
+  }
+  t.end()
+})
+
+tape('color spaces: drawingBufferColorSpace and unpackColorSpace stay through a loss and a restore', async function (t) {
+  const gl = createContext(P3_COLORS.length, 1)
+  const lose = gl.getExtension('WEBGL_lose_context')
+  gl.drawingBufferColorSpace = 'display-p3'
+  gl.unpackColorSpace = 'display-p3'
+  gl.canvas.addEventListener('webglcontextlost', event => event.preventDefault())
+  lose.loseContext()
+  await new Promise(resolve => setImmediate(resolve))
+  t.deepEqual([gl.drawingBufferColorSpace, gl.unpackColorSpace], ['display-p3', 'display-p3'], 'while the context is lost')
+  gl.unpackColorSpace = 'srgb'
+  const restored = new Promise(resolve => gl.canvas.addEventListener('webglcontextrestored', resolve, { once: true }))
+  lose.restoreContext()
+  await restored
+  t.deepEqual([gl.drawingBufferColorSpace, gl.unpackColorSpace], ['display-p3', 'srgb'], 'and once it\'s restored, with what was set while it was lost')
+  const { image, srgb } = p3Canvas()
+  t.ok(near(opaque(upload(gl, image)), opaque(srgb), 1), 'which the restored context uploads with')
+  gl.getExtension('STACKGL_destroy_context').destroy()
+  t.end()
+})

@@ -1096,10 +1096,14 @@ export interface HeadlessWebGLRenderingContext extends WebGLRenderingContextBase
 export interface WebGLRenderingContextBase {
   /** [MDN Reference](https://developer.mozilla.org/docs/Web/API/WebGLRenderingContext/canvas) */
   readonly canvas: ContextCanvas;
+  /** [MDN Reference](https://developer.mozilla.org/docs/Web/API/WebGL2RenderingContext/drawingBufferColorSpace) */
+  drawingBufferColorSpace: PredefinedColorSpace;
   /** [MDN Reference](https://developer.mozilla.org/docs/Web/API/WebGLRenderingContext/drawingBufferHeight) */
   readonly drawingBufferHeight: GLsizei;
   /** [MDN Reference](https://developer.mozilla.org/docs/Web/API/WebGLRenderingContext/drawingBufferWidth) */
   readonly drawingBufferWidth: GLsizei;
+  /** [MDN Reference](https://developer.mozilla.org/docs/Web/API/WebGL2RenderingContext/unpackColorSpace) */
+  unpackColorSpace: PredefinedColorSpace;
   /** [MDN Reference](https://developer.mozilla.org/docs/Web/API/WebGLRenderingContext/activeTexture) */
   activeTexture(texture: GLenum): void;
   /** [MDN Reference](https://developer.mozilla.org/docs/Web/API/WebGLRenderingContext/attachShader) */
@@ -1828,6 +1832,8 @@ export type GLuint64 = number;
 export type Int32List = Int32Array | GLint[];
 
 export type Uint32List = Uint32Array | GLuint[];
+
+export type PredefinedColorSpace = "display-p3" | "srgb";
 
 export type WebGLPowerPreference = "default" | "high-performance" | "low-power";
 

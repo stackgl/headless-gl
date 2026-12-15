@@ -89,7 +89,7 @@ const { getEXTDisjointTimerQuery } = require('./extensions/ext-disjoint-timer-qu
 const { getEXTDisjointTimerQueryWebGL2, QUERY_COUNTER_BITS_EXT, TIMESTAMP_EXT } = require('./extensions/ext-disjoint-timer-query-webgl2')
 const { WebGLLoseContext } = require('./extensions/webgl-lose-context')
 const { LostContext } = require('./lost-context')
-const { sourceColorSpace } = require('./color-spaces')
+const { sourceColorSpace, toColorSpace } = require('./color-spaces')
 
 // The longest uniform and attribute locations, from the WebGL 1.0 and 2.0 specs.
 const WEBGL1_MAX_LOCATION_LENGTH = 256
@@ -254,6 +254,10 @@ const wrappedContexts = new WeakMap()
 // For each wrapper, the function that binds it to another context, as losing and restoring its context do.
 const rebinders = new WeakMap()
 
+// For each wrapper, the color spaces its drawingBufferColorSpace and unpackColorSpace give. Browsers keep them on the context object, so they stay through a loss and a restore.
+const wrapperColorSpaces = new WeakMap()
+const DEFAULT_COLOR_SPACES = Object.freeze({ drawingBuffer: 'srgb', unpack: 'srgb' })
+
 // The spec methods each WebGL version's wrappers get. A method headless-gl doesn't implement, such as drawingBufferStorage, stays missing.
 let wrapperMethods
 
@@ -308,6 +312,33 @@ function wrapContext (ctx, wrapper) {
     drawingBufferHeight: {
       get () { return current.drawingBufferHeight },
       set (value) { current.drawingBufferHeight = value }
+    }
+  })
+
+  // Setting drawingBufferColorSpace to another color space reallocates the drawing buffer, so it's cleared, as the WebGL spec says, unless the context is lost. Values that aren't color spaces are ignored, as Chrome ignores them, except those it throws for, which toColorSpace explains.
+  const colorSpaces = { ...DEFAULT_COLOR_SPACES }
+  wrapperColorSpaces.set(newWrapper, colorSpaces)
+  Object.defineProperties(newWrapper, {
+    drawingBufferColorSpace: {
+      get () { return colorSpaces.drawingBuffer },
+      set (value) {
+        const colorSpace = toColorSpace(value)
+        if (colorSpace !== undefined && colorSpace !== colorSpaces.drawingBuffer) {
+          colorSpaces.drawingBuffer = colorSpace
+          if (!current._destroyed) {
+            current._resetDrawingBuffer(current.drawingBufferWidth, current.drawingBufferHeight)
+          }
+        }
+      }
+    },
+    unpackColorSpace: {
+      get () { return colorSpaces.unpack },
+      set (value) {
+        const colorSpace = toColorSpace(value)
+        if (colorSpace !== undefined) {
+          colorSpaces.unpack = colorSpace
+        }
+      }
     }
   })
 
@@ -773,7 +804,12 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     this.drawingBufferHeight = height
   }
 
-  // Reads the drawing buffer as a canvas holds it for texture uploads: RGBA with 8 bits per channel, the top row first and alpha not premultiplied, as in ImageData.
+  // The color spaces of the wrapper's drawingBufferColorSpace and unpackColorSpace, or sRGB for a context without a wrapper.
+  _colorSpaces () {
+    return wrapperColorSpaces.get(this._wrapper) || DEFAULT_COLOR_SPACES
+  }
+
+  // Reads the drawing buffer as a canvas holds it for texture uploads: RGBA with 8 bits per channel, the top row first and alpha not premultiplied, as in ImageData, in drawingBufferColorSpace.
   // Whatever framebuffer, read buffer, pixel pack buffer and pack parameters are set stay set, and so do GL errors.
   _drawingBufferImage () {
     const width = this.drawingBufferWidth
@@ -833,7 +869,7 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
         }
       }
     }
-    return { width, height, data }
+    return { width, height, data, colorSpace: this._colorSpaces().drawingBuffer }
   }
 
   // Sets the errors the last _saveError took, and lastError, again. As in browsers, getError then gives each kind of error once.
@@ -3618,8 +3654,8 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
       }
     }
 
-    // Images are converted to sRGB, the color space they're uploaded in, unless UNPACK_COLORSPACE_CONVERSION_WEBGL is NONE.
-    const uploadColorSpace = 'srgb'
+    // Images are converted to unpackColorSpace, unless UNPACK_COLORSPACE_CONVERSION_WEBGL is NONE.
+    const uploadColorSpace = this._colorSpaces().unpack
     const colorSpace = super.getParameter(this.UNPACK_COLORSPACE_CONVERSION_WEBGL) === this.NONE ? uploadColorSpace : sourceColorSpace(image)
     const converted = convertImagePixels(
       data,

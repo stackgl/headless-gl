@@ -1,6 +1,6 @@
 // A Node project without the DOM types, importing gl as an ES module.
 import createGL, { createCanvas, HeadlessCanvas, WebGLContextEvent, WebGLRenderingContext, WebGL2RenderingContext, WebGLProgram } from 'gl'
-import type { CanvasOptions, ContextOptions, EXT_render_snorm, GLenum, WebGLTexture, WEBGL_render_shared_exponent } from 'gl'
+import type { CanvasOptions, ContextOptions, EXT_render_snorm, GLenum, PredefinedColorSpace, WebGLTexture, WEBGL_render_shared_exponent } from 'gl'
 
 const gl = createGL(1, 1)
 gl.clearColor(1, 0, 0, 1)
@@ -15,6 +15,11 @@ const mirrorClamp: number | undefined = gl.getExtension('EXT_texture_mirror_clam
 const depthClamp: number | undefined = gl.getExtension('EXT_depth_clamp')?.DEPTH_CLAMP_EXT
 // @ts-expect-error getExtension returns null for unsupported extensions, including those the DOM types don't declare.
 gl.getExtension('EXT_texture_mirror_clamp_to_edge').MIRROR_CLAMP_TO_EDGE_EXT
+
+gl.unpackColorSpace = 'display-p3'
+const drawingBufferColorSpace: PredefinedColorSpace = gl.drawingBufferColorSpace
+// @ts-expect-error The color spaces are the ones browsers ship.
+gl.drawingBufferColorSpace = 'rec2020'
 
 gl.canvas.width = 2
 gl.canvas.style.width = '2px'
@@ -119,4 +124,4 @@ document.title
 gl.getExtension('STACKGL_destroy_context').destroy()
 gl2.getExtension('STACKGL_destroy_context').destroy()
 
-export { textureCube, mirrorClamp, depthClamp, either, onSwiftShader, onMetal, canvasOnOpenGL, constructedCanvas, fromContextOptions }
+export { textureCube, mirrorClamp, depthClamp, drawingBufferColorSpace, either, onSwiftShader, onMetal, canvasOnOpenGL, constructedCanvas, fromContextOptions }

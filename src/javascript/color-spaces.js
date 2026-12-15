@@ -4,6 +4,21 @@
 // The color spaces browsers ship. The HTML spec also has 'srgb-linear' and 'display-p3-linear', which Chrome has behind a flag.
 const COLOR_SPACES = ['srgb', 'display-p3']
 
+// The other values of Chrome's PredefinedColorSpace, which it only has behind flags, so that setting one throws a TypeError there.
+const FLAGGED_COLOR_SPACES = ['srgb-linear', 'display-p3-linear', 'rec2020', 'rec2100-hlg', 'rec2100-pq', 'rec2100-linear']
+
+// Converts a value set to drawingBufferColorSpace or unpackColorSpace as Chrome does: it gives one of COLOR_SPACES, or undefined for any other string, which WebIDL says to ignore, and throws a TypeError for a value Chrome only has behind a flag, or a Symbol.
+function toColorSpace (value) {
+  const string = `${value}`
+  if (COLOR_SPACES.includes(string)) {
+    return string
+  }
+  if (FLAGGED_COLOR_SPACES.includes(string)) {
+    throw new TypeError(`The provided value '${string}' is not a valid enum value of the type PredefinedColorSpace.`)
+  }
+  return undefined
+}
+
 const TO_XYZ_D50 = {
   srgb: [
     [0x6FA2 / 0x10000, 0x6299 / 0x10000, 0x24A0 / 0x10000],
@@ -94,4 +109,4 @@ function sourceColorSpace (image) {
   return COLOR_SPACES.includes(image.colorSpace) ? image.colorSpace : 'srgb'
 }
 
-module.exports = { COLOR_SPACES, convertColorSpace, sourceColorSpace }
+module.exports = { COLOR_SPACES, convertColorSpace, sourceColorSpace, toColorSpace }
