@@ -219,7 +219,7 @@ Resizes the drawing buffer of a WebGL rendering context
 * `width` is the new width of the drawing buffer for the context
 * `height` is the new height of the drawing buffer for the context
 
-Like other extensions, it does nothing once its context is lost, even after `WEBGL_lose_context` restores the context, so get it again from the restored context. While a context is lost, setting its canvas's `width` and `height` sets the size the restored context gets, as in browsers.
+Unlike the spec's extensions, it stays the same object through a loss and resizes the restored context, as `WEBGL_lose_context` keeps working, so it can be kept from when the context was created. It does nothing while the context is lost, but setting the canvas's `width` and `height` then sets the size the restored context gets, as in browsers.
 
 #### `STACKGL_destroy_context`
 
@@ -250,7 +250,7 @@ interface STACKGL_destroy_context {
 ##### `gl.getExtension('STACKGL_destroy_context').destroy()`
 Immediately destroys the context and all associated resources, which loses the context for good. It then behaves as a lost context does in browsers: `isContextLost()` returns `true`, `getError()` returns `CONTEXT_LOST_WEBGL` once, and the other methods do nothing and return `null`, or the values the WebGL spec gives for a lost context, so code that deletes its objects afterwards still works. As for any loss, `webglcontextlost` fires at the canvas after the current task, but unlike after `WEBGL_lose_context`'s `loseContext()`, canceling it doesn't let `restoreContext()` restore the context. Calling `destroy()` again does nothing. A canvas's `[Symbol.dispose]()` destroys its context the same way.
 
-Like other extensions, it does nothing once its context is lost, even after `WEBGL_lose_context` restores the context, so get it again from the restored context. Unlike the spec's extensions, `getExtension()` still gives it while a context is lost, so `gl.getExtension('STACKGL_destroy_context').destroy()` works after a library has lost the context, as PixiJS does when it's destroyed. That one stops the context from being restored.
+Unlike the spec's extensions, it stays the same object through a loss and destroys the restored context, as `WEBGL_lose_context` keeps working, so code that keeps it from when it created the context can still destroy the context, as a browser's canvas can be disposed of after a loss. `getExtension()` still gives it while a context is lost, too, so `gl.getExtension('STACKGL_destroy_context').destroy()` works after a library has lost the context, as PixiJS does when it's destroyed. Calling it while the context is lost stops the context from being restored.
 
 ### WebGL2
 

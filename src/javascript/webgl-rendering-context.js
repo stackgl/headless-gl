@@ -193,9 +193,9 @@ const availableExtensions = {
   oes_texture_float_linear: getOESTextureFloatLinear,
   oes_standard_derivatives: getOESStandardDerivatives,
   oes_vertex_array_object: getOESVertexArrayObject,
-  stackgl_destroy_context: getSTACKGLDestroyContext,
-  stackgl_resize_drawingbuffer: getSTACKGLResizeDrawingBuffer,
-  // It acts on whichever context the wrapper has, since it stays enabled through a loss, as the spec says, and works on the restored context.
+  // These three act on whichever context the wrapper has, since they stay enabled through a loss, as the spec says of WEBGL_lose_context, and work on the restored context.
+  stackgl_destroy_context: ctx => getSTACKGLDestroyContext(currentContext(ctx._wrapper)),
+  stackgl_resize_drawingbuffer: ctx => getSTACKGLResizeDrawingBuffer(currentContext(ctx._wrapper)),
   webgl_lose_context: ctx => new WebGLLoseContext(currentContext(ctx._wrapper)),
   webgl_draw_buffers: getWebGLDrawBuffers,
   ext_blend_minmax: getEXTBlendMinMax,
@@ -2071,7 +2071,7 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     if (!this._wrapper) {
       return
     }
-    const lost = new LostContext(this, restorable)
+    const lost = new LostContext(this, restorable, currentContext(this._wrapper))
     rebinders.get(this._wrapper)(lost)
     setImmediate(() => lost._fireContextLost())
   }

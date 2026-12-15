@@ -1,12 +1,12 @@
-// destroy is bound, so it can be called on its own. As the WebGL spec says of every extension but WEBGL_lose_context, it does nothing once its context is lost, even after WEBGL_lose_context restores it, when getExtension gives the restored context a new one.
+// destroy is bound, so it can be called on its own. currentContext gives the context the wrapper has now, the live one or the lost one: unlike the spec's extensions, this one stays enabled through a loss and works on the restored context, as WEBGL_lose_context does, so code that keeps it from when it created the context can still destroy that context, as a browser's canvas can be disposed of after a loss. On a lost context, it stops the context from being restored.
 class STACKGLDestroyContext {
-  constructor (ctx) {
-    this.destroy = ctx.destroy.bind(ctx)
+  constructor (currentContext) {
+    this.destroy = () => currentContext().destroy()
   }
 }
 
-function getSTACKGLDestroyContext (ctx) {
-  return new STACKGLDestroyContext(ctx)
+function getSTACKGLDestroyContext (currentContext) {
+  return new STACKGLDestroyContext(currentContext)
 }
 
 module.exports = { getSTACKGLDestroyContext, STACKGLDestroyContext }

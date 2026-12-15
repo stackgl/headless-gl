@@ -42,14 +42,17 @@ const CREATED_CLASSES = {
   createVertexArray: WebGLVertexArrayObject
 }
 
-// The one extension that stays enabled through a loss, as the spec says, and that a restored context keeps. The spec disables the others.
+// The one spec extension that stays enabled through a loss, as the spec says, and that a restored context keeps. The spec disables the others.
 const LOSE_CONTEXT_EXTENSION = 'webgl_lose_context'
 
-// headless-gl's own extensions, which getExtension still gives for a lost context, though the spec says it gives null, so that code which destroys a context when it's done with it, as gl.getExtension('STACKGL_destroy_context').destroy(), still works after a library has lost the context, as PixiJS does when it's destroyed.
+// headless-gl's own extensions, which stay enabled through a loss too, and which getExtension still gives for a lost context, though the spec says it gives null, so that code which destroys a context when it's done with it, as gl.getExtension('STACKGL_destroy_context').destroy(), still works after a library has lost the context, as PixiJS does when it's destroyed.
 const OWN_EXTENSIONS = {
   stackgl_destroy_context: getSTACKGLDestroyContext,
   stackgl_resize_drawingbuffer: getSTACKGLResizeDrawingBuffer
 }
+
+// The extensions a lost context takes from the live one, and that a restored context keeps.
+const KEPT_EXTENSIONS = [LOSE_CONTEXT_EXTENSION, ...Object.keys(OWN_EXTENSIONS)]
 
 // An object that a create method returns while its context is lost, which the spec says is invalidated. A lost context's methods ignore it, and a restored context's set INVALID_OPERATION for it, as for an object from another context, since no context owns it. Its name isn't 0, a deleted object's name, for which they'd set INVALID_VALUE.
 function invalidatedObject (Class, ctx) {
@@ -106,18 +109,20 @@ function fireContextEvent (wrapper, type, eventInit) {
 
 // What a context becomes when it's lost, by STACKGL_destroy_context's destroy or WEBGL_lose_context's loseContext, as the WebGL spec's lost context: its wrapper's methods become this object's, which do nothing and return what lostResult gives, until WEBGL_lose_context restores it with a new context.
 class LostContext {
-  // restorable says whether WEBGL_lose_context lost it, so that it can be restored once the canvas's webglcontextlost has been canceled.
-  constructor (ctx, restorable) {
+  // restorable says whether WEBGL_lose_context lost it, so that it can be restored once the canvas's webglcontextlost has been canceled. currentContext gives the context the wrapper has now, for the extensions from OWN_EXTENSIONS that getExtension creates.
+  constructor (ctx, restorable, currentContext) {
     this._webgl2 = ctx._isWebGL2()
     this._canvas = ctx._canvas
     this._contextAttributes = ctx._contextAttributes
     // Not enumerable, as on a live context, which webgl-rendering-context.js explains.
     Object.defineProperty(this, '_wrapper', { value: ctx._wrapper, writable: true, configurable: true })
+    this._currentContext = currentContext
+    // A restored context gets these.
     this._extensions = {}
-    // The extensions from OWN_EXTENSIONS that getExtension has given. They're kept apart from _extensions, which a restored context gets.
-    this._ownExtensions = {}
-    if (LOSE_CONTEXT_EXTENSION in ctx._extensions) {
-      this._extensions[LOSE_CONTEXT_EXTENSION] = ctx._extensions[LOSE_CONTEXT_EXTENSION]
+    for (const name of KEPT_EXTENSIONS) {
+      if (name in ctx._extensions) {
+        this._extensions[name] = ctx._extensions[name]
+      }
     }
     // getError gives CONTEXT_LOST_WEBGL once, then the errors WEBGL_lose_context sets.
     this._errors = [gl.CONTEXT_LOST_WEBGL]
@@ -145,16 +150,16 @@ class LostContext {
     }
   }
 
-  // null, as the spec says for a lost context, but for headless-gl's own extensions, which OWN_EXTENSIONS explains. The lost context's STACKGL_destroy_context stops it from being restored, as disposing its canvas does, and its STACKGL_resize_drawingbuffer does nothing.
+  // null, as the spec says for a lost context, but for headless-gl's own extensions, which OWN_EXTENSIONS explains. Those are the same objects the live context gave, if it gave them, and the restored context keeps them. While the context is lost, STACKGL_destroy_context stops it from being restored, as disposing its canvas does, and STACKGL_resize_drawingbuffer does nothing.
   getExtension (name) {
     const str = String(name).toLowerCase()
     if (!(str in OWN_EXTENSIONS)) {
       return null
     }
-    if (!(str in this._ownExtensions)) {
-      this._ownExtensions[str] = OWN_EXTENSIONS[str](this)
+    if (!(str in this._extensions)) {
+      this._extensions[str] = OWN_EXTENSIONS[str](this._currentContext)
     }
-    return this._ownExtensions[str]
+    return this._extensions[str]
   }
 
   // COMPLETION_STATUS_KHR is true, so that code waiting for a compile or link to finish stops waiting, as KHR_parallel_shader_compile's spec says, and as Chrome gives whether or not the extension was enabled. Anything else is null.

@@ -90,35 +90,44 @@ tape('context loss: disposing a canvas loses its context for good, as STACKGL_de
   t.end()
 })
 
-tape('context loss: headless-gl\'s extensions from before a loss do nothing, as other extensions do', async function (t) {
+tape('context loss: headless-gl\'s extensions stay the same through a loss and work on the restored context, as WEBGL_lose_context does', async function (t) {
   const gl = createContext(2, 2)
   const lose = gl.getExtension('WEBGL_lose_context')
   const resize = gl.getExtension('STACKGL_resize_drawingbuffer')
   const destroy = gl.getExtension('STACKGL_destroy_context')
 
   await loseRestorably(gl)
+  t.equal(gl.getExtension('STACKGL_resize_drawingbuffer'), resize, 'getExtension gives the same objects while the context is lost')
+  t.equal(gl.getExtension('STACKGL_destroy_context'), destroy)
   resize.resize(5, 5)
   t.equal(gl.canvas.width, 2, 'STACKGL_resize_drawingbuffer does nothing while it\'s lost')
   gl.canvas.width = 3
   gl.canvas.height = 4
-  destroy.destroy()
   await restore(gl, lose)
-  t.notOk(gl.isContextLost(), 'nor does STACKGL_destroy_context, so the context is restored')
   t.equal(gl.drawingBufferWidth, 3, 'the restored context has the size its canvas was given while it was lost, as in browsers')
   t.equal(gl.drawingBufferHeight, 4)
+  t.equal(gl.getExtension('STACKGL_resize_drawingbuffer'), resize, 'getExtension gives the restored context the same objects')
+  t.equal(gl.getExtension('STACKGL_destroy_context'), destroy)
 
   resize.resize(5, 5)
-  t.equal(gl.drawingBufferWidth, 3, 'the extensions from before the loss still do nothing')
+  t.equal(gl.drawingBufferWidth, 5, 'STACKGL_resize_drawingbuffer resizes the restored context')
   destroy.destroy()
-  t.notOk(gl.isContextLost())
-  const newResize = gl.getExtension('STACKGL_resize_drawingbuffer')
-  const newDestroy = gl.getExtension('STACKGL_destroy_context')
-  t.notEqual(newResize, resize, 'getExtension gives the restored context new ones')
-  t.notEqual(newDestroy, destroy)
-  newResize.resize(5, 5)
-  t.equal(gl.drawingBufferWidth, 5, 'which work')
-  newDestroy.destroy()
-  t.ok(gl.isContextLost())
+  t.ok(gl.isContextLost(), 'and STACKGL_destroy_context destroys it')
+  t.end()
+})
+
+tape('context loss: STACKGL_destroy_context from before a loss stops the context from being restored', async function (t) {
+  const gl = createContext(2, 2)
+  const lose = gl.getExtension('WEBGL_lose_context')
+  const destroy = gl.getExtension('STACKGL_destroy_context')
+
+  await loseRestorably(gl)
+  destroy.destroy()
+  lose.restoreContext()
+  t.equal(gl.getError(), gl.CONTEXT_LOST_WEBGL)
+  t.equal(gl.getError(), gl.INVALID_OPERATION, 'restoreContext sets INVALID_OPERATION, as after disposing the canvas')
+  await nextTask()
+  t.ok(gl.isContextLost(), 'so it stays lost')
   t.end()
 })
 
