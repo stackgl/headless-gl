@@ -297,6 +297,12 @@ declare namespace createContext {
 
   interface OES_sample_variables {}
 
+  interface OES_shader_multisample_interpolation {
+    readonly MIN_FRAGMENT_INTERPOLATION_OFFSET_OES: 0x8E5B;
+    readonly MAX_FRAGMENT_INTERPOLATION_OFFSET_OES: 0x8E5C;
+    readonly FRAGMENT_INTERPOLATION_OFFSET_BITS_OES: 0x8E5D;
+  }
+
   /**
    * getExtension for the extensions headless-gl supports that TypeScript's DOM types don't declare yet.
    */
@@ -316,6 +322,7 @@ declare namespace createContext {
     getExtension(extensionName: "EXT_conservative_depth"): EXT_conservative_depth | null;
     getExtension(extensionName: "NV_shader_noperspective_interpolation"): NV_shader_noperspective_interpolation | null;
     getExtension(extensionName: "OES_sample_variables"): OES_sample_variables | null;
+    getExtension(extensionName: "OES_shader_multisample_interpolation"): OES_shader_multisample_interpolation | null;
   }
 
   /**
