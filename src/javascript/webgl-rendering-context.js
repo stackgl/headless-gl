@@ -4005,6 +4005,14 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     }
   }
 
+  // Flushes the commands once when a query's result, or a fence's signal, is still pending as it's checked, as Chrome does, since the GPU only starts on commands once they've been submitted. Some backends don't submit them for a check, as Metal and macOS's OpenGL don't for a fence, so code that polls without flushing, which works in browsers, would otherwise never see the result.
+  _flushPending (object) {
+    if (!object._flushed) {
+      object._flushed = true
+      super.flush()
+    }
+  }
+
   fenceSync (condition, flags) {
     const id = super.fenceSync(condition | 0, flags | 0)
     if (id <= 0) return null
@@ -4027,7 +4035,13 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
       this.setError(this.INVALID_OPERATION)
       return this.WAIT_FAILED
     }
-    return super.clientWaitSync(sync._, flags | 0, timeout)
+    flags |= 0
+    // The first wait flushes, as _flushPending explains, so that a wait without SYNC_FLUSH_COMMANDS_BIT can end before its timeout. GL only flushes for the bit while the fence is unsignaled.
+    if (!sync._flushed && (flags === 0 || flags === this.SYNC_FLUSH_COMMANDS_BIT)) {
+      sync._flushed = true
+      flags = this.SYNC_FLUSH_COMMANDS_BIT
+    }
+    return super.clientWaitSync(sync._, flags, timeout)
   }
 
   waitSync (sync, flags, timeout) {
@@ -4040,11 +4054,18 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     if (!this._checkObjectArgument(sync, WebGLSync, 'getSyncParameter(WebGLSync, GLenum)')) {
       return null
     }
+    pname |= 0
     this._saveError()
-    const value = super.getSyncParameter(sync._, pname | 0)
+    const value = super.getSyncParameter(sync._, pname)
     const error = this.getError()
     this._restoreError(error)
-    return error === this.NO_ERROR ? value : null
+    if (error !== this.NO_ERROR) {
+      return null
+    }
+    if (pname === this.SYNC_STATUS && value === this.UNSIGNALED) {
+      this._flushPending(sync)
+    }
+    return value
   }
 
   beginQuery (target, query) {
@@ -4058,6 +4079,7 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     this._restoreError(error)
     if (error === this.NO_ERROR) {
       query._target = target
+      query._flushed = false
     }
   }
 
@@ -4094,7 +4116,13 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     if (error !== this.NO_ERROR) {
       return null
     }
-    return pname === this.QUERY_RESULT_AVAILABLE ? !!value : value
+    if (pname === this.QUERY_RESULT_AVAILABLE) {
+      if (!value) {
+        this._flushPending(query)
+      }
+      return !!value
+    }
+    return value
   }
 
   samplerParameterf (sampler, pname, param) {

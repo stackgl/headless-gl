@@ -10,6 +10,8 @@ class WebGLTimerQueryEXT {
     this._ctx = ctx
     // GL ties a query to the target of its first beginQueryEXT.
     this._target = 0
+    // Whether checking for its result has flushed the commands since it was last used, which _flushPending explains.
+    this._flushed = false
   }
 }
 
@@ -68,6 +70,7 @@ class EXTDisjointTimerQuery {
     ctx._restoreError(error)
     if (error === ctx.NO_ERROR) {
       query._target = target
+      query._flushed = false
     }
   }
 
@@ -78,6 +81,7 @@ class EXTDisjointTimerQuery {
   queryCounterEXT (query, target) {
     if (this._ctx._checkObjectArgument(query, WebGLTimerQueryEXT, 'queryCounterEXT(WebGLTimerQueryEXT, GLenum)')) {
       gl.queryCounterEXT.call(this._ctx, query._, target | 0)
+      query._flushed = false
     }
   }
 
@@ -112,7 +116,13 @@ class EXTDisjointTimerQuery {
     if (error !== ctx.NO_ERROR) {
       return null
     }
-    return pname === this.QUERY_RESULT_AVAILABLE_EXT ? !!value : value
+    if (pname === this.QUERY_RESULT_AVAILABLE_EXT) {
+      if (!value) {
+        ctx._flushPending(query)
+      }
+      return !!value
+    }
+    return value
   }
 }
 

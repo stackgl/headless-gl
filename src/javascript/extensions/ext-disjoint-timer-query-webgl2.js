@@ -20,6 +20,7 @@ class EXTDisjointTimerQueryWebGL2 {
   queryCounterEXT (query, target) {
     if (this._ctx._checkObjectArgument(query, WebGLQuery, 'queryCounterEXT(WebGLQuery, GLenum)')) {
       gl.queryCounterEXT.call(this._ctx, query._, target | 0)
+      query._flushed = false
     }
   }
 }

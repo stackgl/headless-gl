@@ -2,6 +2,7 @@
 
 const tape = require('tape')
 const createContext = require('../index')
+const poll = require('./util/poll')
 
 tape('sync objects: fenceSync returns a WebGLSync', function (t) {
   const gl = createContext(1, 1, {}, { contextType: 'webgl2' })
@@ -55,6 +56,27 @@ tape('sync objects: clientWaitSync timeouts', function (t) {
   t.equal(gl.clientWaitSync(sync, 0, Infinity), gl.ALREADY_SIGNALED, 'clientWaitSync takes Infinity')
   t.equal(gl.clientWaitSync(sync, 0, NaN), gl.ALREADY_SIGNALED, 'and NaN')
   t.equal(gl.getError(), gl.NO_ERROR, 'without an error')
+
+  gl.getExtension('STACKGL_destroy_context').destroy()
+  t.end()
+})
+
+tape('sync objects: a fence that nothing flushes signals when it\'s polled, as in Chrome', async function (t) {
+  const gl = createContext(1, 1, {}, { contextType: 'webgl2' })
+
+  gl.clear(gl.COLOR_BUFFER_BIT)
+  const polled = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+  t.ok(await poll(() => gl.getSyncParameter(polled, gl.SYNC_STATUS) === gl.SIGNALED), 'getSyncParameter\'s SYNC_STATUS becomes SIGNALED')
+
+  gl.clear(gl.COLOR_BUFFER_BIT)
+  const waited = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+  t.ok(await poll(() => gl.clientWaitSync(waited, 0, 0) !== gl.TIMEOUT_EXPIRED), 'so does clientWaitSync without SYNC_FLUSH_COMMANDS_BIT')
+
+  gl.clear(gl.COLOR_BUFFER_BIT)
+  const blocking = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+  const result = gl.clientWaitSync(blocking, 0, 1e9)
+  t.ok(result === gl.CONDITION_SATISFIED || result === gl.ALREADY_SIGNALED, 'and clientWaitSync without it doesn\'t wait out its timeout')
+  t.equal(gl.getError(), gl.NO_ERROR, 'no GL errors')
 
   gl.getExtension('STACKGL_destroy_context').destroy()
   t.end()

@@ -3,6 +3,7 @@
 const tape = require('tape')
 const createContext = require('../index')
 const drawPixel = require('./util/draw-pixel')
+const poll = require('./util/poll')
 
 const FRAGMENT_SHADER = `#version 300 es
 precision mediump float;
@@ -66,6 +67,32 @@ tape('queries: occlusion query results', function (t) {
   t.equal(gl.getError(), gl.INVALID_ENUM, 'and sets INVALID_ENUM')
 
   gl.getExtension('STACKGL_destroy_context').destroy()
+  t.end()
+})
+
+tape('queries: a result that nothing flushes becomes available when it\'s polled, as in Chrome', async function (t) {
+  const gl = createContext(1, 1, {}, { contextType: 'webgl2' })
+
+  const query = gl.createQuery()
+  for (const message of ['getQueryParameter\'s QUERY_RESULT_AVAILABLE becomes true', 'and again when the query is used again']) {
+    gl.beginQuery(gl.ANY_SAMPLES_PASSED, query)
+    drawPixel(gl, FRAGMENT_SHADER)
+    gl.endQuery(gl.ANY_SAMPLES_PASSED)
+    t.ok(await poll(() => gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE)), message)
+  }
+  t.equal(gl.getError(), gl.NO_ERROR, 'no GL errors')
+  gl.getExtension('STACKGL_destroy_context').destroy()
+
+  const gl1 = createContext(1, 1)
+  const timer = gl1.getExtension('EXT_disjoint_timer_query')
+  if (timer) {
+    const timerQuery = timer.createQueryEXT()
+    timer.beginQueryEXT(timer.TIME_ELAPSED_EXT, timerQuery)
+    gl1.clear(gl1.COLOR_BUFFER_BIT)
+    timer.endQueryEXT(timer.TIME_ELAPSED_EXT)
+    t.ok(await poll(() => timer.getQueryObjectEXT(timerQuery, timer.QUERY_RESULT_AVAILABLE_EXT)), 'and so does EXT_disjoint_timer_query\'s QUERY_RESULT_AVAILABLE_EXT')
+  }
+  gl1.getExtension('STACKGL_destroy_context').destroy()
   t.end()
 })
 

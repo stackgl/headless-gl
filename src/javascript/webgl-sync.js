@@ -5,6 +5,8 @@ class WebGLSync {
     checkConstructedByContext(ctx)
     this._ = _
     this._ctx = ctx
+    // Whether checking its status has flushed the commands, which _flushPending explains.
+    this._flushed = false
   }
 }
 
