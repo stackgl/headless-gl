@@ -3,6 +3,10 @@
     "status": "fail",
     "difference": "headless-gl doesn't antialias, so the antialias context attribute is always false."
   },
+  "conformance2_extensions_ext-disjoint-timer-query-webgl2": {
+    "status": "fail",
+    "difference": "Query results are available as soon as the GPU has them, even in the task that ended the query, where browsers wait until control returns to the event loop. The README's WebGL2 section explains why."
+  },
   "conformance2_extensions_webgl-multi-draw-instanced-base-vertex-base-instance": {
     "status": "fail",
     "difference": "Nothing composites the drawing buffer in Node, so with preserveDrawingBuffer false it isn't cleared after compositing, as the test's last checks expect. The multi-draw checks pass."

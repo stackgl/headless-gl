@@ -312,6 +312,37 @@ declare namespace createContext {
   }
 
   /**
+   * A query object of EXT_disjoint_timer_query, which only its createQueryEXT makes.
+   */
+  interface WebGLTimerQueryEXT {}
+
+  interface EXT_disjoint_timer_query {
+    readonly QUERY_COUNTER_BITS_EXT: 0x8864;
+    readonly CURRENT_QUERY_EXT: 0x8865;
+    readonly QUERY_RESULT_EXT: 0x8866;
+    readonly QUERY_RESULT_AVAILABLE_EXT: 0x8867;
+    readonly TIME_ELAPSED_EXT: 0x88BF;
+    readonly TIMESTAMP_EXT: 0x8E28;
+    readonly GPU_DISJOINT_EXT: 0x8FBB;
+    createQueryEXT(): WebGLTimerQueryEXT;
+    deleteQueryEXT(query: WebGLTimerQueryEXT | null): void;
+    isQueryEXT(query: WebGLTimerQueryEXT | null): boolean;
+    beginQueryEXT(target: GLenum, query: WebGLTimerQueryEXT): void;
+    endQueryEXT(target: GLenum): void;
+    queryCounterEXT(query: WebGLTimerQueryEXT, target: GLenum): void;
+    getQueryEXT(target: GLenum, pname: GLenum): any;
+    getQueryObjectEXT(query: WebGLTimerQueryEXT, pname: GLenum): any;
+  }
+
+  interface EXT_disjoint_timer_query_webgl2 {
+    readonly QUERY_COUNTER_BITS_EXT: 0x8864;
+    readonly TIME_ELAPSED_EXT: 0x88BF;
+    readonly TIMESTAMP_EXT: 0x8E28;
+    readonly GPU_DISJOINT_EXT: 0x8FBB;
+    queryCounterEXT(query: WebGLQuery, target: GLenum): void;
+  }
+
+  /**
    * getExtension for the extensions headless-gl supports that TypeScript's DOM types don't declare yet.
    */
   interface SupplementalExtensions {
@@ -332,6 +363,8 @@ declare namespace createContext {
     getExtension(extensionName: "OES_sample_variables"): OES_sample_variables | null;
     getExtension(extensionName: "OES_shader_multisample_interpolation"): OES_shader_multisample_interpolation | null;
     getExtension(extensionName: "WEBGL_blend_func_extended"): WEBGL_blend_func_extended | null;
+    getExtension(extensionName: "EXT_disjoint_timer_query"): EXT_disjoint_timer_query | null;
+    getExtension(extensionName: "EXT_disjoint_timer_query_webgl2"): EXT_disjoint_timer_query_webgl2 | null;
   }
 
   /**

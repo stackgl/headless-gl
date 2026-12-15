@@ -660,6 +660,8 @@ WebGLRenderingContext::WebGLRenderingContext(bool createWebGL2Context, const std
     webGLToANGLEExtensions.insert({"OES_sample_variables", {"GL_OES_sample_variables"}});
     webGLToANGLEExtensions.insert(
         {"OES_shader_multisample_interpolation", {"GL_OES_shader_multisample_interpolation"}});
+    webGLToANGLEExtensions.insert(
+        {"EXT_disjoint_timer_query_webgl2", {"GL_EXT_disjoint_timer_query"}});
   } else {
     // ANGLE only makes 16-bit float color buffers renderable on WebGL1 with its OES_texture_half_float too. The JavaScript still rejects half-float textures until WebGL's OES_texture_half_float is enabled.
     webGLToANGLEExtensions.insert(
@@ -686,6 +688,7 @@ WebGLRenderingContext::WebGLRenderingContext(bool createWebGL2Context, const std
     webGLToANGLEExtensions.insert({"EXT_sRGB", {"GL_EXT_sRGB"}});
     webGLToANGLEExtensions.insert({"OES_fbo_render_mipmap", {"GL_OES_fbo_render_mipmap"}});
     webGLToANGLEExtensions.insert({"EXT_frag_depth", {"GL_EXT_frag_depth"}});
+    webGLToANGLEExtensions.insert({"EXT_disjoint_timer_query", {"GL_EXT_disjoint_timer_query"}});
     // ANGLE enables these, and OES_depth_texture, in every context. The JavaScript rejects depth textures until WEBGL_depth_texture is enabled, and then applies its limits, which OES_depth_texture doesn't have.
     webGLToANGLEExtensions.insert(
         {"WEBGL_depth_texture", {"GL_ANGLE_depth_texture", "GL_OES_packed_depth_stencil"}});
@@ -2491,6 +2494,7 @@ GL_METHOD(GetParameter) {
   case GL_DEPTH_TEST:
   case GL_DEPTH_WRITEMASK:
   case GL_DITHER:
+  case GL_GPU_DISJOINT_EXT:
   case GL_POLYGON_OFFSET_FILL:
   case GL_POLYGON_OFFSET_LINE_ANGLE:
   case GL_RASTERIZER_DISCARD:
@@ -2522,6 +2526,16 @@ GL_METHOD(GetParameter) {
     glGetFloatvRobustANGLE(name, sizeof(GLfloat), &bytesWritten, &params);
 
     ReturnParamValueOrNull(info, Nan::New<v8::Number>(params), bytesWritten);
+
+    return;
+  }
+
+  // EXT_disjoint_timer_query's GPU time, in nanoseconds, which can be more than 32 bits hold.
+  case GL_TIMESTAMP_EXT: {
+    GLint64 params = 0;
+    glGetInteger64vRobustANGLE(name, sizeof(GLint64), &bytesWritten, &params);
+
+    ReturnParamValueOrNull(info, Nan::New<v8::Number>(static_cast<double>(params)), bytesWritten);
 
     return;
   }
@@ -3726,8 +3740,81 @@ GL_METHOD(GetQueryParameter) {
   GL_BOILERPLATE;
   GLuint query = Nan::To<uint32_t>(info[0]).ToChecked();
   GLenum pname = Nan::To<int32_t>(info[1]).ToChecked();
+  // With EXT_disjoint_timer_query_webgl2, a result can be a number of nanoseconds, or a timestamp in them, which can be more than 32 bits hold. ANGLE's 64-bit query needs the extension enabled.
+  if (pname == GL_QUERY_RESULT && inst->enabledExtensions.count("GL_EXT_disjoint_timer_query") != 0) {
+    GLuint64 result = 0;
+    glGetQueryObjectui64vEXT(query, pname, &result);
+    info.GetReturnValue().Set(Nan::New<v8::Number>(static_cast<double>(result)));
+    return;
+  }
   GLuint result = 0;
   glGetQueryObjectuiv(query, pname, &result);
+  info.GetReturnValue().Set(Nan::New(result));
+}
+
+// EXT_disjoint_timer_query's and EXT_disjoint_timer_query_webgl2's queryCounterEXT, which records the GPU's time in the query once the commands before it finish. ANGLE takes only TIMESTAMP_EXT, and a query that hasn't been used with another target.
+GL_METHOD(QueryCounterEXT) {
+  GL_BOILERPLATE;
+  GLuint query = Nan::To<uint32_t>(info[0]).ToChecked();
+  GLenum target = Nan::To<int32_t>(info[1]).ToChecked();
+  glQueryCounterEXT(query, target);
+}
+
+// EXT_disjoint_timer_query's query methods, for WebGL1, which doesn't have OpenGL ES 3.0's. ANGLE checks the targets, the parameters, and the query's state, as it does for WebGL2's.
+GL_METHOD(CreateQueryEXT) {
+  GL_BOILERPLATE;
+  GLuint query = 0;
+  glGenQueriesEXT(1, &query);
+  info.GetReturnValue().Set(Nan::New(query));
+}
+
+GL_METHOD(DeleteQueryEXT) {
+  GL_BOILERPLATE;
+  GLuint query = Nan::To<uint32_t>(info[0]).ToChecked();
+  glDeleteQueriesEXT(1, &query);
+}
+
+GL_METHOD(IsQueryEXT) {
+  GL_BOILERPLATE;
+  GLuint query = Nan::To<uint32_t>(info[0]).ToChecked();
+  info.GetReturnValue().Set(Nan::New<v8::Boolean>(glIsQueryEXT(query) != GL_FALSE));
+}
+
+GL_METHOD(BeginQueryEXT) {
+  GL_BOILERPLATE;
+  GLenum target = Nan::To<int32_t>(info[0]).ToChecked();
+  GLuint query = Nan::To<uint32_t>(info[1]).ToChecked();
+  glBeginQueryEXT(target, query);
+}
+
+GL_METHOD(EndQueryEXT) {
+  GL_BOILERPLATE;
+  GLenum target = Nan::To<int32_t>(info[0]).ToChecked();
+  glEndQueryEXT(target);
+}
+
+GL_METHOD(GetQueryEXT) {
+  GL_BOILERPLATE;
+  GLenum target = Nan::To<int32_t>(info[0]).ToChecked();
+  GLenum pname = Nan::To<int32_t>(info[1]).ToChecked();
+  GLint result = 0;
+  glGetQueryivEXT(target, pname, &result);
+  info.GetReturnValue().Set(Nan::New(result));
+}
+
+GL_METHOD(GetQueryObjectEXT) {
+  GL_BOILERPLATE;
+  GLuint query = Nan::To<uint32_t>(info[0]).ToChecked();
+  GLenum pname = Nan::To<int32_t>(info[1]).ToChecked();
+  // A result is a number of nanoseconds, or a timestamp in them, which can be more than 32 bits hold.
+  if (pname == GL_QUERY_RESULT_EXT) {
+    GLuint64 result = 0;
+    glGetQueryObjectui64vEXT(query, pname, &result);
+    info.GetReturnValue().Set(Nan::New<v8::Number>(static_cast<double>(result)));
+    return;
+  }
+  GLuint result = 0;
+  glGetQueryObjectuivEXT(query, pname, &result);
   info.GetReturnValue().Set(Nan::New(result));
 }
 

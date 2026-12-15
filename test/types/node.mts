@@ -71,6 +71,18 @@ gl2.getExtension('OES_draw_buffers_indexed')?.colorMaskiOES(1, true, false, true
 const clipControl = gl.getExtension('EXT_clip_control')
 clipControl?.clipControlEXT(clipControl.UPPER_LEFT_EXT, clipControl.ZERO_TO_ONE_EXT)
 gl.getExtension('EXT_polygon_offset_clamp')?.polygonOffsetClampEXT(1, 1, 0.01)
+const timerQuery = gl.getExtension('EXT_disjoint_timer_query')
+if (timerQuery) {
+  const query = timerQuery.createQueryEXT()
+  timerQuery.beginQueryEXT(timerQuery.TIME_ELAPSED_EXT, query)
+  timerQuery.endQueryEXT(timerQuery.TIME_ELAPSED_EXT)
+  const elapsed: number | null = timerQuery.getQueryObjectEXT(query, timerQuery.QUERY_RESULT_EXT)
+}
+const timerQuery2 = gl2.getExtension('EXT_disjoint_timer_query_webgl2')
+const timestampQuery = gl2.createQuery()
+if (timerQuery2 && timestampQuery) {
+  timerQuery2.queryCounterEXT(timestampQuery, timerQuery2.TIMESTAMP_EXT)
+}
 const blendFuncExtended = gl.getExtension('WEBGL_blend_func_extended')
 if (blendFuncExtended) {
   gl.blendFunc(blendFuncExtended.SRC1_COLOR_WEBGL, blendFuncExtended.ONE_MINUS_SRC1_COLOR_WEBGL)

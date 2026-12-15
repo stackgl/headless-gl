@@ -262,7 +262,7 @@ const gl = createGL(width, height, {}, { contextType: 'webgl2' })
 
 Every WebGL2 method is implemented, and Khronos's [WebGL 2 conformance tests](https://registry.khronos.org/webgl/sdk/tests/webgl-conformance-tests.html) run in CI, but not all of them pass yet. The files in [`test/webgl2-conformance/expectations`](test/webgl2-conformance/expectations) list the ones that don't, for each backend that CI runs them on.
 
-Unlike in browsers, query results and sync objects are ready as soon as the GPU finishes, which can be before control returns to the event loop, and `clientWaitSync` can wait for up to `MAX_CLIENT_WAIT_TIMEOUT_WEBGL` nanoseconds, which is `Number.MAX_SAFE_INTEGER`. Code that waits the way browsers require, by checking again in a later callback, works the same.
+Unlike in browsers, query results, including those of `EXT_disjoint_timer_query` in WebGL1, and sync objects are ready as soon as the GPU finishes, which can be before control returns to the event loop, and `clientWaitSync` can wait for up to `MAX_CLIENT_WAIT_TIMEOUT_WEBGL` nanoseconds, which is `Number.MAX_SAFE_INTEGER`. Code that waits the way browsers require, by checking again in a later callback, works the same.
 
 ### Backends
 
@@ -499,7 +499,9 @@ Supported extensions by WebGL version. "Built in" means WebGL2 has the feature i
 | [`NV_shader_noperspective_interpolation`](https://www.khronos.org/registry/webgl/extensions/NV_shader_noperspective_interpolation/) | No | Yes |
 | [`OES_sample_variables`](https://www.khronos.org/registry/webgl/extensions/OES_sample_variables/) | No | Yes¹ |
 | [`OES_shader_multisample_interpolation`](https://www.khronos.org/registry/webgl/extensions/OES_shader_multisample_interpolation/) | No | Yes¹ |
+| [`EXT_disjoint_timer_query_webgl2`](https://www.khronos.org/registry/webgl/extensions/EXT_disjoint_timer_query_webgl2/) | No | Yes¹² |
 | [`WEBGL_color_buffer_float`](https://www.khronos.org/registry/webgl/extensions/WEBGL_color_buffer_float/) | Yes | Use `EXT_color_buffer_float` |
+| [`EXT_disjoint_timer_query`](https://www.khronos.org/registry/webgl/extensions/EXT_disjoint_timer_query/) | Yes¹² | Use `EXT_disjoint_timer_query_webgl2` |
 | [`ANGLE_instanced_arrays`](https://www.khronos.org/registry/webgl/extensions/ANGLE_instanced_arrays/) | Yes | Built in |
 | [`EXT_blend_minmax`](https://www.khronos.org/registry/webgl/extensions/EXT_blend_minmax/) | Yes | Built in |
 | [`EXT_frag_depth`](https://www.khronos.org/registry/webgl/extensions/EXT_frag_depth/) | Yes | Built in |
@@ -536,6 +538,8 @@ Supported extensions by WebGL version. "Built in" means WebGL2 has the feature i
 ¹⁰ Not with `'opengles'` on Mesa, which doesn't have the `NV_polygon_mode` extension ANGLE needs for it.
 
 ¹¹ Only with Metal. Clearing or drawing to an `RGB9_E5` color buffer sets `INVALID_OPERATION` when its color mask differs between red, green, and blue, but not when only alpha differs, as the extension's latest revision says it should. The ANGLE headless-gl uses predates that revision. Chrome, with a newer ANGLE, checks alpha too.
+
+¹² With Metal and macOS's OpenGL, which have no GPU timestamps, `queryCounterEXT` gives no result, and `getQuery(TIMESTAMP_EXT, QUERY_COUNTER_BITS_EXT)` is 0, as in Chrome. Elapsed-time queries work with every backend.
 
 Float textures are built into WebGL2, but rendering to them still needs `EXT_color_buffer_float`, or `EXT_color_buffer_half_float` for 16-bit float textures.
 

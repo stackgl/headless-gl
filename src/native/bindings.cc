@@ -173,6 +173,14 @@ NAN_MODULE_INIT(Init) {
   JS_GL_METHOD("provokingVertexANGLE", ProvokingVertexANGLE);
   JS_GL_METHOD("polygonModeANGLE", PolygonModeANGLE);
   JS_GL_METHOD("getTranslatedShaderSourceANGLE", GetTranslatedShaderSourceANGLE);
+  JS_GL_METHOD("queryCounterEXT", QueryCounterEXT);
+  JS_GL_METHOD("createQueryEXT", CreateQueryEXT);
+  JS_GL_METHOD("deleteQueryEXT", DeleteQueryEXT);
+  JS_GL_METHOD("isQueryEXT", IsQueryEXT);
+  JS_GL_METHOD("beginQueryEXT", BeginQueryEXT);
+  JS_GL_METHOD("endQueryEXT", EndQueryEXT);
+  JS_GL_METHOD("getQueryEXT", GetQueryEXT);
+  JS_GL_METHOD("getQueryObjectEXT", GetQueryObjectEXT);
   JS_GL_METHOD("enableiOES", EnableiOES);
   JS_GL_METHOD("disableiOES", DisableiOES);
   JS_GL_METHOD("blendEquationiOES", BlendEquationiOES);

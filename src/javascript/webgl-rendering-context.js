@@ -83,6 +83,8 @@ const { getNVShaderNoperspectiveInterpolation } = require('./extensions/nv-shade
 const { getOESSampleVariables } = require('./extensions/oes-sample-variables')
 const { getOESShaderMultisampleInterpolation } = require('./extensions/oes-shader-multisample-interpolation')
 const { getWebGLBlendFuncExtended, SRC1_FACTORS } = require('./extensions/webgl-blend-func-extended')
+const { getEXTDisjointTimerQuery } = require('./extensions/ext-disjoint-timer-query')
+const { getEXTDisjointTimerQueryWebGL2, QUERY_COUNTER_BITS_EXT, TIMESTAMP_EXT } = require('./extensions/ext-disjoint-timer-query-webgl2')
 const { WebGLLoseContext } = require('./extensions/webgl-lose-context')
 const { LostContext } = require('./lost-context')
 
@@ -235,7 +237,9 @@ const availableExtensions = {
   nv_shader_noperspective_interpolation: getNVShaderNoperspectiveInterpolation,
   oes_sample_variables: getOESSampleVariables,
   oes_shader_multisample_interpolation: getOESShaderMultisampleInterpolation,
-  webgl_blend_func_extended: getWebGLBlendFuncExtended
+  webgl_blend_func_extended: getWebGLBlendFuncExtended,
+  ext_disjoint_timer_query: getEXTDisjointTimerQuery,
+  ext_disjoint_timer_query_webgl2: getEXTDisjointTimerQueryWebGL2
 }
 
 // The most bytes a buffer can hold, as in Chrome, which bufferData sets INVALID_OPERATION for more than: the largest size a GLint holds, so that getBufferParameter's BUFFER_SIZE gives every buffer's size, and the native side can take sizes as 32-bit ints.
@@ -4045,12 +4049,22 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
   }
 
   getQuery (target, pname) {
+    target |= 0
+    pname |= 0
+    // EXT_disjoint_timer_query_webgl2's timestamp queries are never current, since queryCounterEXT records one at once, so there's none to give, as in Chrome, where ANGLE sets INVALID_ENUM.
+    if (target === TIMESTAMP_EXT && pname === this.CURRENT_QUERY && this._extensions.ext_disjoint_timer_query_webgl2) {
+      return null
+    }
     this._saveError()
-    const id = super.getQuery(target | 0, pname | 0)
+    const id = super.getQuery(target, pname)
     const error = this.getError()
     this._restoreError(error)
     if (error !== this.NO_ERROR) {
       return null
+    }
+    // EXT_disjoint_timer_query_webgl2's QUERY_COUNTER_BITS_EXT is a number of bits, not a query. ANGLE sets INVALID_ENUM for it until the extension is enabled.
+    if (pname === QUERY_COUNTER_BITS_EXT) {
+      return id
     }
     return this._queries[id] || null
   }
