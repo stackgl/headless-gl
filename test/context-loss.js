@@ -231,3 +231,40 @@ tape('context loss: disposing the canvas of a lost context stops it from being r
   t.ok(gl.isContextLost())
   t.end()
 })
+
+// Calls fn while there's no global setImmediate, as in browsers and Jest's jsdom environment, and puts it back after.
+function withoutGlobalSetImmediate (fn) {
+  const saved = globalThis.setImmediate
+  delete globalThis.setImmediate
+  try {
+    fn()
+  } finally {
+    globalThis.setImmediate = saved
+  }
+}
+
+tape('context loss: losing, restoring, and destroying a context work without a global setImmediate', async function (t) {
+  const gl = createContext(2, 2)
+  const lose = gl.getExtension('WEBGL_lose_context')
+  let lostEvents = 0
+  gl.canvas.addEventListener('webglcontextlost', event => {
+    lostEvents++
+    event.preventDefault()
+  })
+
+  t.doesNotThrow(() => withoutGlobalSetImmediate(() => lose.loseContext()), 'loseContext doesn\'t throw')
+  await nextTask()
+  t.equal(lostEvents, 1, 'and webglcontextlost fires after this task')
+
+  const restored = new Promise(resolve => gl.canvas.addEventListener('webglcontextrestored', resolve, { once: true }))
+  t.doesNotThrow(() => withoutGlobalSetImmediate(() => lose.restoreContext()), 'restoreContext doesn\'t throw')
+  await restored
+  t.notOk(gl.isContextLost(), 'and the context is restored')
+
+  const destroy = gl.getExtension('STACKGL_destroy_context')
+  t.doesNotThrow(() => withoutGlobalSetImmediate(() => destroy.destroy()), 'STACKGL_destroy_context doesn\'t throw')
+  await nextTask()
+  t.equal(lostEvents, 2, 'and webglcontextlost fires after this task')
+  t.ok(gl.isContextLost())
+  t.end()
+})

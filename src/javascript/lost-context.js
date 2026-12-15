@@ -1,3 +1,5 @@
+// From node:timers, since there's no global setImmediate in some places gl runs, such as Jest's jsdom environment.
+const { setImmediate } = require('node:timers')
 const { gl } = require('./native-gl')
 const { webgl1Methods, webgl2OnlyMethods } = require('./webgl-methods')
 const { WebGLContextEvent } = require('./webgl-context-event')

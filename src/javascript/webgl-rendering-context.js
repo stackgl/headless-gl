@@ -1,3 +1,5 @@
+// From node:timers, since there's no global setImmediate in some places gl runs, such as Jest's jsdom environment.
+const { setImmediate } = require('node:timers')
 const HEADLESS_VERSION = require('../../package.json').version
 const { gl, NativeWebGLRenderingContext, NativeWebGL } = require('./native-gl')
 const { getANGLEInstancedArrays } = require('./extensions/angle-instanced-arrays')
