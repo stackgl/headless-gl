@@ -303,6 +303,14 @@ declare namespace createContext {
     readonly FRAGMENT_INTERPOLATION_OFFSET_BITS_OES: 0x8E5D;
   }
 
+  interface WEBGL_blend_func_extended {
+    readonly SRC1_COLOR_WEBGL: 0x88F9;
+    readonly SRC1_ALPHA_WEBGL: 0x8589;
+    readonly ONE_MINUS_SRC1_COLOR_WEBGL: 0x88FA;
+    readonly ONE_MINUS_SRC1_ALPHA_WEBGL: 0x88FB;
+    readonly MAX_DUAL_SOURCE_DRAW_BUFFERS_WEBGL: 0x88FC;
+  }
+
   /**
    * getExtension for the extensions headless-gl supports that TypeScript's DOM types don't declare yet.
    */
@@ -323,6 +331,7 @@ declare namespace createContext {
     getExtension(extensionName: "NV_shader_noperspective_interpolation"): NV_shader_noperspective_interpolation | null;
     getExtension(extensionName: "OES_sample_variables"): OES_sample_variables | null;
     getExtension(extensionName: "OES_shader_multisample_interpolation"): OES_shader_multisample_interpolation | null;
+    getExtension(extensionName: "WEBGL_blend_func_extended"): WEBGL_blend_func_extended | null;
   }
 
   /**

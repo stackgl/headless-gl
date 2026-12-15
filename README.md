@@ -475,6 +475,7 @@ Supported extensions by WebGL version. "Built in" means WebGL2 has the feature i
 | [`EXT_texture_mirror_clamp_to_edge`](https://www.khronos.org/registry/webgl/extensions/EXT_texture_mirror_clamp_to_edge/) | Yes² | Yes² |
 | [`KHR_parallel_shader_compile`](https://www.khronos.org/registry/webgl/extensions/KHR_parallel_shader_compile/) | Yes⁹ | Yes⁹ |
 | [`OES_texture_float_linear`](https://www.khronos.org/registry/webgl/extensions/OES_texture_float_linear/) | Yes | Yes |
+| [`WEBGL_blend_func_extended`](https://www.khronos.org/registry/webgl/extensions/WEBGL_blend_func_extended/) | Yes⁷ | Yes⁷ |
 | [`WEBGL_compressed_texture_astc`](https://www.khronos.org/registry/webgl/extensions/WEBGL_compressed_texture_astc/) | Yes⁵ | Yes⁵ |
 | [`WEBGL_compressed_texture_etc`](https://www.khronos.org/registry/webgl/extensions/WEBGL_compressed_texture_etc/) | Yes⁵ | Yes⁵ |
 | [`WEBGL_compressed_texture_etc1`](https://www.khronos.org/registry/webgl/extensions/WEBGL_compressed_texture_etc1/) | Yes⁵ | Yes⁵ |

@@ -625,6 +625,8 @@ WebGLRenderingContext::WebGLRenderingContext(bool createWebGL2Context, const std
   webGLToANGLEExtensions.insert({"WEBGL_polygon_mode", {"GL_ANGLE_polygon_mode"}});
   webGLToANGLEExtensions.insert(
       {"WEBGL_debug_shaders", {"GL_ANGLE_translated_shader_source"}});
+  webGLToANGLEExtensions.insert(
+      {"WEBGL_blend_func_extended", {"GL_EXT_blend_func_extended"}});
   // ANGLE offers these compressed formats only where the GPU, or SwiftShader, decodes them itself, as browsers do.
   webGLToANGLEExtensions.insert(
       {"WEBGL_compressed_texture_astc", {"GL_KHR_texture_compression_astc_ldr"}});

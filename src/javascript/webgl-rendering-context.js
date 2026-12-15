@@ -82,6 +82,7 @@ const { getEXTConservativeDepth } = require('./extensions/ext-conservative-depth
 const { getNVShaderNoperspectiveInterpolation } = require('./extensions/nv-shader-noperspective-interpolation')
 const { getOESSampleVariables } = require('./extensions/oes-sample-variables')
 const { getOESShaderMultisampleInterpolation } = require('./extensions/oes-shader-multisample-interpolation')
+const { getWebGLBlendFuncExtended, SRC1_FACTORS } = require('./extensions/webgl-blend-func-extended')
 const { WebGLLoseContext } = require('./extensions/webgl-lose-context')
 const { LostContext } = require('./lost-context')
 
@@ -233,7 +234,8 @@ const availableExtensions = {
   ext_conservative_depth: getEXTConservativeDepth,
   nv_shader_noperspective_interpolation: getNVShaderNoperspectiveInterpolation,
   oes_sample_variables: getOESSampleVariables,
-  oes_shader_multisample_interpolation: getOESShaderMultisampleInterpolation
+  oes_shader_multisample_interpolation: getOESShaderMultisampleInterpolation,
+  webgl_blend_func_extended: getWebGLBlendFuncExtended
 }
 
 // The most bytes a buffer can hold, as in Chrome, which bufferData sets INVALID_OPERATION for more than: the largest size a GLint holds, so that getBufferParameter's BUFFER_SIZE gives every buffer's size, and the native side can take sizes as 32-bit ints.
@@ -861,7 +863,8 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
       factor === this.CONSTANT_COLOR ||
       factor === this.ONE_MINUS_CONSTANT_COLOR ||
       factor === this.CONSTANT_ALPHA ||
-      factor === this.ONE_MINUS_CONSTANT_ALPHA
+      factor === this.ONE_MINUS_CONSTANT_ALPHA ||
+      (!!this._extensions.webgl_blend_func_extended && SRC1_FACTORS.has(factor))
   }
 
   // WebGL2 has MIN and MAX, which WebGL1 has with EXT_blend_minmax.

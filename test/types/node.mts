@@ -71,6 +71,10 @@ gl2.getExtension('OES_draw_buffers_indexed')?.colorMaskiOES(1, true, false, true
 const clipControl = gl.getExtension('EXT_clip_control')
 clipControl?.clipControlEXT(clipControl.UPPER_LEFT_EXT, clipControl.ZERO_TO_ONE_EXT)
 gl.getExtension('EXT_polygon_offset_clamp')?.polygonOffsetClampEXT(1, 1, 0.01)
+const blendFuncExtended = gl.getExtension('WEBGL_blend_func_extended')
+if (blendFuncExtended) {
+  gl.blendFunc(blendFuncExtended.SRC1_COLOR_WEBGL, blendFuncExtended.ONE_MINUS_SRC1_COLOR_WEBGL)
+}
 const polygonMode = gl.getExtension('WEBGL_polygon_mode')
 polygonMode?.polygonModeWEBGL(gl.FRONT_AND_BACK, polygonMode.LINE_WEBGL)
 const clipCullDistance = gl2.getExtension('WEBGL_clip_cull_distance')
