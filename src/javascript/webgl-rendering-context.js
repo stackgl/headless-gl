@@ -89,7 +89,10 @@ const { getEXTDisjointTimerQuery } = require('./extensions/ext-disjoint-timer-qu
 const { getEXTDisjointTimerQueryWebGL2, QUERY_COUNTER_BITS_EXT, TIMESTAMP_EXT } = require('./extensions/ext-disjoint-timer-query-webgl2')
 const { WebGLLoseContext } = require('./extensions/webgl-lose-context')
 const { LostContext } = require('./lost-context')
-const { sourceColorSpace, toColorSpace } = require('./color-spaces')
+const { isFloatPixels, sourceColorSpace, toColorSpace } = require('./color-spaces')
+
+// The pixelFormats of float ImageData: the HTML spec's 'rgba-float16', and 'rgba-float32', which Chrome and @napi-rs/canvas also take.
+const FLOAT_PIXEL_FORMATS = ['rgba-float16', 'rgba-float32']
 
 // The longest uniform and attribute locations, from the WebGL 1.0 and 2.0 specs.
 const WEBGL1_MAX_LOCATION_LENGTH = 256
@@ -395,8 +398,8 @@ function imageData (pixels) {
     return null
   }
   const kind = hasPixelData(pixels) ? 'pixels' : typeof pixels.getContext === 'function' || typeof pixels[canvasImage] === 'function' ? 'canvas' : 'image'
-  const { width, height, data, colorSpace } = image
-  return { width, height, data, colorSpace, kind }
+  const { width, height, data, colorSpace, pixelFormat } = image
+  return { width, height, data, colorSpace, pixelFormat, kind }
 }
 
 // Converts a value to a GLuint64 as WebIDL does, the way `| 0` converts to a GLint: NaN and the infinities become 0, and other numbers are truncated and wrapped modulo 2^64.
@@ -3646,9 +3649,10 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
   // In WebGL2, size is the width and height of the rectangle to take from the image from UNPACK_SKIP_PIXELS and UNPACK_SKIP_ROWS, and for 3D uploads the depth of slices to take UNPACK_IMAGE_HEIGHT rows apart, or height rows when it's 0, from UNPACK_SKIP_IMAGES slices in. It sets INVALID_OPERATION if they don't fit in the image. Without a size, it's the whole image, as Chrome and Firefox take it, so any skip sets the error.
   // The converted pixels are the whole image, tightly packed, and already flipped and premultiplied as UNPACK_FLIP_Y_WEBGL and UNPACK_PREMULTIPLY_ALPHA_WEBGL say. So those are reset during the upload, as is UNPACK_ALIGNMENT, and UNPACK_ROW_LENGTH is the image's width, so GL takes the rectangle from it with the skips, counting rows from the bottom of a flipped image.
   _uploadImage (image, format, type, upload, size = { width: image.width, height: image.height }) {
-    // Pixels with more than 8 bits per channel are taken to be in the upload's type already, so they're uploaded as they are.
+    // Pixels in typed arrays other than Uint8Array and Uint8ClampedArray are taken to be in the upload's type already, so they're uploaded as they are, except float ImageData, whose pixelFormat says they're floats from 0 to 1.
     const { data } = image
-    if (!Array.isArray(data) && !isInstanceOfType(data, 'Uint8Array') && !isInstanceOfType(data, 'Uint8ClampedArray')) {
+    const floatImageData = FLOAT_PIXEL_FORMATS.includes(image.pixelFormat) && isFloatPixels(data)
+    if (!floatImageData && !Array.isArray(data) && !isInstanceOfType(data, 'Uint8Array') && !isInstanceOfType(data, 'Uint8ClampedArray')) {
       return upload(data)
     }
 

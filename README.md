@@ -455,7 +455,7 @@ gl.drawingBufferColorSpace = 'display-p3'
 gl.unpackColorSpace = 'display-p3'
 ```
 
-* An image's color space is its `ImageData`'s `colorSpace`, which 2D canvases give, as @napi-rs/canvas does for a Display P3 canvas, and sRGB for pixels without one. A canvas with a headless-gl context gives its context's `drawingBufferColorSpace`, so uploading it into another context converts its colors, as in browsers.
+* An image's color space is its `ImageData`'s `colorSpace`, which 2D canvases give, as @napi-rs/canvas does for a Display P3 canvas, and sRGB for pixels without one. Float `ImageData`, whose `pixelFormat` is `'rgba-float16'` or `'rgba-float32'`, is converted too. A canvas with a headless-gl context gives its context's `drawingBufferColorSpace`, so uploading it into another context converts its colors, as in browsers.
 * Colors are converted as Chrome converts them, to within one level in 8 bits. Typed arrays are never converted.
 * As in Chrome and Firefox, setting `UNPACK_COLORSPACE_CONVERSION_WEBGL` to `NONE` only stops images from being converted from the color profiles they're decoded with, so `ImageData` and canvases are still converted, though the WebGL spec says `NONE` stops every conversion. headless-gl takes pixels without a `colorSpace`, as image libraries decode them, to be a decoded image, so with `NONE` they're uploaded as they are.
 * `FLOAT` and `HALF_FLOAT` uploads of `ImageData` keep the colors that the target color space can't show, below 0 or above 1, as Chrome's do. Canvases are converted with 8 bits per channel, as Chrome converts them, and other types clamp those colors.

@@ -111,6 +111,27 @@ function srgbCanvas () {
   }
 }
 
+tape('color spaces: float ImageData is converted too', function (t) {
+  const { srgb, srgbFloat } = p3Canvas()
+  const gl = createContext(P3_COLORS.length, 1, {}, { contextType: 'webgl2' })
+  const ctx = createCanvas(1, 1).getContext('2d', { colorSpace: 'display-p3' })
+  // @napi-rs/canvas only has rgba-float16 where Node has Float16Array.
+  for (const pixelFormat of typeof Float16Array === 'function' ? ['rgba-float16', 'rgba-float32'] : ['rgba-float32']) {
+    const image = ctx.createImageData(P3_COLORS.length, 1, { colorSpace: 'display-p3', pixelFormat })
+    image.data.set(P3_COLORS.flat().map(value => value / 255))
+    t.ok(near(upload(gl, image), srgb, 1), `${pixelFormat} ImageData whose colorSpace is display-p3, into UNSIGNED_BYTE, as Skia converts it`)
+    if (gl.getExtension('EXT_color_buffer_float')) {
+      t.ok(near(opaque(upload(gl, image, gl.RGBA32F, gl.FLOAT)), opaque(srgbFloat), 0.001), 'and into FLOAT, keeping colors sRGB can\'t show')
+    }
+    gl.unpackColorSpace = 'display-p3'
+    t.deepEqual(upload(gl, image), P3_COLORS.flat(), 'and into a Display P3 context as it is')
+    gl.unpackColorSpace = 'srgb'
+  }
+  t.equal(gl.getError(), gl.NO_ERROR, 'no GL errors')
+  gl.getExtension('STACKGL_destroy_context').destroy()
+  t.end()
+})
+
 tape('color spaces: drawingBufferColorSpace and unpackColorSpace', function (t) {
   for (const contextType of ['webgl', 'webgl2']) {
     const gl = createContext(1, 1, {}, { contextType })

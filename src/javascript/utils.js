@@ -292,7 +292,7 @@ const IMAGE_TYPES = new Map([
 // WebGL2 takes images into integer formats only as UNSIGNED_BYTE, for R8UI, RG8UI, RGB8UI, and RGBA8UI.
 const INTEGER_IMAGE_FORMATS = new Set([RED_INTEGER, RG_INTEGER, RGB_INTEGER, RGBA_INTEGER])
 
-// Converts an image's RGBA pixels, with 8 bits per channel and alpha that isn't premultiplied, to the format and type of a texture upload, as browsers do.
+// Converts an image's RGBA pixels, with alpha that isn't premultiplied, to the format and type of a texture upload, as browsers do. The pixels have 8 bits per channel, or are floats from 0 to 1, as float ImageData holds them.
 // It converts them from colorSpace to uploadColorSpace, as the WebGL spec says to first, then premultiplies alpha and flips the rows if asked, and packs the pixels tightly. With clamp, they're converted to 8 bits per channel for every type, as Chrome converts canvases, so FLOAT and HALF_FLOAT only get colors from 0 to 1. Returns null for a format or type that images can't be uploaded as.
 function convertImagePixels (pixels, width, height, format, type, { premultiplyAlpha = false, flipY = false, colorSpace = 'srgb', uploadColorSpace = colorSpace, clamp = false } = {}) {
   const formatInfo = IMAGE_FORMATS.get(format)

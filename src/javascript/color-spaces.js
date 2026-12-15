@@ -77,29 +77,30 @@ function conversionMatrix (from, to) {
   return matrices.get(key)
 }
 
-// Whether pixels are floats, as convertColorSpace gives them, rather than 8 bits per channel.
+// Whether an image's pixels are floats, as float ImageData holds them, rather than 8 bits per channel.
 function isFloatPixels (pixels) {
   const tag = Object.prototype.toString.call(pixels)
   return tag === '[object Float32Array]' || tag === '[object Float16Array]'
 }
 
-// Converts RGBA pixels, with 8 bits per channel and alpha that isn't premultiplied, from one color space to another.
-// With float, it gives a Float32Array with channels from 0 to 1, or outside that range for colors the target can't show, which Chrome keeps for FLOAT and HALF_FLOAT uploads, and until it premultiplies alpha. Otherwise it gives 8 bits per channel, clamped.
+// Converts RGBA pixels, with alpha that isn't premultiplied, from one color space to another. The pixels have 8 bits per channel, or are floats from 0 to 1, as float ImageData holds them.
+// With float, or for float pixels, it gives a Float32Array with channels from 0 to 1, or outside that range for colors the target can't show, which Chrome keeps for FLOAT and HALF_FLOAT uploads, and until it premultiplies alpha. Otherwise it gives 8 bits per channel, clamped.
 function convertColorSpace (pixels, from, to, float) {
   const [[m00, m01, m02], [m10, m11, m12], [m20, m21, m22]] = conversionMatrix(from, to)
-  const result = float ? new Float32Array(pixels.length) : new Uint8ClampedArray(pixels.length)
+  const floatPixels = isFloatPixels(pixels)
+  const result = float || floatPixels ? new Float32Array(pixels.length) : new Uint8ClampedArray(pixels.length)
   for (let i = 0; i < pixels.length; i += 4) {
-    const r = DECODED[pixels[i]]
-    const g = DECODED[pixels[i + 1]]
-    const b = DECODED[pixels[i + 2]]
+    const r = floatPixels ? decode(pixels[i]) : DECODED[pixels[i]]
+    const g = floatPixels ? decode(pixels[i + 1]) : DECODED[pixels[i + 1]]
+    const b = floatPixels ? decode(pixels[i + 2]) : DECODED[pixels[i + 2]]
     const red = m00 * r + m01 * g + m02 * b
     const green = m10 * r + m11 * g + m12 * b
     const blue = m20 * r + m21 * g + m22 * b
-    if (float) {
+    if (float || floatPixels) {
       result[i] = encode(red)
       result[i + 1] = encode(green)
       result[i + 2] = encode(blue)
-      result[i + 3] = pixels[i + 3] / 255
+      result[i + 3] = floatPixels ? pixels[i + 3] : pixels[i + 3] / 255
     } else {
       result[i] = encodeByte(red)
       result[i + 1] = encodeByte(green)
