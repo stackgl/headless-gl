@@ -832,17 +832,27 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     return { width, height, data }
   }
 
+  // Sets the errors the last _saveError took, and lastError, again. As in browsers, getError then gives each kind of error once.
   _restoreError (lastError) {
-    const topError = this._errorStack.pop()
-    if (topError === this.NO_ERROR) {
-      this.setError(lastError)
-    } else {
-      this.setError(topError)
+    for (const error of this._errorStack.pop()) {
+      this.setError(error)
     }
+    this.setError(lastError)
   }
 
+  // Takes every pending error, so that the next getError gives the error of the calls that follow, until _restoreError. One kind can be pending twice, once set here and once in GL, and the limit stops the loop if getError never gives NO_ERROR.
   _saveError () {
-    this._errorStack.push(this.getError())
+    const errors = []
+    for (let i = 0; i < 16; ++i) {
+      const error = this.getError()
+      if (error === this.NO_ERROR) {
+        break
+      }
+      if (!errors.includes(error)) {
+        errors.push(error)
+      }
+    }
+    this._errorStack.push(errors)
   }
 
   _switchActiveProgram (active) {
@@ -3320,13 +3330,13 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     }
     if (this._checkWrapper(program, WebGLProgram)) {
       program._linkCount += 1
-      const prevError = this.getError()
+      this._saveError()
       super.linkProgram(program._ | 0)
       const error = this.getError()
       if (error === this.NO_ERROR) {
         program._linkUnread = true
       }
-      this.setError(prevError || error)
+      this._restoreError(error)
     }
   }
 
@@ -4376,13 +4386,14 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     if (this._checkWrapper(program, WebGLProgram)) {
       // Read first, so that the link's results don't replace the validation's info log.
       this._readLink(program)
+      this._saveError()
       super.validateProgram(program._ | 0)
       const error = this.getError()
       if (error === this.NO_ERROR) {
         program._linkInfoLog = super.getProgramInfoLog(program._ | 0)
       }
       this.getError()
-      this.setError(error)
+      this._restoreError(error)
     }
   }
 
