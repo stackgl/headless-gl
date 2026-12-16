@@ -1,6 +1,6 @@
 // Copies the WebGL declarations from TypeScript's lib.dom.d.ts into webgl.d.ts, which index.d.ts re-exports, so the types work without the DOM types.
 // Usage: node scripts/webgl-types.js
-// It leaves out the members headless-gl contexts don't have, which are none at the moment, types canvas as headless-gl's ContextCanvas, renames the two context interfaces to HeadlessWebGLRenderingContext and HeadlessWebGL2RenderingContext, turns the constants on the two context classes into WebGLRenderingContextConstants and WebGL2RenderingContextConstants, and drops typed array type arguments, which TypeScript before 5.7 doesn't accept.
+// It leaves out the members headless-gl contexts don't have, which are none at the moment, makes unpackColorSpace optional, types canvas as headless-gl's ContextCanvas, renames the two context interfaces to HeadlessWebGLRenderingContext and HeadlessWebGL2RenderingContext, turns the constants on the two context classes into WebGLRenderingContextConstants and WebGL2RenderingContextConstants, and drops typed array type arguments, which TypeScript before 5.7 doesn't accept.
 // index.d.ts is written by hand, including ContextCanvas, PredefinedColorSpace, and TexImageSource, which webgl.d.ts imports from it, and the list of re-exports, which this script checks.
 // It uses the compiler API of TypeScript 6, which TypeScript 7 no longer has. As of 7.0.2, TypeScript 7's WebGL declarations are the same as 6's.
 const fs = require('node:fs')
@@ -16,6 +16,8 @@ const renamed = { WebGLRenderingContext: 'HeadlessWebGLRenderingContext', WebGL2
 const removedMembers = new Set()
 // Members whose type is declared by hand in index.d.ts.
 const retypedMembers = new Map([['canvas', 'ContextCanvas']])
+// Members made optional, though headless-gl's contexts have them, so that a context can still be cast to the DOM's WebGLRenderingContext with TypeScript before 5.8, whose DOM types don't have them.
+const optionalMembers = new Set(['unpackColorSpace'])
 // Declared by hand in index.d.ts. TypeScript's PredefinedColorSpace doesn't have the linear color spaces yet.
 const handWritten = new Set(['ContextCanvas', 'PredefinedColorSpace', 'TexImageSource'])
 const typedArrays = new Set(['ArrayBufferView', 'Float32Array', 'Float64Array', 'Int8Array', 'Int16Array', 'Int32Array', 'Uint8Array', 'Uint8ClampedArray', 'Uint16Array', 'Uint32Array'])
@@ -84,6 +86,9 @@ function rewrite (node, extraEdits) {
     if (isRemovedMember(child)) {
       edits.push({ start: child.getFullStart(), end: child.getEnd(), text: '' })
       return
+    }
+    if (ts.isPropertySignature(child) && optionalMembers.has(child.name.getText()) && !child.questionToken) {
+      edits.push({ start: child.name.getEnd(), end: child.name.getEnd(), text: '?' })
     }
     const type = retypedMemberType(child)
     if (type) {
