@@ -94,11 +94,20 @@ jobs:
       - run: npm ci --ignore-scripts --libc=musl
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      # Some conformance tests draw text on a 2D canvas and check that it shows, which needs a font, and Alpine has none.
-      - name: npm test in Alpine (opengl, under Xvfb, then swiftshader)
+      # Each step runs in a new Alpine container, which installs only what that step needs. The build stays in the checkout, which they share.
+      - name: Build in Alpine
         run: >
-          docker run --rm --init -e HEADLESS_GL_TEST_NO_GPU=1 -v "$PWD:/src" -w "/src" node:${{ matrix.node-version }}-alpine sh -c
-          'apk add --no-cache build-base python3 libx11 mesa-gl mesa-dri-gallium xvfb-run font-dejavu &&
-          npm run rebuild &&
-          HEADLESS_GL_BACKEND=opengl xvfb-run npm test &&
-          HEADLESS_GL_BACKEND=swiftshader npm test'
+          docker run --rm -v "$PWD:/src" -w "/src" node:${{ matrix.node-version }}-alpine sh -c
+          'apk add --no-cache build-base python3 &&
+          npm run rebuild'
+      # ANGLE needs libX11 whichever backend it uses, and only OpenGL needs Mesa and Xvfb. Some conformance tests draw text on a 2D canvas and check that it shows, which needs a font, and Alpine has none.
+      - name: npm test (opengl, under Xvfb)
+        run: >
+          docker run --rm --init -e HEADLESS_GL_TEST_NO_GPU=1 -e HEADLESS_GL_BACKEND=opengl -v "$PWD:/src" -w "/src" node:${{ matrix.node-version }}-alpine sh -c
+          'apk add --no-cache libx11 mesa-gl mesa-dri-gallium xvfb-run font-dejavu &&
+          xvfb-run npm test'
+      - name: npm test (swiftshader)
+        run: >
+          docker run --rm --init -e HEADLESS_GL_TEST_NO_GPU=1 -e HEADLESS_GL_BACKEND=swiftshader -v "$PWD:/src" -w "/src" node:${{ matrix.node-version }}-alpine sh -c
+          'apk add --no-cache libx11 font-dejavu &&
+          npm test'
