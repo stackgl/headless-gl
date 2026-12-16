@@ -9,9 +9,10 @@ on:
   workflow_call:
   workflow_dispatch:
 jobs:
-  # Each OS has a job of its own, named ci as one job was, and they share their steps. That way, a push whose last commit has [skip-ci-macos] or [skip-ci-windows] in its message leaves out that OS's jobs, as [skip ci] leaves out every workflow, while the others run.
+  # Each OS has a job of its own, named ci as one job was, and they share their steps. That way, a push whose last commit has [skip-ci-linux], [skip-ci-macos], or [skip-ci-windows] in its message leaves out that OS's jobs, as [skip ci] leaves out every workflow, while the others run. [skip-ci-linux] leaves out the Alpine jobs too.
   linux:
     name: ci
+    if: ${{ !contains(github.event.head_commit.message, '[skip-ci-linux]') }}
     runs-on: ${{ matrix.os }}
     permissions:
       packages: read
@@ -96,6 +97,7 @@ jobs:
         os: [macos-15, macos-26, macos-15-intel]
     steps: *steps
   alpine:
+    if: ${{ !contains(github.event.head_commit.message, '[skip-ci-linux]') }}
     runs-on: ${{ matrix.os }}
     permissions:
       packages: read

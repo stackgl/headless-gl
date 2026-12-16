@@ -38,13 +38,13 @@ jobs:
       contents: read
       packages: read
 
-  # Each OS has a build job of its own, named build as one job was, and they share their steps, so that [skip-ci-macos] and [skip-ci-windows] can leave out an OS's builds, as in ci.yml.
+  # Each OS has a build job of its own, named build as one job was, and they share their steps, so that [skip-ci-linux], [skip-ci-macos], and [skip-ci-windows] can leave out an OS's builds, as in ci.yml.
   build-linux:
     name: build
     needs:
       - test
-    # Without this, a skipped test job would skip the builds too.
-    if: ${{ !failure() && !cancelled() }}
+    # Without !failure() && !cancelled(), a skipped test job would skip the builds too.
+    if: ${{ !failure() && !cancelled() && !contains(github.event.head_commit.message, '[skip-ci-linux]') }}
     strategy:
       matrix:
         node-version: [26.x]

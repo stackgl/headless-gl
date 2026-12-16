@@ -9,9 +9,10 @@ on:
     branches: [ master ]
   workflow_dispatch:
 jobs:
-  # Each OS has a job of its own, named webgl2-conformance as one job was, and they share their steps, so that [skip-ci-macos] and [skip-ci-windows] can leave out an OS's jobs, as in ci.yml.
+  # Each OS has a job of its own, named webgl2-conformance as one job was, and they share their steps, so that [skip-ci-linux], [skip-ci-macos], and [skip-ci-windows] can leave out an OS's jobs, as in ci.yml.
   linux:
     name: webgl2-conformance (${{ matrix.os }}, ${{ matrix.backend }})
+    if: ${{ !contains(github.event.head_commit.message, '[skip-ci-linux]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     permissions:
