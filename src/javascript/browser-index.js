@@ -56,11 +56,45 @@ function createContext (width, height, contextAttributes, options) {
   }
 
   const _getExtension = gl.getExtension
+  // destroy loses the context with WEBGL_lose_context, but for good, as in Node: canceling webglcontextlost doesn't let restoreContext restore it, and destroying a lost context stops the browser from restoring it. Browsers give the same WEBGL_lose_context every time, and through a restore, so its restoreContext is replaced on that object.
+  const loseExtension = _getExtension.call(gl, 'WEBGL_lose_context')
+  let destroyed = false
+  let relosing = false
+  if (loseExtension) {
+    const loseContext = loseExtension.loseContext
+    const restoreContext = loseExtension.restoreContext
+    // A destroyed context is always lost, so the browser's loseContext sets INVALID_OPERATION, as restoreContext does in Node for a destroyed context.
+    loseExtension.restoreContext = function () {
+      if (destroyed) {
+        loseContext.call(loseExtension)
+      } else {
+        restoreContext.apply(this, arguments)
+      }
+    }
+    // The canvas is new, so these come before its other listeners. When the browser restores a destroyed context, as it does when restoreContext was called before destroy, or after the GPU loses it, it's lost again at once, and neither event reaches the other listeners. getError gives CONTEXT_LOST_WEBGL for the second loss, since the restore cleared any from the first.
+    canvas.addEventListener('webglcontextrestored', function (event) {
+      if (destroyed) {
+        event.stopImmediatePropagation()
+        relosing = true
+        loseContext.call(loseExtension)
+      }
+    }, true)
+    canvas.addEventListener('webglcontextlost', function (event) {
+      if (relosing) {
+        relosing = false
+        event.stopImmediatePropagation()
+      }
+    }, true)
+  }
+
   const extDestroy = {
     destroy: function () {
-      const loseContext = _getExtension.call(gl, 'WEBGL_lose_context')
-      if (loseContext) {
-        loseContext.loseContext()
+      if (destroyed || !loseExtension) {
+        return
+      }
+      destroyed = true
+      if (!gl.isContextLost()) {
+        loseExtension.loseContext()
       }
     }
   }

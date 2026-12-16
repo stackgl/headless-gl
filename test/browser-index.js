@@ -182,3 +182,162 @@ tape('browser: createCanvas returns the browser\'s canvas without a context', fu
   })
   t.end()
 })
+
+const NO_ERROR = 0
+const INVALID_OPERATION = 0x0502
+const CONTEXT_LOST_WEBGL = 0x9242
+
+// A stand-in for a browser's context, on a canvas that's an EventTarget, whose WEBGL_lose_context loses and restores it as Chrome does: the events fire after the current task, canceling webglcontextlost lets restoreContext restore it, and either method sets INVALID_OPERATION when it can't do anything.
+function createLosableContext () {
+  global.document = {
+    createElement: function () {
+      const canvas = new EventTarget()
+      canvas.getContext = function () {
+        return fakeLosableGL(canvas)
+      }
+      return canvas
+    }
+  }
+  try {
+    return createContext(2, 2)
+  } finally {
+    delete global.document
+  }
+}
+
+function fakeLosableGL (canvas) {
+  const errors = []
+  let lost = false
+  let restoreAllowed = false
+  let restorePending = false
+  const lose = {
+    loseContext () {
+      if (lost) {
+        errors.push(INVALID_OPERATION)
+        return
+      }
+      lost = true
+      restoreAllowed = false
+      errors.push(CONTEXT_LOST_WEBGL)
+      setTimeout(() => {
+        const event = new Event('webglcontextlost', { cancelable: true })
+        canvas.dispatchEvent(event)
+        restoreAllowed = event.defaultPrevented
+      })
+    },
+    restoreContext () {
+      if (!lost || !restoreAllowed) {
+        errors.push(INVALID_OPERATION)
+      } else if (!restorePending) {
+        restorePending = true
+        setTimeout(() => {
+          restorePending = false
+          lost = false
+          canvas.dispatchEvent(new Event('webglcontextrestored'))
+        })
+      }
+    }
+  }
+  return {
+    canvas,
+    isContextLost: () => lost,
+    getError: () => errors.length > 0 ? errors.shift() : NO_ERROR,
+    getExtension: name => !lost && name === 'WEBGL_lose_context' ? lose : null,
+    getSupportedExtensions: () => lost ? null : ['WEBGL_lose_context']
+  }
+}
+
+// Resolves after the events the stand-in has queued, and the ones those queue.
+async function settle () {
+  for (let i = 0; i < 5; i++) {
+    await new Promise(resolve => setTimeout(resolve))
+  }
+}
+
+function takeErrors (gl) {
+  const errors = []
+  for (let error = gl.getError(); error !== NO_ERROR; error = gl.getError()) {
+    errors.push(error)
+  }
+  return errors
+}
+
+// Counts the events that reach the canvas's listeners, canceling webglcontextlost so that the context can be restored.
+function countEvents (gl) {
+  const events = { lost: 0, restored: 0 }
+  gl.canvas.addEventListener('webglcontextlost', event => {
+    events.lost++
+    event.preventDefault()
+  })
+  gl.canvas.addEventListener('webglcontextrestored', () => { events.restored++ })
+  return events
+}
+
+tape('browser: STACKGL_destroy_context loses the context for good, as in Node', async function (t) {
+  const gl = createLosableContext()
+  const lose = gl.getExtension('WEBGL_lose_context')
+  const destroy = gl.getExtension('STACKGL_destroy_context')
+  const events = countEvents(gl)
+
+  destroy.destroy()
+  t.ok(gl.isContextLost(), 'the context is lost')
+  t.deepEqual(takeErrors(gl), [CONTEXT_LOST_WEBGL])
+  await settle()
+  t.equal(events.lost, 1, 'webglcontextlost fires, as for any loss')
+  lose.restoreContext()
+  t.deepEqual(takeErrors(gl), [INVALID_OPERATION], 'but canceling it doesn\'t let WEBGL_lose_context restore the context')
+  destroy.destroy()
+  t.deepEqual(takeErrors(gl), [], 'destroying it again does nothing')
+  await settle()
+  t.deepEqual(events, { lost: 1, restored: 0 }, 'and fires nothing')
+  t.ok(gl.isContextLost(), 'it stays lost')
+  t.end()
+})
+
+tape('browser: STACKGL_destroy_context stops a lost context from being restored, as in Node', async function (t) {
+  let gl = createLosableContext()
+  let lose = gl.getExtension('WEBGL_lose_context')
+  let events = countEvents(gl)
+  lose.loseContext()
+  await settle()
+  gl.getExtension('STACKGL_destroy_context').destroy()
+  lose.restoreContext()
+  t.deepEqual(takeErrors(gl), [CONTEXT_LOST_WEBGL, INVALID_OPERATION], 'restoreContext sets INVALID_OPERATION after webglcontextlost was canceled')
+  await settle()
+  t.deepEqual(events, { lost: 1, restored: 0 })
+  t.ok(gl.isContextLost(), 'so it stays lost')
+
+  gl = createLosableContext()
+  lose = gl.getExtension('WEBGL_lose_context')
+  events = countEvents(gl)
+  lose.loseContext()
+  await settle()
+  lose.restoreContext()
+  gl.getExtension('STACKGL_destroy_context').destroy()
+  await settle()
+  t.ok(gl.isContextLost(), 'a restore already under way leaves it lost')
+  t.deepEqual(events, { lost: 1, restored: 0 }, 'without firing events at the canvas\'s listeners')
+  takeErrors(gl)
+  lose.restoreContext()
+  t.deepEqual(takeErrors(gl), [INVALID_OPERATION], 'and restoreContext can\'t restore it after that')
+  await settle()
+  t.ok(gl.isContextLost())
+  t.end()
+})
+
+tape('browser: WEBGL_lose_context still restores a context that wasn\'t destroyed', async function (t) {
+  const gl = createLosableContext()
+  const lose = gl.getExtension('WEBGL_lose_context')
+  const destroy = gl.getExtension('STACKGL_destroy_context')
+  const events = countEvents(gl)
+  lose.loseContext()
+  await settle()
+  lose.restoreContext()
+  await settle()
+  t.notOk(gl.isContextLost(), 'the context is restored')
+  t.deepEqual(events, { lost: 1, restored: 1 }, 'and the canvas gets both events')
+  t.equal(gl.getExtension('STACKGL_destroy_context'), destroy, 'STACKGL_destroy_context stays the same object')
+  destroy.destroy()
+  t.ok(gl.isContextLost(), 'and destroys the restored context')
+  t.end()
+})
