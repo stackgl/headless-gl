@@ -324,13 +324,13 @@ Builds for macOS and Windows don't include SwiftShader, but copying its files ne
 * RHEL, Fedora and Amazon Linux: `dnf install -y mesa-libEGL mesa-dri-drivers`
 * Alpine: `apk add mesa-egl mesa-dri-gallium`
 
-It's in beta, so `'auto'` never chooses it. Our CI tests it on llvmpipe, on Ubuntu 24.04 and Alpine, and runs Khronos's WebGL 2 conformance tests on it. On llvmpipe, it passed our tests with Mesa 22.3 to 26.3, on Debian 12 and 13, Ubuntu 22.04 to 26.04, Fedora 41 to 43, AlmaLinux 9 and 10, Amazon Linux 2023, and Alpine 3.19 to 3.23 and 3.25, apart from these:
+It's in beta, so `'auto'` never chooses it. Our CI tests it on llvmpipe, on Ubuntu 24.04 and Alpine, and runs Khronos's WebGL 2 conformance tests on it. On llvmpipe, it passed our tests with Mesa 22.3 to 26.3, on Debian 12 and 13, Ubuntu 22.04 to 26.04, Fedora 41 to 43, AlmaLinux 9 and 10, Amazon Linux 2023, and Alpine 3.22, 3.23, and 3.25, apart from these:
 
 * It has no `WEBGL_provoking_vertex`.
-* With Mesa 22.3, as on Debian 12, it has no `EXT_texture_mirror_clamp_to_edge`, in WebGL 1 or 2. Mesa 23.2 and later have it.
-* With Mesa 25.3 to 26.1, a WebGL 1 texture in `EXT_sRGB`'s `SRGB_ALPHA_EXT` format can't be rendered to, since Mesa reports its framebuffer as incomplete. sRGB renderbuffers and WebGL 2's `SRGB8_ALPHA8` textures work.
-* With Mesa 25.2, as on Ubuntu 24.04, `blitFramebuffer` with `LINEAR` filtering writes to pixels it should leave alone when the source rectangle reaches past the read framebuffer, and on arm64, it also blends neighboring pixels' colors into the edges of an sRGB blit. Neither happens with Mesa 26.3 on arm64.
-* With Mesa 25.2 on x64, an `ANY_SAMPLES_PASSED` query that draws to more than one framebuffer reports that no samples passed when its last draw is scissored to an empty rectangle, though an earlier draw passed some. On arm64, it gives the right result.
+* With Mesa 22.3, as on Debian 12, it has no `EXT_texture_mirror_clamp_to_edge`, in WebGL 1 or 2. Mesa 23.2 and later, as on Ubuntu 22.04, have it.
+* With Mesa 25.3 to 26.1, as on RHEL 9 and 10 and their rebuilds, such as AlmaLinux, a WebGL 1 texture in `EXT_sRGB`'s `SRGB_ALPHA_EXT` format can't be rendered to, since Mesa reports its framebuffer as incomplete. sRGB renderbuffers and WebGL 2's `SRGB8_ALPHA8` textures work.
+* With Mesa 25.2, as on Ubuntu 24.04, `blitFramebuffer` with `LINEAR` filtering writes to pixels it should leave alone when the source rectangle reaches past the read framebuffer, and on arm64, it also blends neighboring pixels' colors into the edges of an sRGB blit. Neither happens on arm64 with Mesa 26.3, as on Alpine 3.25.
+* With Mesa 25.2, as on Ubuntu 24.04, on x64, an `ANY_SAMPLES_PASSED` query that draws to more than one framebuffer reports that no samples passed when its last draw is scissored to an empty rectangle, though an earlier draw passed some. On arm64, it gives the right result.
 * `readPixels` from an `R16UI`, `RG16UI`, or `RGBA16UI` texture or renderbuffer sets `INVALID_OPERATION` with the format and type that `IMPLEMENTATION_COLOR_READ_FORMAT` and `IMPLEMENTATION_COLOR_READ_TYPE` give for it, such as `RED_INTEGER` and `UNSIGNED_SHORT`. `RGBA_INTEGER` and `UNSIGNED_INT`, which WebGL 2 always allows, work.
 * `readPixels` from `RG16_EXT` and `RG16_SNORM_EXT` gives zeros with some formats and types, as footnote ⁸ under [What extensions are supported?](#what-extensions-are-supported) says.
 * With a GPU, setting `LIBGL_ALWAYS_SOFTWARE=1` to force llvmpipe crashes the process inside Mesa.
