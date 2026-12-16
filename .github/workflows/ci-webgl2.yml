@@ -9,9 +9,9 @@ on:
     branches: [ master ]
   workflow_dispatch:
 jobs:
-  # Each OS has a job of its own, named webgl2-conformance as one job was, to which GitHub adds the matrix's values, and they share their steps, so that [skip-ci-linux], [skip-ci-macos], and [skip-ci-windows] can leave out an OS's jobs, as in ci.yml.
+  # Each OS has a job of its own, named for it, to which GitHub adds the matrix's values: the Node version, the runner, and the backend, and they share their steps, so that [skip-ci-linux], [skip-ci-macos], and [skip-ci-windows] can leave out an OS's jobs, as in ci.yml.
   linux:
-    name: webgl2-conformance
+    name: Linux
     if: ${{ !contains(github.event.head_commit.message, '[skip-ci-linux]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
@@ -22,14 +22,14 @@ jobs:
       matrix:
         include:
           # SwiftShader, with no X server.
-          - { os: ubuntu-24.04, backend: swiftshader }
+          - { node-version: 26.x, os: ubuntu-24.04, backend: swiftshader }
           # OpenGL ES, through Mesa's EGL with no X server, on llvmpipe, since Linux runners have no GPU.
-          - { os: ubuntu-24.04, backend: opengles }
+          - { node-version: 26.x, os: ubuntu-24.04, backend: opengles }
     steps: &steps
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: 26.x
+          node-version: ${{ matrix.node-version }}
           cache: 'npm'
           registry-url: 'https://npm.pkg.github.com'
       # Ubuntu's own Mesa, as the README tells users to install it, rather than ci.yml's PPA, whose newer Mesa would change which cases pass whenever it updates.
@@ -49,7 +49,7 @@ jobs:
           name: webgl2-conformance-results-${{ matrix.os }}-${{ matrix.backend }}
           path: webgl2-conformance-results
   windows:
-    name: webgl2-conformance
+    name: Windows
     if: ${{ !contains(github.event.head_commit.message, '[skip-ci-windows]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
@@ -60,10 +60,10 @@ jobs:
       matrix:
         include:
           # Direct3D 11, on WARP, Microsoft's software renderer, since Windows runners have no GPU.
-          - { os: windows-2025, backend: d3d11 }
+          - { node-version: 26.x, os: windows-2025, backend: d3d11 }
     steps: *steps
   macos:
-    name: webgl2-conformance
+    name: macOS
     if: ${{ !contains(github.event.head_commit.message, '[skip-ci-macos]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
@@ -74,7 +74,7 @@ jobs:
       matrix:
         include:
           # Metal, on the runner's paravirtual GPU.
-          - { os: macos-15, backend: metal }
+          - { node-version: 26.x, os: macos-15, backend: metal }
           # OpenGL, on Apple's software renderer, since GitHub's Intel Macs have no Metal.
-          - { os: macos-15-intel, backend: opengl }
+          - { node-version: 26.x, os: macos-15-intel, backend: opengl }
     steps: *steps

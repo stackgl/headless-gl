@@ -38,9 +38,9 @@ jobs:
       contents: read
       packages: read
 
-  # Each OS has a build job of its own, named build as one job was, and they share their steps, so that [skip-ci-linux], [skip-ci-macos], and [skip-ci-windows] can leave out an OS's builds, as in ci.yml.
+  # Each OS has a build job of its own, named for it, to which GitHub adds the matrix's values, and they share their steps, so that [skip-ci-linux], [skip-ci-macos], and [skip-ci-windows] can leave out an OS's builds, as in ci.yml.
   build-linux:
-    name: build
+    name: Build Linux
     needs:
       - test
     # Without !failure() && !cancelled(), a skipped test job would skip the builds too.
@@ -104,7 +104,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
   build-windows:
-    name: build
+    name: Build Windows
     needs:
       - test
     if: ${{ !failure() && !cancelled() && !contains(github.event.head_commit.message, '[skip-ci-windows]') }}
@@ -118,7 +118,7 @@ jobs:
     env: *build-env
     steps: *build-steps
   build-macos:
-    name: build
+    name: Build macOS
     needs:
       - test
     if: ${{ !failure() && !cancelled() && !contains(github.event.head_commit.message, '[skip-ci-macos]') }}
