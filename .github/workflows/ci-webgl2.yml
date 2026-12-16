@@ -23,6 +23,8 @@ jobs:
         include:
           # SwiftShader, with no X server.
           - { os: ubuntu-24.04, backend: swiftshader, timeout: 10000 }
+          # OpenGL ES, through Mesa's EGL with no X server, on llvmpipe, since Linux runners have no GPU.
+          - { os: ubuntu-24.04, backend: opengles, timeout: 10000 }
     steps: &steps
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -30,6 +32,9 @@ jobs:
           node-version: 26.x
           cache: 'npm'
           registry-url: 'https://npm.pkg.github.com'
+      # Ubuntu's own Mesa, as the README tells users to install it, rather than ci.yml's PPA, whose newer Mesa would change which cases pass whenever it updates.
+      - if: matrix.backend == 'opengles'
+        run: sudo apt-get update && sudo apt-get install -y libegl1 libegl-mesa0 libgl1-mesa-dri
       - run: npm ci --ignore-scripts
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
