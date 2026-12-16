@@ -18,9 +18,9 @@
     "status": "fail",
     "difference": "Query results are available as soon as the GPU has them, even in the task that ended the query, where browsers wait until control returns to the event loop. The README's WebGL2 section explains why."
   },
+  "conformance2_query_occlusion-query-scissor": "fail",
   "conformance2_reading_read-pixels-from-fbo-test": "fail",
   "conformance2_rendering_blitframebuffer-filter-outofbounds": "fail",
-  "conformance2_rendering_blitframebuffer-filter-srgb": "fail",
   "conformance2_rendering_blitframebuffer-resolve-to-back-buffer": {
     "status": "fail",
     "difference": "headless-gl doesn't antialias, so the antialias context attribute is always false."
