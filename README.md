@@ -11,7 +11,7 @@
 * **Canvases:** [`createCanvas`](#canvases) makes a canvas whose `getContext` creates the context, for code written for browsers, such as three.js.
 * **TypeScript types** are included.
 
-It aspires to fully conform to the [WebGL 1.0.3 specification](https://www.khronos.org/registry/webgl/specs/1.0.3/). Of the 636 tests in the [WebGL 1.0.3 conformance suite](https://www.khronos.org/registry/webgl/conformance-suites/1.0.3/webgl-conformance-tests.html) that can run outside a browser, it runs 633, and they all pass on every backend our CI tests: Metal and OpenGL on macOS, OpenGL and SwiftShader on Linux, and Direct3D 11 on Windows. One more is skipped with Direct3D 11, and one with Apple's software OpenGL renderer. The other three need a browser's compositing or the browser's own context classes. The suite's remaining 42 tests need a browser, for example for image and video elements, workers or a page to show the canvas on.
+It aspires to fully conform to the [WebGL 1.0.3 specification](https://www.khronos.org/registry/webgl/specs/1.0.3/). Of the 636 tests in the [WebGL 1.0.3 conformance suite](https://www.khronos.org/registry/webgl/conformance-suites/1.0.3/webgl-conformance-tests.html) that can run outside a browser, it runs 633, and they all pass on every backend our CI tests: Metal and OpenGL on macOS; OpenGL, OpenGL ES, and SwiftShader on Linux; and Direct3D 11 on Windows. One more is skipped with Direct3D 11, and one with Apple's software OpenGL renderer. The other three need a browser's compositing or the browser's own context classes. The suite's remaining 42 tests need a browser, for example for image and video elements, workers or a page to show the canvas on.
 
 Every WebGL2 method is implemented, and Khronos's [WebGL 2 conformance tests](https://registry.khronos.org/webgl/sdk/tests/webgl-conformance-tests.html) run in CI, but not all of them pass yet. The files in [`test/webgl2-conformance/expectations`](test/webgl2-conformance/expectations) list the ones that don't, for each backend that CI runs them on.
 
@@ -324,7 +324,7 @@ Builds for macOS and Windows don't include SwiftShader, but copying its files ne
 * RHEL, Fedora and Amazon Linux: `dnf install -y mesa-libEGL mesa-dri-drivers`
 * Alpine: `apk add mesa-egl mesa-dri-gallium`
 
-It's in beta: `'auto'` never chooses it, and our CI doesn't test it. On llvmpipe, it passed our tests with Mesa 22.3 to 26.2, on Debian 12 and 13, Ubuntu 22.04 to 26.04, Fedora 41 to 43, AlmaLinux 9 and 10, Amazon Linux 2023 and Alpine 3.19 to 3.23, apart from these:
+It's in beta, so `'auto'` never chooses it. Our CI tests it on llvmpipe, on Ubuntu 24.04 and Alpine. On llvmpipe, it passed our tests with Mesa 22.3 to 26.3, on Debian 12 and 13, Ubuntu 22.04 to 26.04, Fedora 41 to 43, AlmaLinux 9 and 10, Amazon Linux 2023, and Alpine 3.19 to 3.23 and 3.25, apart from these:
 
 * It has no `WEBGL_provoking_vertex`.
 * With Mesa 22.3, as on Debian 12, it has no `EXT_texture_mirror_clamp_to_edge`, in WebGL 1 or 2. Mesa 23.2 and later have it.

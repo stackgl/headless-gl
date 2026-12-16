@@ -35,12 +35,12 @@ jobs:
         run: >
           sudo add-apt-repository ppa:kisak/turtle &&
           sudo apt update &&
-          sudo apt-get install -y build-essential libgl1-mesa-dri libglapi-mesa libglew-dev libglu1-mesa-dev libosmesa6 libxi-dev mesa-utils pkg-config
+          sudo apt-get install -y build-essential libegl1 libegl-mesa0 libgl1-mesa-dri libglapi-mesa libglew-dev libglu1-mesa-dev libosmesa6 libxi-dev mesa-utils pkg-config
       - run: npm ci --ignore-scripts
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - run: npm run rebuild
-      # The suite runs once on each backend the OS has, which HEADLESS_GL_BACKEND names, rather than on whichever one 'auto' picks. test/backend.js checks what 'auto' picks. The beta 'opengles' isn't tested.
+      # The suite runs once on each backend the OS has, which HEADLESS_GL_BACKEND names, rather than on whichever one 'auto' picks. test/backend.js checks what 'auto' picks.
       - if: runner.os == 'Linux'
         run: xvfb-run glxinfo
       - name: npm test (opengl, under Xvfb)
@@ -53,6 +53,12 @@ jobs:
         run: npm test
         env:
           HEADLESS_GL_BACKEND: swiftshader
+      # Mesa's EGL, with no X server, as libegl1 and libegl-mesa0 give it.
+      - name: npm test (opengles)
+        if: runner.os == 'Linux'
+        run: npm test
+        env:
+          HEADLESS_GL_BACKEND: opengles
       - name: npm test (metal)
         if: runner.os == 'macOS' && runner.arch == 'ARM64'
         run: npm test
@@ -123,7 +129,7 @@ jobs:
           docker run --rm -v "$PWD:/src" -w "/src" node:${{ matrix.node-version }}-alpine sh -c
           'apk add --no-cache build-base python3 &&
           npm run rebuild'
-      # ANGLE needs libX11 whichever backend it uses, and only OpenGL needs Mesa and Xvfb. Some conformance tests draw text on a 2D canvas and check that it shows, which needs a font, and Alpine has none.
+      # ANGLE needs libX11 whichever backend it uses. 'opengl' also needs Mesa and Xvfb, and 'opengles' Mesa's EGL and drivers, which are the packages the README lists for it. Some conformance tests draw text on a 2D canvas and check that it shows, which needs a font, and Alpine has none.
       - name: npm test (opengl, under Xvfb)
         run: >
           docker run --rm --init -e HEADLESS_GL_TEST_NO_GPU=1 -e HEADLESS_GL_BACKEND=opengl -v "$PWD:/src" -w "/src" node:${{ matrix.node-version }}-alpine sh -c
@@ -133,4 +139,9 @@ jobs:
         run: >
           docker run --rm --init -e HEADLESS_GL_TEST_NO_GPU=1 -e HEADLESS_GL_BACKEND=swiftshader -v "$PWD:/src" -w "/src" node:${{ matrix.node-version }}-alpine sh -c
           'apk add --no-cache libx11 font-dejavu &&
+          npm test'
+      - name: npm test (opengles)
+        run: >
+          docker run --rm --init -e HEADLESS_GL_TEST_NO_GPU=1 -e HEADLESS_GL_BACKEND=opengles -v "$PWD:/src" -w "/src" node:${{ matrix.node-version }}-alpine sh -c
+          'apk add --no-cache libx11 mesa-egl mesa-dri-gallium font-dejavu &&
           npm test'
