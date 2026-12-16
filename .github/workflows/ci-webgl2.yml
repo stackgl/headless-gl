@@ -9,9 +9,9 @@ on:
     branches: [ master ]
   workflow_dispatch:
 jobs:
-  # Each OS has a job of its own, named webgl2-conformance as one job was, and they share their steps, so that [skip-ci-linux], [skip-ci-macos], and [skip-ci-windows] can leave out an OS's jobs, as in ci.yml.
+  # Each OS has a job of its own, named webgl2-conformance as one job was, to which GitHub adds the matrix's values, and they share their steps, so that [skip-ci-linux], [skip-ci-macos], and [skip-ci-windows] can leave out an OS's jobs, as in ci.yml.
   linux:
-    name: webgl2-conformance (${{ matrix.os }}, ${{ matrix.backend }})
+    name: webgl2-conformance
     if: ${{ !contains(github.event.head_commit.message, '[skip-ci-linux]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
@@ -22,9 +22,9 @@ jobs:
       matrix:
         include:
           # SwiftShader, with no X server.
-          - { os: ubuntu-24.04, backend: swiftshader, timeout: 10000 }
+          - { os: ubuntu-24.04, backend: swiftshader }
           # OpenGL ES, through Mesa's EGL with no X server, on llvmpipe, since Linux runners have no GPU.
-          - { os: ubuntu-24.04, backend: opengles, timeout: 10000 }
+          - { os: ubuntu-24.04, backend: opengles }
     steps: &steps
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -39,7 +39,8 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - run: npm run rebuild
-      - run: npm run test:webgl2 -- --out webgl2-conformance-results --timeout ${{ matrix.timeout }}
+      # Apple's software renderer, on the Intel Mac, is slow enough that GLSL ES cases such as biConstants can go 10 seconds, the usual timeout, before their first result.
+      - run: npm run test:webgl2 -- --out webgl2-conformance-results --timeout ${{ matrix.os == 'macos-15-intel' && 30000 || 10000 }}
         env:
           HEADLESS_GL_BACKEND: ${{ matrix.backend }}
       - if: always()
@@ -48,7 +49,7 @@ jobs:
           name: webgl2-conformance-results-${{ matrix.os }}-${{ matrix.backend }}
           path: webgl2-conformance-results
   windows:
-    name: webgl2-conformance (${{ matrix.os }}, ${{ matrix.backend }})
+    name: webgl2-conformance
     if: ${{ !contains(github.event.head_commit.message, '[skip-ci-windows]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
@@ -59,10 +60,10 @@ jobs:
       matrix:
         include:
           # Direct3D 11, on WARP, Microsoft's software renderer, since Windows runners have no GPU.
-          - { os: windows-2025, backend: d3d11, timeout: 10000 }
+          - { os: windows-2025, backend: d3d11 }
     steps: *steps
   macos:
-    name: webgl2-conformance (${{ matrix.os }}, ${{ matrix.backend }})
+    name: webgl2-conformance
     if: ${{ !contains(github.event.head_commit.message, '[skip-ci-macos]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
@@ -73,8 +74,7 @@ jobs:
       matrix:
         include:
           # Metal, on the runner's paravirtual GPU.
-          - { os: macos-15, backend: metal, timeout: 10000 }
+          - { os: macos-15, backend: metal }
           # OpenGL, on Apple's software renderer, since GitHub's Intel Macs have no Metal.
-          # It's slow enough that GLSL ES cases such as biConstants can go 10 seconds, the other jobs' timeout, before their first result.
-          - { os: macos-15-intel, backend: opengl, timeout: 30000 }
+          - { os: macos-15-intel, backend: opengl }
     steps: *steps
