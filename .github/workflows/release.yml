@@ -38,7 +38,9 @@ jobs:
       contents: read
       packages: read
 
-  build:
+  # Each OS has a build job of its own, named build as one job was, and they share their steps, so that [skip-ci-macos] and [skip-ci-windows] can leave out an OS's builds, as in ci.yml.
+  build-linux:
+    name: build
     needs:
       - test
     # Without this, a skipped test job would skip the builds too.
@@ -46,17 +48,17 @@ jobs:
     strategy:
       matrix:
         node-version: [26.x]
-        os: [ubuntu-24.04, ubuntu-24.04-arm, windows-2025, windows-11-arm, macos-15]
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
         target: ["22.0.0", "24.0.0", "26.0.0"]
     runs-on: ${{ matrix.os }}
-    permissions:
+    permissions: &build-permissions
       id-token: write
       contents: write
       attestations: write
       packages: read
-    env:
+    env: &build-env
       UPLOAD_TOKEN: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && secrets.GITHUB_TOKEN || '' }}
-    steps:
+    steps: &build-steps
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
@@ -101,6 +103,34 @@ jobs:
           path: 'prebuilds/*.tar.gz'
           if-no-files-found: error
           retention-days: 7
+  build-windows:
+    name: build
+    needs:
+      - test
+    if: ${{ !failure() && !cancelled() && !contains(github.event.head_commit.message, '[skip-ci-windows]') }}
+    strategy:
+      matrix:
+        node-version: [26.x]
+        os: [windows-2025, windows-11-arm]
+        target: ["22.0.0", "24.0.0", "26.0.0"]
+    runs-on: ${{ matrix.os }}
+    permissions: *build-permissions
+    env: *build-env
+    steps: *build-steps
+  build-macos:
+    name: build
+    needs:
+      - test
+    if: ${{ !failure() && !cancelled() && !contains(github.event.head_commit.message, '[skip-ci-macos]') }}
+    strategy:
+      matrix:
+        node-version: [26.x]
+        os: [macos-15]
+        target: ["22.0.0", "24.0.0", "26.0.0"]
+    runs-on: ${{ matrix.os }}
+    permissions: *build-permissions
+    env: *build-env
+    steps: *build-steps
 
   # Source builds of the published package download the ANGLE libraries from this release.
   angle:
@@ -113,7 +143,9 @@ jobs:
     name: Publish to NPM
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     needs:
-      - build
+      - build-linux
+      - build-windows
+      - build-macos
       - angle
     runs-on: ubuntu-latest
     permissions:

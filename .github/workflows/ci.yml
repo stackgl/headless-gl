@@ -9,28 +9,21 @@ on:
   workflow_call:
   workflow_dispatch:
 jobs:
-  ci:
+  # Each OS has a job of its own, named ci as one job was, and they share their steps. That way, a push whose last commit has [skip-ci-macos] or [skip-ci-windows] in its message leaves out that OS's jobs, as [skip ci] leaves out every workflow, while the others run.
+  linux:
+    name: ci
     runs-on: ${{ matrix.os }}
     permissions:
       packages: read
     env:
       # GitHub's Linux and Windows runners have no GPU, so test/backend.js checks that failIfMajorPerformanceCaveat counts every renderer there as a CPU renderer. macOS runners have a virtual GPU for Metal.
-      HEADLESS_GL_TEST_NO_GPU: ${{ !startsWith(matrix.os, 'macos') && '1' || '' }}
+      HEADLESS_GL_TEST_NO_GPU: '1'
     strategy:
       fail-fast: false
       matrix:
         node-version: [22.x, 24.x, 26.x]
-        # macos-15-intel tests the x64 build, on OpenGL only, since GitHub's Intel Macs have no Metal. test/backend.js checks that 'auto' falls back to OpenGL there.
-        os: [ubuntu-24.04, ubuntu-24.04-arm, windows-2025, windows-11-arm, macos-15, macos-26, macos-15-intel]
-        # macOS runners are scarce, so macOS only tests the latest Node. What differs between Node versions is the same on every OS, which Linux and Windows test, and release.yml still builds the macOS prebuilds for every version.
-        exclude:
-          - { os: macos-15, node-version: 22.x }
-          - { os: macos-15, node-version: 24.x }
-          - { os: macos-26, node-version: 22.x }
-          - { os: macos-26, node-version: 24.x }
-          - { os: macos-15-intel, node-version: 22.x }
-          - { os: macos-15-intel, node-version: 24.x }
-    steps:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    steps: &steps
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
@@ -74,6 +67,34 @@ jobs:
         run: npm test
         env:
           HEADLESS_GL_BACKEND: d3d11
+  windows:
+    name: ci
+    if: ${{ !contains(github.event.head_commit.message, '[skip-ci-windows]') }}
+    runs-on: ${{ matrix.os }}
+    permissions:
+      packages: read
+    env:
+      HEADLESS_GL_TEST_NO_GPU: '1'
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [22.x, 24.x, 26.x]
+        os: [windows-2025, windows-11-arm]
+    steps: *steps
+  macos:
+    name: ci
+    if: ${{ !contains(github.event.head_commit.message, '[skip-ci-macos]') }}
+    runs-on: ${{ matrix.os }}
+    permissions:
+      packages: read
+    strategy:
+      fail-fast: false
+      matrix:
+        # macOS runners are scarce, so macOS only tests the latest Node. What differs between Node versions is the same on every OS, which Linux and Windows test, and release.yml still builds the macOS prebuilds for every version.
+        node-version: [26.x]
+        # macos-15-intel tests the x64 build, on OpenGL only, since GitHub's Intel Macs have no Metal. test/backend.js checks that 'auto' falls back to OpenGL there.
+        os: [macos-15, macos-26, macos-15-intel]
+    steps: *steps
   alpine:
     runs-on: ${{ matrix.os }}
     permissions:
