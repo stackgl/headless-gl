@@ -180,6 +180,12 @@ const INTERNALFORMAT_NAMES = [
   'RGB', 'RGBA', 'DEPTH_STENCIL', 'DEPTH_COMPONENT16', 'DEPTH_COMPONENT24', 'DEPTH_COMPONENT32F', 'DEPTH24_STENCIL8', 'DEPTH32F_STENCIL8', 'STENCIL_INDEX8'
 ]
 
+// Renderbuffer formats that ANGLE takes in a WebGL1 context, because of extensions it enables for its own use, but that WebGL1 doesn't have, so Chrome rejects them with INVALID_ENUM. WebGL1's DEPTH_STENCIL is DEPTH24_STENCIL8 inside ANGLE, but only DEPTH_STENCIL names it.
+const WEBGL1_UNAVAILABLE_RENDERBUFFER_FORMATS = new Set([
+  0x88F0, // DEPTH24_STENCIL8
+  0x81A6 // DEPTH_COMPONENT24
+])
+
 // WebGL2 has no texture swizzles.
 const TEXTURE_SWIZZLES = new Set([
   0x8E42, // TEXTURE_SWIZZLE_R
@@ -3509,6 +3515,12 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     const renderbuffer = this._activeRenderbuffer
     if (!renderbuffer) {
       this.setError(this.INVALID_OPERATION)
+      return
+    }
+
+    // As in Chrome, a negative size is reported before the format.
+    if (!this._isWebGL2() && WEBGL1_UNAVAILABLE_RENDERBUFFER_FORMATS.has(internalFormat)) {
+      this.setError(width < 0 || height < 0 ? this.INVALID_VALUE : this.INVALID_ENUM)
       return
     }
 
