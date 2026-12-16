@@ -18,7 +18,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-2025, windows-11-arm, macos-15]
+        # One backend for each OS, which HEADLESS_GL_BACKEND names. Linux has no X server here, so it's SwiftShader.
+        include:
+          - { os: ubuntu-24.04, backend: swiftshader }
+          - { os: windows-2025, backend: d3d11 }
+          - { os: windows-11-arm, backend: d3d11 }
+          - { os: macos-15, backend: metal }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -26,7 +31,7 @@ jobs:
           node-version: 24.x
           cache: 'npm'
           registry-url: 'https://npm.pkg.github.com'
-      # The libraries Electron's binary needs, which bring the rest with them. There's no X server, so gl renders with SwiftShader.
+      # The libraries Electron's binary needs, which bring the rest with them.
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libnss3 libgbm1 libasound2t64 libgtk-3-0t64
       - run: npm ci --ignore-scripts
@@ -37,6 +42,8 @@ jobs:
       - run: node "node_modules/electron/install.js"
       - run: npm run rebuild -- --target=${{ inputs.electron-version }} --dist-url=https://electronjs.org/headers
       # ELECTRON_RUN_AS_NODE runs Electron as Node, with Electron's V8, so the tests load the add-on as an Electron app would.
-      - run: npx electron "node_modules/tape/bin/tape" "test/*.js"
+      - name: tape in Electron (${{ matrix.backend }})
+        run: npx electron "node_modules/tape/bin/tape" "test/*.js"
         env:
           ELECTRON_RUN_AS_NODE: '1'
+          HEADLESS_GL_BACKEND: ${{ matrix.backend }}

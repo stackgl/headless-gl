@@ -20,7 +20,7 @@ jobs:
       fail-fast: false
       matrix:
         node-version: [22.x, 24.x, 26.x]
-        # macos-15-intel tests the x64 build, and the 'auto' fallback from Metal to OpenGL, since GitHub's Intel Macs have no Metal.
+        # macos-15-intel tests the x64 build, on OpenGL only, since GitHub's Intel Macs have no Metal. test/backend.js checks that 'auto' falls back to OpenGL there.
         os: [ubuntu-24.04, ubuntu-24.04-arm, windows-2025, windows-11-arm, macos-15, macos-26, macos-15-intel]
         # macOS runners are scarce, so macOS only tests the latest Node. What differs between Node versions is the same on every OS, which Linux and Windows test, and release.yml still builds the macOS prebuilds for every version.
         exclude:
@@ -46,22 +46,34 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - run: npm run rebuild
-      # The default backend: OpenGL under Xvfb on Linux, Metal on macOS and Direct3D 11 on Windows.
+      # The suite runs once on each backend the OS has, which HEADLESS_GL_BACKEND names, rather than on whichever one 'auto' picks. test/backend.js checks what 'auto' picks. The beta 'opengles' isn't tested.
       - if: runner.os == 'Linux'
         run: xvfb-run glxinfo
-      - if: runner.os == 'Linux'
+      - name: npm test (opengl, under Xvfb)
+        if: runner.os == 'Linux'
         run: xvfb-run npm test
-      - if: runner.os != 'Linux'
-        run: npm test
-      # The other backend: SwiftShader on Linux, with no X server, and OpenGL on macOS.
-      - if: runner.os == 'Linux'
+        env:
+          HEADLESS_GL_BACKEND: opengl
+      - name: npm test (swiftshader)
+        if: runner.os == 'Linux'
         run: npm test
         env:
           HEADLESS_GL_BACKEND: swiftshader
-      - if: runner.os == 'macOS'
+      - name: npm test (metal)
+        if: runner.os == 'macOS' && runner.arch == 'ARM64'
+        run: npm test
+        env:
+          HEADLESS_GL_BACKEND: metal
+      - name: npm test (opengl)
+        if: runner.os == 'macOS'
         run: npm test
         env:
           HEADLESS_GL_BACKEND: opengl
+      - name: npm test (d3d11)
+        if: runner.os == 'Windows'
+        run: npm test
+        env:
+          HEADLESS_GL_BACKEND: d3d11
   alpine:
     runs-on: ${{ matrix.os }}
     permissions:
@@ -83,9 +95,10 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       # Some conformance tests draw text on a 2D canvas and check that it shows, which needs a font, and Alpine has none.
-      - run: >
+      - name: npm test in Alpine (opengl, under Xvfb, then swiftshader)
+        run: >
           docker run --rm --init -e HEADLESS_GL_TEST_NO_GPU=1 -v "$PWD:/src" -w "/src" node:${{ matrix.node-version }}-alpine sh -c
           'apk add --no-cache build-base python3 libx11 mesa-gl mesa-dri-gallium xvfb-run font-dejavu &&
           npm run rebuild &&
-          xvfb-run npm test &&
+          HEADLESS_GL_BACKEND=opengl xvfb-run npm test &&
           HEADLESS_GL_BACKEND=swiftshader npm test'
