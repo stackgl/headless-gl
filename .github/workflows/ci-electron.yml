@@ -42,7 +42,7 @@ jobs:
       - run: node "node_modules/electron/install.js"
       - run: npm run rebuild -- --target=${{ inputs.electron-version }} --dist-url=https://electronjs.org/headers
       # ELECTRON_RUN_AS_NODE runs Electron as Node, with Electron's V8, so the tests load the add-on as an Electron app would.
-      - name: tape in Electron (${{ matrix.backend }})
+      - name: Test in Electron (${{ matrix.backend }})
         run: npx electron "node_modules/tape/bin/tape" "test/*.js"
         env:
           ELECTRON_RUN_AS_NODE: '1'
