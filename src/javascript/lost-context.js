@@ -155,7 +155,7 @@ class LostContext {
     }
   }
 
-  // null, as the spec says for a lost context, but for headless-gl's own extensions, which OWN_EXTENSIONS explains. Those are the same objects the live context gave, if it gave them, and the restored context keeps them. While the context is lost, STACKGL_destroy_context stops it from being restored, as disposing its canvas does, and STACKGL_resize_drawingbuffer does nothing.
+  // null, as the spec says for a lost context, but for headless-gl's own extensions, which OWN_EXTENSIONS explains. Those are the same objects the live context gave, if it gave them, and the restored context keeps them. While the context is lost, STACKGL_destroy_context stops it from being restored, as disposing its canvas does, and STACKGL_resize_drawingbuffer sets the size the restored context gets, as resizing its canvas does.
   getExtension (name) {
     const str = String(name).toLowerCase()
     if (!(str in OWN_EXTENSIONS)) {
@@ -174,6 +174,11 @@ class LostContext {
 
   getProgramParameter (program, pname) {
     return (pname | 0) === COMPLETION_STATUS_KHR ? true : null
+  }
+
+  // STACKGL_resize_drawingbuffer's resize sets the canvas's size, which a restored context gets, as setting the canvas's width and height does, and as in browsers.
+  resize (width, height) {
+    this._canvas._resize(width, height)
   }
 
   // Disposing a lost context's canvas only stops the context from being restored, and fires nothing, since the context is already lost.

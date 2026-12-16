@@ -219,7 +219,7 @@ Resizes the drawing buffer of a WebGL rendering context
 * `width` is the new width of the drawing buffer for the context
 * `height` is the new height of the drawing buffer for the context
 
-Unlike the spec's extensions, it stays the same object through a loss and resizes the restored context, as `WEBGL_lose_context` keeps working, so it can be kept from when the context was created. It does nothing while the context is lost, but setting the canvas's `width` and `height` then sets the size the restored context gets, as in browsers.
+Unlike the spec's extensions, it stays the same object through a loss and resizes the restored context, as `WEBGL_lose_context` keeps working, so it can be kept from when the context was created. While the context is lost, it sets the canvas's size, which the restored context gets, as setting the canvas's `width` and `height` does, and as in browsers.
 
 #### `STACKGL_destroy_context`
 

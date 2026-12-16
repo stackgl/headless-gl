@@ -99,13 +99,14 @@ tape('context loss: headless-gl\'s extensions stay the same through a loss and w
   await loseRestorably(gl)
   t.equal(gl.getExtension('STACKGL_resize_drawingbuffer'), resize, 'getExtension gives the same objects while the context is lost')
   t.equal(gl.getExtension('STACKGL_destroy_context'), destroy)
-  resize.resize(5, 5)
-  t.equal(gl.canvas.width, 2, 'STACKGL_resize_drawingbuffer does nothing while it\'s lost')
+  resize.resize(5, 6)
+  t.deepEqual([gl.canvas.width, gl.canvas.height], [5, 6], 'STACKGL_resize_drawingbuffer sets the canvas\'s size while it\'s lost')
+  t.deepEqual([gl.drawingBufferWidth, gl.drawingBufferHeight], [0, 0], 'though the lost context has no drawing buffer')
+  t.throws(() => resize.resize(0, 6), /Invalid surface dimensions/, 'and throws for a width or height below 1, as on a live context')
   gl.canvas.width = 3
-  gl.canvas.height = 4
   await restore(gl, lose)
-  t.equal(gl.drawingBufferWidth, 3, 'the restored context has the size its canvas was given while it was lost, as in browsers')
-  t.equal(gl.drawingBufferHeight, 4)
+  t.equal(gl.drawingBufferWidth, 3, 'the restored context has the size its canvas was given while it was lost, by either, as in browsers')
+  t.equal(gl.drawingBufferHeight, 6)
   t.equal(gl.getExtension('STACKGL_resize_drawingbuffer'), resize, 'getExtension gives the restored context the same objects')
   t.equal(gl.getExtension('STACKGL_destroy_context'), destroy)
 
@@ -142,7 +143,7 @@ tape('context loss: a lost context still gives headless-gl\'s own extensions, so
   t.ok(resize && destroy, 'but gives STACKGL_resize_drawingbuffer and STACKGL_destroy_context')
   t.equal(gl.getExtension('stackgl_destroy_context'), destroy, 'the same object each time, whatever the name\'s case')
   resize.resize(5, 5)
-  t.equal(gl.canvas.width, 2, 'its STACKGL_resize_drawingbuffer does nothing')
+  t.equal(gl.canvas.width, 5, 'its STACKGL_resize_drawingbuffer sets the canvas\'s size')
   t.doesNotThrow(() => destroy.destroy(), 'and its STACKGL_destroy_context can be called')
   lose.restoreContext()
   t.equal(gl.getError(), gl.CONTEXT_LOST_WEBGL)

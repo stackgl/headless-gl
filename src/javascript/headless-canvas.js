@@ -111,6 +111,17 @@ class HeadlessCanvas extends EventTarget {
     return ctx && !ctx._destroyed ? ctx : null
   }
 
+  // STACKGL_resize_drawingbuffer's resize sets the size with this, as setting width and height does, except that it throws for a width or height below 1. The context resizes its drawing buffer itself, and a lost one leaves it to the restored context.
+  _resize (width, height) {
+    width = width | 0
+    height = height | 0
+    if (!(width > 0 && height > 0)) {
+      throw new Error('Invalid surface dimensions')
+    }
+    this._width = width
+    this._height = height
+  }
+
   _resetDrawingBuffer () {
     const ctx = this._liveContext()
     if (ctx) {

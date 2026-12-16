@@ -3536,17 +3536,11 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
   }
 
   resize (width, height) {
-    width = width | 0
-    height = height | 0
-    if (!(width > 0 && height > 0)) {
-      throw new Error('Invalid surface dimensions')
-    }
     // The canvas keeps the size asked for, as when its width and height are set.
-    this._canvas._width = width
-    this._canvas._height = height
+    this._canvas._resize(width, height)
     const [maxWidth, maxHeight] = this._maxDrawingBufferSize()
-    width = Math.min(width, maxWidth)
-    height = Math.min(height, maxHeight)
+    width = Math.min(this._canvas._width, maxWidth)
+    height = Math.min(this._canvas._height, maxHeight)
     if (width !== this.drawingBufferWidth ||
       height !== this.drawingBufferHeight) {
       this._resizeDrawingBuffer(width, height)
