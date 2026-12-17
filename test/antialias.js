@@ -42,14 +42,17 @@ function setup (gl) {
   const half = buffer([-1, -1, 1, -1, -1, 1])
   const whole = buffer([-1, -1, 3, -1, -1, 3])
   gl.enableVertexAttribArray(0)
-  const draw = (triangle, color, z = 0) => {
+  const use = (triangle, color, z = 0) => {
     gl.bindBuffer(gl.ARRAY_BUFFER, triangle)
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
     gl.uniform4fv(gl.getUniformLocation(program, 'color'), color)
     gl.uniform1f(gl.getUniformLocation(program, 'z'), z)
+  }
+  const draw = (triangle, color, z = 0) => {
+    use(triangle, color, z)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
   }
-  return { half, whole, draw }
+  return { half, whole, use, draw }
 }
 
 // Draws a white triangle over the lower-left half of the default framebuffer, on black. With antialiasing, each row has one partly covered pixel along its long edge.
@@ -178,6 +181,67 @@ for (const contextType of ['webgl', 'webgl2']) {
       gl.readBuffer(gl.BACK)
     }
     t.equal(gl.getError(), gl.NO_ERROR, 'with no other errors')
+    destroy(gl)
+    t.end()
+  })
+
+  // A read resolves the drawing buffer only when something may have changed it since the last read, so each way of changing it has to count.
+  tape(`antialias: ${contextType} reads show every way of drawing into the default framebuffer`, { skip: !MULTISAMPLES[contextType] && NO_MULTISAMPLING }, function (t) {
+    const gl = createContext(SIZE, SIZE, {}, { contextType })
+    const scene = setup(gl)
+    const indices = gl.createBuffer()
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indices)
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array([0, 1, 2]), gl.STATIC_DRAW)
+    const red = [255, 0, 0, 255]
+    const middle = () => pixel(read(gl), SIZE / 2, SIZE / 2)
+
+    const ways = {
+      clear: () => {
+        gl.clearColor(1, 0, 0, 1)
+        gl.clear(gl.COLOR_BUFFER_BIT)
+      },
+      drawArrays: () => gl.drawArrays(gl.TRIANGLES, 0, 3),
+      drawElements: () => gl.drawElements(gl.TRIANGLES, 3, gl.UNSIGNED_SHORT, 0)
+    }
+    if (contextType === 'webgl2') {
+      ways.drawArraysInstanced = () => gl.drawArraysInstanced(gl.TRIANGLES, 0, 3, 1)
+      ways.drawElementsInstanced = () => gl.drawElementsInstanced(gl.TRIANGLES, 3, gl.UNSIGNED_SHORT, 0, 1)
+      ways.drawRangeElements = () => gl.drawRangeElements(gl.TRIANGLES, 0, 2, 3, gl.UNSIGNED_SHORT, 0)
+      ways.clearBufferfv = () => gl.clearBufferfv(gl.COLOR, 0, [1, 0, 0, 1])
+    } else {
+      const ext = gl.getExtension('ANGLE_instanced_arrays')
+      ways.drawArraysInstancedANGLE = () => ext.drawArraysInstancedANGLE(gl.TRIANGLES, 0, 3, 1)
+      ways.drawElementsInstancedANGLE = () => ext.drawElementsInstancedANGLE(gl.TRIANGLES, 3, gl.UNSIGNED_SHORT, 0, 1)
+    }
+    const multiDraw = gl.getExtension('WEBGL_multi_draw')
+    if (multiDraw) {
+      ways.multiDrawArraysWEBGL = () => multiDraw.multiDrawArraysWEBGL(gl.TRIANGLES, [0], 0, [3], 0, 1)
+      ways.multiDrawElementsWEBGL = () => multiDraw.multiDrawElementsWEBGL(gl.TRIANGLES, [3], 0, gl.UNSIGNED_SHORT, [0], 0, 1)
+      ways.multiDrawArraysInstancedWEBGL = () => multiDraw.multiDrawArraysInstancedWEBGL(gl.TRIANGLES, [0], 0, [3], 0, [1], 0, 1)
+      ways.multiDrawElementsInstancedWEBGL = () => multiDraw.multiDrawElementsInstancedWEBGL(gl.TRIANGLES, [3], 0, gl.UNSIGNED_SHORT, [0], 0, [1], 0, 1)
+    }
+
+    for (const [name, change] of Object.entries(ways)) {
+      gl.clearColor(0, 0, 0, 1)
+      gl.clear(gl.COLOR_BUFFER_BIT)
+      t.deepEqual(middle(), [0, 0, 0, 255], `before ${name}, a read gives the cleared drawing buffer`)
+      scene.use(scene.whole, [1, 0, 0, 1])
+      change()
+      t.deepEqual(middle(), red, `and after it, the next read gives what ${name} drew`)
+    }
+
+    // Drawing into another framebuffer leaves the drawing buffer as it was.
+    const texture = gl.createTexture()
+    gl.bindTexture(gl.TEXTURE_2D, texture)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, SIZE, SIZE, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
+    const framebuffer = gl.createFramebuffer()
+    gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer)
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0)
+    scene.draw(scene.whole, [0, 0, 1, 1])
+    t.deepEqual(middle(), [0, 0, 255, 255], 'a draw into another framebuffer shows in reads of it')
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    t.deepEqual(middle(), red, 'but not in reads of the drawing buffer')
+    t.equal(gl.getError(), gl.NO_ERROR, 'with no errors')
     destroy(gl)
     t.end()
   })

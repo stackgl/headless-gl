@@ -256,8 +256,12 @@ WebGLRenderingContext *WebGLRenderingContext::CONTEXT_LIST_HEAD = NULL;
     return Nan::ThrowError("Invalid GL context");                                                  \
   }
 
-// Blits the multisampled drawing buffer, which must be bound for reading, into its single-sample framebuffer. The draw framebuffer stays bound, and the scissor test, which blits obey, stays as it was.
+// Blits the multisampled drawing buffer, which must be bound for reading, into its single-sample framebuffer, unless it hasn't changed since the last time. The draw framebuffer stays bound, and the scissor test, which blits obey, stays as it was.
 void WebGLRenderingContext::resolveDrawingBuffer() {
+  if (!drawingBufferChanged) {
+    return;
+  }
+  drawingBufferChanged = false;
   GLint drawFramebuffer = 0;
   glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &drawFramebuffer);
   GLboolean scissorTest = glIsEnabled(GL_SCISSOR_TEST);
@@ -277,6 +281,18 @@ void WebGLRenderingContext::resolveDrawingBuffer() {
   glBindFramebuffer(GL_DRAW_FRAMEBUFFER, drawFramebuffer);
   if (scissorTest) {
     glEnable(GL_SCISSOR_TEST);
+  }
+}
+
+// Each method that draws, clears, or blits calls this after it, so that the next read resolves the multisampled drawing buffer when it was the draw framebuffer. Once it's marked, there's no need to look at the binding again until a read resolves it.
+void WebGLRenderingContext::markDrawingBufferChanged() {
+  if (!multisampleFramebuffer || drawingBufferChanged) {
+    return;
+  }
+  GLint drawFramebuffer = 0;
+  glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &drawFramebuffer);
+  if (static_cast<GLuint>(drawFramebuffer) == multisampleFramebuffer) {
+    drawingBufferChanged = true;
   }
 }
 
@@ -1097,6 +1113,7 @@ GL_METHOD(DrawArraysInstancedANGLE) {
   GLuint icount = Nan::To<uint32_t>(info[3]).ToChecked();
 
   glDrawArraysInstancedANGLE(mode, first, count, icount);
+  inst->markDrawingBufferChanged();
   RENDERDOC_COUNTER();
 }
 
@@ -1111,6 +1128,7 @@ GL_METHOD(DrawElementsInstancedANGLE) {
 
   glDrawElementsInstancedANGLE(mode, count, type,
                                reinterpret_cast<GLvoid *>(static_cast<uintptr_t>(offset)), icount);
+  inst->markDrawingBufferChanged();
   RENDERDOC_COUNTER();
 }
 
@@ -1122,6 +1140,7 @@ GL_METHOD(DrawArrays) {
   GLint count = Nan::To<int32_t>(info[2]).ToChecked();
 
   glDrawArrays(mode, first, count);
+  inst->markDrawingBufferChanged();
   RENDERDOC_COUNTER();
 }
 
@@ -1797,6 +1816,7 @@ GL_METHOD(Clear) {
   GL_BOILERPLATE;
 
   glClear(Nan::To<int32_t>(info[0]).ToChecked());
+  inst->markDrawingBufferChanged();
 }
 
 GL_METHOD(UseProgram) {
@@ -1930,6 +1950,7 @@ GL_METHOD(DrawElements) {
   GLintptr offset = Nan::To<int64_t>(info[3]).ToChecked();
 
   glDrawElements(mode, count, type, reinterpret_cast<const void *>(offset));
+  inst->markDrawingBufferChanged();
   RENDERDOC_COUNTER();
 }
 
@@ -3157,6 +3178,7 @@ GL_METHOD(MultiDrawArraysANGLE) {
     return;
   }
   glMultiDrawArraysANGLE(mode, firsts->data(), counts->data(), drawcount);
+  inst->markDrawingBufferChanged();
   RENDERDOC_COUNTER();
 }
 
@@ -3175,6 +3197,7 @@ GL_METHOD(MultiDrawElementsANGLE) {
   }
   std::vector<const void *> indices = GetMultiDrawIndices(*offsets);
   glMultiDrawElementsANGLE(mode, counts->data(), type, indices.data(), drawcount);
+  inst->markDrawingBufferChanged();
   RENDERDOC_COUNTER();
 }
 
@@ -3196,6 +3219,7 @@ GL_METHOD(MultiDrawArraysInstancedANGLE) {
   }
   glMultiDrawArraysInstancedANGLE(mode, firsts->data(), counts->data(), instanceCounts->data(),
                                   drawcount);
+  inst->markDrawingBufferChanged();
   RENDERDOC_COUNTER();
 }
 
@@ -3219,6 +3243,7 @@ GL_METHOD(MultiDrawElementsInstancedANGLE) {
   std::vector<const void *> indices = GetMultiDrawIndices(*offsets);
   glMultiDrawElementsInstancedANGLE(mode, counts->data(), type, indices.data(),
                                     instanceCounts->data(), drawcount);
+  inst->markDrawingBufferChanged();
   RENDERDOC_COUNTER();
 }
 
@@ -3275,6 +3300,7 @@ GL_METHOD(SetMultisampleDrawingBuffer) {
   inst->resolveFramebuffer = Nan::To<uint32_t>(info[1]).ToChecked();
   inst->drawingBufferWidth = Nan::To<int32_t>(info[2]).ToChecked();
   inst->drawingBufferHeight = Nan::To<int32_t>(info[3]).ToChecked();
+  inst->drawingBufferChanged = true;
 }
 
 GL_METHOD(IsVertexArrayOES) {
@@ -3331,6 +3357,7 @@ GL_METHOD(BlitFramebuffer) {
   GLbitfield mask = Nan::To<uint32_t>(info[8]).ToChecked();
   GLenum filter = Nan::To<int32_t>(info[9]).ToChecked();
   glBlitFramebuffer(srcX0, srcY0, srcX1, srcY1, dstX0, dstY0, dstX1, dstY1, mask, filter);
+  inst->markDrawingBufferChanged();
 }
 
 GL_METHOD(FramebufferTextureLayer) {
@@ -3721,6 +3748,7 @@ GL_METHOD(DrawArraysInstanced) {
   GLsizei count = Nan::To<int32_t>(info[2]).ToChecked();
   GLsizei instanceCount = Nan::To<int32_t>(info[3]).ToChecked();
   glDrawArraysInstanced(mode, first, count, instanceCount);
+  inst->markDrawingBufferChanged();
   RENDERDOC_COUNTER();
 }
 
@@ -3732,6 +3760,7 @@ GL_METHOD(DrawElementsInstanced) {
   GLintptr offset = Nan::To<int64_t>(info[3]).ToChecked();
   GLsizei instanceCount = Nan::To<int32_t>(info[4]).ToChecked();
   glDrawElementsInstanced(mode, count, type, reinterpret_cast<const void *>(offset), instanceCount);
+  inst->markDrawingBufferChanged();
   RENDERDOC_COUNTER();
 }
 
@@ -3744,6 +3773,7 @@ GL_METHOD(DrawRangeElements) {
   GLenum type = Nan::To<int32_t>(info[4]).ToChecked();
   GLintptr offset = Nan::To<int64_t>(info[5]).ToChecked();
   glDrawRangeElements(mode, start, end, count, type, reinterpret_cast<const void *>(offset));
+  inst->markDrawingBufferChanged();
   RENDERDOC_COUNTER();
 }
 
@@ -3768,6 +3798,7 @@ GL_METHOD(ClearBufferfv) {
     return;
   }
   glClearBufferfv(buffer, drawbuffer, values->data());
+  inst->markDrawingBufferChanged();
 }
 
 GL_METHOD(ClearBufferiv) {
@@ -3779,6 +3810,7 @@ GL_METHOD(ClearBufferiv) {
     return;
   }
   glClearBufferiv(buffer, drawbuffer, values->data());
+  inst->markDrawingBufferChanged();
 }
 
 GL_METHOD(ClearBufferuiv) {
@@ -3790,6 +3822,7 @@ GL_METHOD(ClearBufferuiv) {
     return;
   }
   glClearBufferuiv(buffer, drawbuffer, values->data());
+  inst->markDrawingBufferChanged();
 }
 
 GL_METHOD(ClearBufferfi) {
@@ -3799,6 +3832,7 @@ GL_METHOD(ClearBufferfi) {
   GLfloat depth = Nan::To<double>(info[2]).ToChecked();
   GLint stencil = Nan::To<int32_t>(info[3]).ToChecked();
   glClearBufferfi(buffer, drawbuffer, depth, stencil);
+  inst->markDrawingBufferChanged();
 }
 
 GL_METHOD(CreateQuery) {

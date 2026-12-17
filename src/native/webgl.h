@@ -127,7 +127,10 @@ struct WebGLRenderingContext : public node::ObjectWrap {
   GLuint resolveFramebuffer = 0;
   GLsizei drawingBufferWidth = 0;
   GLsizei drawingBufferHeight = 0;
+  // Whether the multisampled framebuffer may have changed since it was last resolved. Reads resolve it only then, as Chrome does.
+  bool drawingBufferChanged = true;
   void resolveDrawingBuffer();
+  void markDrawingBufferChanged();
 
   // Destructors
   void dispose();
