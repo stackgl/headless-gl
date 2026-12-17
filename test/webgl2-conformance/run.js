@@ -2,7 +2,7 @@
 
 // Runs Khronos's WebGL 2 conformance tests, which @stackgl/gl-conformance builds from Khronos's live tree, against headless-gl, each case in its own process, so a case that crashes or hangs doesn't take the rest with it.
 // The results are compared with an expectations file, which names each case that isn't expected to pass and how it doesn't: fail, threw, timeout, or crash, or flaky for a case whose result varies. A case that isn't named and doesn't pass is a regression, and only a regression makes the exit code 1.
-// A case that fails because headless-gl differs from browsers on purpose, as with antialiasing, is a documented difference, named with an object that gives its status and the reason: { "status": "fail", "difference": "..." }. Those still run, since most of their checks pass, but they're counted apart from the failures.
+// A case that fails because headless-gl differs from browsers on purpose, as with query results, which it makes available sooner than browsers do, is a documented difference, named with an object that gives its status and the reason: { "status": "fail", "difference": "..." }. Those still run, since most of their checks pass, but they're counted apart from the failures.
 // The output is TAP, with each named case marked TODO, so TAP tools count only regressions as failures.
 // Cases that gl-conformance marks as needing a browser, for features Node doesn't have such as image elements, video, or ImageBitmap, don't run unless --browser is given.
 //
