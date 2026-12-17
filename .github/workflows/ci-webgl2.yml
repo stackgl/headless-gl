@@ -23,8 +23,8 @@ jobs:
         include:
           # SwiftShader, with no X server.
           - { node-version: 26.x, os: ubuntu-24.04, backend: swiftshader }
-          # OpenGL ES, through Mesa's EGL with no X server, on llvmpipe, since Linux runners have no GPU.
-          - { node-version: 26.x, os: ubuntu-24.04, backend: opengles }
+          # OpenGL ES, through Mesa's EGL with no X server, on llvmpipe, since Linux runners have no GPU. It runs on Ubuntu 26.04, whose own Mesa, 26.2, fixed bugs in 24.04's 25.2.
+          - { node-version: 26.x, os: ubuntu-26.04, backend: opengles }
     steps: &steps
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
