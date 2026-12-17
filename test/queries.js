@@ -45,17 +45,18 @@ tape('queries: createQuery returns a WebGLQuery', function (t) {
 tape('queries: occlusion query results', function (t) {
   const gl = createContext(1, 1, {}, { contextType: 'webgl2' })
 
+  // ANY_SAMPLES_PASSED_CONSERVATIVE may say that samples passed when none did, as WARP's does in a multisampled framebuffer, so only ANY_SAMPLES_PASSED has to say that none did.
   const drawn = gl.createQuery()
-  gl.beginQuery(gl.ANY_SAMPLES_PASSED, drawn)
+  gl.beginQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE, drawn)
   drawPixel(gl, FRAGMENT_SHADER)
-  gl.endQuery(gl.ANY_SAMPLES_PASSED)
+  gl.endQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE)
 
   const hidden = gl.createQuery()
   gl.enable(gl.SCISSOR_TEST)
   gl.scissor(0, 0, 0, 0)
-  gl.beginQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE, hidden)
+  gl.beginQuery(gl.ANY_SAMPLES_PASSED, hidden)
   drawPixel(gl, FRAGMENT_SHADER)
-  gl.endQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE)
+  gl.endQuery(gl.ANY_SAMPLES_PASSED)
   gl.disable(gl.SCISSOR_TEST)
 
   t.equal(gl.getQueryParameter(drawn, gl.QUERY_RESULT), 1, 'QUERY_RESULT is 1 when samples passed')
