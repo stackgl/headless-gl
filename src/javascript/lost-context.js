@@ -22,6 +22,20 @@ function afterTask (callback) {
   setImmediate(callback)
 }
 
+// Runs callback after delay milliseconds, with the global setTimeout when there's one, as afterTask does. Returns a function that cancels it.
+function afterDelay (delay, callback) {
+  const hasGlobalTimers = typeof globalThis.setTimeout === 'function' && typeof globalThis.clearTimeout === 'function'
+  const { setTimeout, clearTimeout } = hasGlobalTimers ? globalThis : timers
+  const timer = setTimeout(callback, delay)
+  return () => clearTimeout(timer)
+}
+
+// How long a context lost to a GPU reset waits before each attempt to restore it, as in Chrome.
+const RESTORE_DELAY = 1000
+
+// What GL's getError gives for calls to a context that ANGLE has lost.
+const GL_CONTEXT_LOST = 0x0507
+
 // WebGL2's WAIT_FAILED, which the native context, with only WebGL1's constants, doesn't have.
 const WAIT_FAILED = 0x911D
 
@@ -89,17 +103,65 @@ function lostResult (name, created) {
 }
 
 // Makes an extension's methods do nothing once its context is lost, and return what lostResult gives, as the spec says, even after the context is restored, since the spec disables a lost context's extensions. contextKey names the property that holds the extension's context, and created gives the classes of the objects its create methods return.
-function guardExtensionMethods (Class, contextKey, created = {}) {
+// After a call to a method in checkPoints, the context is checked for a GPU reset, as at the context's own check points, which RESET_CHECK_POINTS gives.
+function guardExtensionMethods (Class, contextKey, created = {}, checkPoints = []) {
   for (const name of Object.getOwnPropertyNames(Class.prototype)) {
     const method = Class.prototype[name]
     if (name === 'constructor' || name.startsWith('_') || typeof method !== 'function') {
       continue
     }
     const result = lostResult(name, created)
+    const checkPoint = checkPoints.includes(name)
     Class.prototype[name] = {
       [name] () {
         const ctx = this[contextKey]
-        return ctx._destroyed ? result(ctx) : method.apply(this, arguments)
+        if (ctx._destroyed) {
+          return result(ctx)
+        }
+        const value = method.apply(this, arguments)
+        return checkPoint && !ctx._destroyed && ctx._checkReset() ? result(ctx) : value
+      }
+    }[name]
+  }
+}
+
+// The methods after which headless-gl asks ANGLE whether it has lost the context, as it does when the GPU is reset or runs out of memory, and loses it then, as browsers do. They're the calls that wait on the GPU or read back from it, where a headless app's frames end, as Chrome checks at each flush and readback, and isContextLost.
+// For each, whether a call is a check point, from what it returned and its arguments: for getShaderParameter and getProgramParameter, only polls of COMPLETION_STATUS_KHR, and for getError, only a CONTEXT_LOST error from GL, which ANGLE gives for calls to a context it has lost, so that code that calls getError after every call pays nothing more. That context is lost whatever its reset status says, as Firefox's getError takes it, since a context without reset notification has none.
+// A texture upload of a headless-gl canvas checks its context too, as it reads back the drawing buffer.
+const always = () => true
+const pollsCompletion = (result, args) => (args[1] | 0) === COMPLETION_STATUS_KHR
+const RESET_CHECK_POINTS = {
+  isContextLost: always,
+  getError: result => result === GL_CONTEXT_LOST,
+  readPixels: always,
+  finish: always,
+  flush: always,
+  clientWaitSync: always,
+  getSyncParameter: always,
+  getQueryParameter: always,
+  getBufferSubData: always,
+  getShaderParameter: pollsCompletion,
+  getProgramParameter: pollsCompletion
+}
+
+// Makes a wrapper's methods in RESET_CHECK_POINTS check for a GPU reset after each call that's a check point, and return what the lost context's method does if they find one. Only the wrapper's methods do, which only code using the context calls, since a check that found a reset partway through one of headless-gl's own methods, which call getError, would take the CONTEXT_LOST_WEBGL error that getError should give the app.
+// currentContext gives the context the wrapper has now.
+function watchForResets (wrapper, currentContext) {
+  for (const [name, isCheckPoint] of Object.entries(RESET_CHECK_POINTS)) {
+    const method = wrapper[name]
+    // WebGL1 has no clientWaitSync, for one.
+    if (typeof method !== 'function') {
+      continue
+    }
+    wrapper[name] = {
+      [name] () {
+        const result = method.apply(this, arguments)
+        const ctx = currentContext()
+        if (ctx._destroyed || !isCheckPoint(result, arguments)) {
+          return result
+        }
+        const lost = name === 'getError' ? ctx._loseToReset() : ctx._checkReset()
+        return lost ? lost[name].apply(lost, arguments) : result
       }
     }[name]
   }
@@ -115,10 +177,10 @@ function fireContextEvent (wrapper, type, eventInit) {
   return event
 }
 
-// What a context becomes when it's lost, by STACKGL_destroy_context's destroy or WEBGL_lose_context's loseContext, as the WebGL spec's lost context: its wrapper's methods become this object's, which do nothing and return what lostResult gives, until WEBGL_lose_context restores it with a new context.
+// What a context becomes when it's lost, by STACKGL_destroy_context's destroy, WEBGL_lose_context's loseContext, or ANGLE, after a GPU reset, as the WebGL spec's lost context: its wrapper's methods become this object's, which do nothing and return what lostResult gives, until it's restored with a new context.
 class LostContext {
-  // restorable says whether WEBGL_lose_context lost it, so that it can be restored once the canvas's webglcontextlost has been canceled. currentContext gives the context the wrapper has now, for the extensions from OWN_EXTENSIONS that getExtension creates.
-  constructor (ctx, restorable, currentContext) {
+  // restorable says whether it can be restored once the canvas's webglcontextlost has been canceled, which a context that WEBGL_lose_context or a GPU reset lost can. reset says whether a GPU reset lost it, as ANGLE says when the GPU is reset or runs out of memory. currentContext gives the context the wrapper has now, for the extensions from OWN_EXTENSIONS that getExtension creates.
+  constructor (ctx, restorable, currentContext, reset = false) {
     this._webgl2 = ctx._isWebGL2()
     this._canvas = ctx._canvas
     this._contextAttributes = ctx._contextAttributes
@@ -135,8 +197,10 @@ class LostContext {
     // getError gives CONTEXT_LOST_WEBGL once, then the errors WEBGL_lose_context sets.
     this._errors = [gl.CONTEXT_LOST_WEBGL]
     this._restorable = restorable
+    this._reset = reset
     this._restoreAllowed = false
-    this._restorePending = false
+    // Cancels the attempt to restore the context that's due, if there is one.
+    this._cancelRestore = null
     // The canvas and texture uploads check this, as they do for a destroyed context.
     this._destroyed = true
     // As Chromium gives them for a lost context.
@@ -188,13 +252,20 @@ class LostContext {
   destroy () {
     this._restorable = false
     this._restoreAllowed = false
+    if (this._cancelRestore) {
+      this._cancelRestore()
+      this._cancelRestore = null
+    }
   }
 
-  // Fires webglcontextlost at the canvas. Canceling it makes a context that WEBGL_lose_context lost restorable, unless the canvas has been disposed since.
+  // Fires webglcontextlost at the canvas. Canceling it makes a context that WEBGL_lose_context or a GPU reset lost restorable, unless the canvas has been disposed since. One that a GPU reset lost is then restored without restoreContext, as in browsers, after RESTORE_DELAY, as in Chrome.
   _fireContextLost () {
     const event = fireContextEvent(this._wrapper, 'webglcontextlost', { cancelable: true })
     if (event.defaultPrevented && this._restorable) {
       this._restoreAllowed = true
+      if (this._reset) {
+        this._scheduleRestore(RESTORE_DELAY)
+      }
     }
   }
 
@@ -203,30 +274,52 @@ class LostContext {
     this.setError(gl.INVALID_OPERATION)
   }
 
-  // WEBGL_lose_context's restoreContext: it sets INVALID_OPERATION unless WEBGL_lose_context lost the context and the canvas's webglcontextlost was canceled. Otherwise it creates a new context for the wrapper after this task, with the same attributes, and then fires webglcontextrestored, so the context stays lost until then. Calling it again before then does nothing.
+  // WEBGL_lose_context's restoreContext: it creates a new context for the wrapper after this task, with the same attributes, and then fires webglcontextrestored, so the context stays lost until then, if the canvas's webglcontextlost was canceled. Calling it again before then does nothing, and so does calling it while a context that a GPU reset lost waits to be restored, as in Chrome.
+  // Otherwise it sets INVALID_OPERATION, but for a context that a GPU reset lost, for which Chrome sets nothing.
   _restoreContext () {
     if (!this._restoreAllowed) {
-      this.setError(gl.INVALID_OPERATION)
-    } else if (!this._restorePending) {
-      this._restorePending = true
-      afterTask(() => this._restore())
+      if (!this._reset) {
+        this.setError(gl.INVALID_OPERATION)
+      }
+    } else if (!this._cancelRestore) {
+      this._scheduleRestore(0)
+    }
+  }
+
+  // Attempts to restore the context after delay milliseconds, or after this task for 0.
+  _scheduleRestore (delay) {
+    const restore = () => {
+      this._cancelRestore = null
+      this._restore()
+    }
+    if (delay > 0) {
+      this._cancelRestore = afterDelay(delay, restore)
+    } else {
+      // Destroying the context before then stops the attempt, which _restore checks.
+      this._cancelRestore = () => {}
+      afterTask(restore)
     }
   }
 
   _restore () {
-    this._restorePending = false
     // Destroying the context since restoreContext stops it.
     if (!this._restoreAllowed) {
       return
     }
-    this._restoreAllowed = false
     try {
       this._canvas._createContext(this._contextAttributes, this._webgl2 ? 'webgl2' : 'webgl', this._wrapper, this._extensions)
     } catch (error) {
-      // The context stays lost, as Chromium leaves it when it can't create a new one. This runs in a task of its own, so any error, not only a failure to create the context, is reported this way, since one thrown here would end the process.
+      // A context that a GPU reset lost is attempted again after RESTORE_DELAY, as Chrome does, since the GPU may not be back yet, until it's restored or destroyed.
+      if (this._reset) {
+        this._scheduleRestore(RESTORE_DELAY)
+        return
+      }
+      // Any other stays lost, as Chromium leaves it when it can't create a new one. This runs in a task of its own, so any error, not only a failure to create the context, is reported this way, since one thrown here would end the process.
+      this._restoreAllowed = false
       fireContextEvent(this._wrapper, 'webglcontextcreationerror', { statusMessage: error.message })
       return
     }
+    this._restoreAllowed = false
     fireContextEvent(this._wrapper, 'webglcontextrestored')
   }
 }
@@ -244,4 +337,4 @@ for (const name of new Set(webgl1Methods.concat(webgl2OnlyMethods))) {
   }[name]
 }
 
-module.exports = { LostContext, afterTask, guardExtensionMethods }
+module.exports = { LostContext, afterTask, guardExtensionMethods, watchForResets }

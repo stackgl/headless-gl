@@ -86,7 +86,7 @@ const { getWebGLBlendFuncExtended, SRC1_FACTORS } = require('./extensions/webgl-
 const { getEXTDisjointTimerQuery } = require('./extensions/ext-disjoint-timer-query')
 const { getEXTDisjointTimerQueryWebGL2, QUERY_COUNTER_BITS_EXT, TIMESTAMP_EXT } = require('./extensions/ext-disjoint-timer-query-webgl2')
 const { WebGLLoseContext } = require('./extensions/webgl-lose-context')
-const { LostContext, afterTask } = require('./lost-context')
+const { LostContext, afterTask, watchForResets } = require('./lost-context')
 const { isFloatPixels, sourceColorSpace, toColorSpace } = require('./color-spaces')
 
 // The pixelFormats of float ImageData: the HTML spec's 'rgba-float16', and 'rgba-float32', which Chrome and @napi-rs/canvas also take.
@@ -321,6 +321,7 @@ function wrapContext (ctx, wrapper) {
     setWrapper(context, newWrapper)
     wrappedContexts.set(newWrapper, context)
   }
+  watchForResets(newWrapper, () => current)
 
   Object.defineProperties(newWrapper, {
     drawingBufferWidth: {
@@ -402,7 +403,7 @@ function imageData (pixels) {
     for (const contextId of ['webgl2', 'webgl']) {
       const ctx = unwrapContext(pixels.getContext(contextId))
       if (ctx) {
-        image = ctx._destroyed ? transparentImage(pixels.width, pixels.height) : ctx._drawingBufferImage()
+        image = ctx._destroyed || ctx._checkReset() ? transparentImage(pixels.width, pixels.height) : ctx._drawingBufferImage()
         break
       }
     }
@@ -2170,18 +2171,35 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     }
   }
 
-  // Frees the native resources, binds the wrapper to a LostContext, as the WebGL spec's lost context, and fires webglcontextlost at the canvas after this task, as browsers do. restorable says whether canceling that event lets WEBGL_lose_context restore the context.
-  _lose (restorable) {
-    super.destroy()
-    // Every native call throws after this, so the canvas, texture uploads, and the extensions check it.
+  // Frees the native resources, binds the wrapper to a LostContext, as the WebGL spec's lost context, and fires webglcontextlost at the canvas after this task, as browsers do. restorable says whether canceling that event lets the context be restored, and reset whether ANGLE lost it, as after a GPU reset. Returns the LostContext, or null for a context with no wrapper.
+  _lose (restorable, reset = false) {
+    if (reset) {
+      // The native context's calls do nothing from now on, and it's destroyed after this task, so that a method that found the loss partway through, such as a texture upload of this context's own canvas, finishes rather than throw.
+      super._markLost()
+      afterTask(() => super.destroy())
+    } else {
+      super.destroy()
+    }
+    // Native calls throw, or do nothing, after this, so the canvas, texture uploads, and the extensions check it.
     this._destroyed = true
     // createContext destroys contexts it doesn't return, which have no wrapper, and nothing can listen for their loss.
     if (!this._wrapper) {
-      return
+      return null
     }
-    const lost = new LostContext(this, restorable, currentContext(this._wrapper))
+    const lost = new LostContext(this, restorable, currentContext(this._wrapper), reset)
     rebinders.get(this._wrapper)(lost)
     afterTask(() => lost._fireContextLost())
+    return lost
+  }
+
+  // Loses the context as a GPU reset does: canceling webglcontextlost then restores it without restoreContext, as in browsers. Returns the LostContext.
+  _loseToReset () {
+    return this._lose(true, true)
+  }
+
+  // Asks ANGLE whether it has lost the context, as it does when the GPU is reset or runs out of memory, which it says only for a context with reset notification, and loses it then, as browsers do. Returns the LostContext, or null when it isn't lost. watchForResets says where it's called.
+  _checkReset () {
+    return super._getGraphicsResetStatus() === this.NO_ERROR ? null : this._loseToReset()
   }
 
   // WEBGL_lose_context's loseContext: it loses the context as destroy does, but canceling webglcontextlost lets restoreContext restore it.

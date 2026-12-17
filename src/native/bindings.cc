@@ -54,6 +54,9 @@ NAN_MODULE_INIT(Init) {
   JS_GL_METHOD("pixelStorei", PixelStorei);
   JS_GL_METHOD("bindAttribLocation", BindAttribLocation);
   JS_GL_METHOD("getError", GetError);
+  JS_GL_METHOD("_getGraphicsResetStatus", GetGraphicsResetStatus);
+  JS_GL_METHOD("_markLost", MarkLost);
+  JS_GL_METHOD("_simulateResetForTesting", SimulateResetForTesting);
   JS_GL_METHOD("drawArrays", DrawArrays);
   JS_GL_METHOD("uniformMatrix2fv", UniformMatrix2fv);
   JS_GL_METHOD("uniformMatrix3fv", UniformMatrix3fv);

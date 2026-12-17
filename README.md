@@ -282,6 +282,21 @@ Set `antialias: false` when you don't need smooth edges, as for computation on t
 const gl = createGL(width, height, { antialias: false })
 ```
 
+### Context loss
+
+As in browsers, a context is lost when the GPU is reset, as when its driver stops a draw that takes too long, crashes, or is updated, and when the driver runs out of memory. It then behaves as any lost context does: `isContextLost()` returns `true`, `getError()` returns `CONTEXT_LOST_WEBGL` once, the other methods do nothing, and `webglcontextlost` fires at the canvas after the current task. If a listener cancels that event, the context is restored a second later, without `restoreContext()`, and `webglcontextrestored` fires. As in Chrome, an attempt that fails is made again every second, until one works or the context is destroyed, and `restoreContext()` doesn't make it sooner. If nothing cancels the event, the context stays lost.
+
+Browsers find out about a reset by themselves, but headless-gl asks ANGLE at the calls that wait on the GPU or read back from it, which is where a headless app's frames end: `readPixels`, `finish`, `flush`, `clientWaitSync`, `getSyncParameter`, `getQueryParameter`, `getBufferSubData`, `getShaderParameter` and `getProgramParameter` with `COMPLETION_STATUS_KHR`, `EXT_disjoint_timer_query`'s `getQueryObjectEXT`, and uploading a headless-gl canvas as a texture, as well as `isContextLost()`, and `getError()` once a call has failed because of the loss. Between a reset and the next of these calls, the other calls do nothing, but the context isn't lost yet. So to check that a frame was read, call `isContextLost()` after reading it:
+
+```javascript
+gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
+if (gl.isContextLost()) {
+  // pixels weren't read. Draw the frame again once webglcontextrestored fires.
+}
+```
+
+ANGLE reports resets with `'d3d11'` and `'swiftshader'`, and with `'opengles'` and `'opengl'` on Linux where the driver gives it reset notification, as Mesa does through `'opengles'`, but not through `'opengl'` under Xvfb. The ANGLE that headless-gl uses never reports one with `'metal'`, and `'opengl'` on macOS has no reset notification. Running out of memory loses the context with every backend that has reset notification, `'metal'` included.
+
 ### Backends
 
 headless-gl renders with [ANGLE](https://chromium.googlesource.com/angle/angle), which runs WebGL on one of several graphics APIs, its backends. The `backend` option chooses one, in `createGL`'s options or `createCanvas`'s:
@@ -355,7 +370,7 @@ It hasn't been tested with NVIDIA's driver.
 
 ## Limitations
 
-* **Contexts are only lost on request.** `isContextLost()` only reports a loss that `WEBGL_lose_context` or [`STACKGL_destroy_context`](#stackgl_destroy_context) caused.
+* **Some GPU resets go unnoticed.** With `'metal'`, and with `'opengl'` on macOS, ANGLE doesn't report a GPU reset, so the context isn't lost after one, and headless-gl finds the others only at the calls that [Context loss](#context-loss) lists.
 * **No 2D context.** `getContext('2d')` returns `null`. For 2D drawing, use a library such as [node-canvas](https://github.com/Automattic/node-canvas), whose canvases headless-gl can upload as textures.
 * **No image export.** Canvases have no `toDataURL` or `toBlob`. Read the pixels and encode them, as [Canvases](#canvases) shows.
 * **No `<img>` or `<video>` elements.** Texture uploads take pixel data, as the [FAQ](#how-are-img-and-video-elements-implemented) describes.

@@ -99,10 +99,10 @@ class HeadlessCanvas extends EventTarget {
     return createContextFor(this, attributes, contextType, wrapper, extensions)
   }
 
-  // The canvas's pixels as ImageData holds them, for texture uploads: its context's drawing buffer, or transparent black before it has a context or once that's destroyed.
+  // The canvas's pixels as ImageData holds them, for texture uploads: its context's drawing buffer, or transparent black before it has a context or once that's destroyed or lost. Reading the drawing buffer back is a check point for a GPU reset, as watchForResets explains.
   [canvasImage] () {
     const ctx = this._liveContext()
-    return ctx ? ctx._drawingBufferImage() : transparentImage(this._width, this._height)
+    return ctx && !ctx._checkReset() ? ctx._drawingBufferImage() : transparentImage(this._width, this._height)
   }
 
   // The context, unless the canvas has none or it's been destroyed or lost.

@@ -401,6 +401,9 @@ static bool GetBackendDisplayAttributes(const std::string &backend,
 // The EGL error code alone doesn't, and ANGLE otherwise only logs the message, which NODE_DEBUG=gl shows.
 static thread_local std::string lastEGLMessage;
 
+// The EGL error of the last failed call that EGLFailure described, such as EGL_CONTEXT_LOST.
+static thread_local EGLint lastEGLError = EGL_SUCCESS;
+
 static void EGLAPIENTRY RecordEGLMessage(EGLenum error, const char *command, EGLint messageType,
                                          EGLLabelKHR threadLabel, EGLLabelKHR objectLabel,
                                          const char *message) {
@@ -453,6 +456,7 @@ static std::string EGLFailure(const char *eglFunction, const char *fallback) {
     reason.pop_back();
   }
   EGLint error = eglGetError();
+  lastEGLError = error;
   return (reason.empty() ? fallback : reason) + " (" + eglFunction +
          (error == EGL_SUCCESS ? "" : ": " + EGLErrorName(error)) + ")";
 }
@@ -491,6 +495,25 @@ static EGLDisplay GetDisplay(const std::string &backend, std::string &errorMessa
 
   WebGLRenderingContext::DISPLAYS[backend] = display;
   return display;
+}
+
+// Terminates a backend's display, so that GetDisplay initializes it again. ANGLE needs that once the display's device is lost, as after a GPU reset on Direct3D 11 or Vulkan: until then, every call to create a context on it fails with EGL_CONTEXT_LOST.
+// The contexts on the display are lost, since ANGLE loses them all with the device, and they forget their EGL context and surface, which terminating the display destroys, and whose handles a new context could get.
+static void ResetDisplay(const std::string &backend, EGLDisplay display) {
+  for (WebGLRenderingContext *ctx = WebGLRenderingContext::CONTEXT_LIST_HEAD; ctx; ctx = ctx->next) {
+    if (ctx->display != display) {
+      continue;
+    }
+    if (ctx->state == GLCONTEXT_STATE_OK) {
+      ctx->state = GLCONTEXT_STATE_LOST;
+    }
+    ctx->context = EGL_NO_CONTEXT;
+    ctx->surface = EGL_NO_SURFACE;
+  }
+  eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+  WebGLRenderingContext::ACTIVE = NULL;
+  eglTerminate(display);
+  WebGLRenderingContext::DISPLAYS.erase(backend);
 }
 
 WebGLRenderingContext::WebGLRenderingContext(bool createWebGL2Context, const std::string &backend)
@@ -553,6 +576,7 @@ WebGLRenderingContext::WebGLRenderingContext(bool createWebGL2Context, const std
     }
   }
 
+  displayKey = backend;
   display = GetDisplay(backend, errorMessage);
   if (display == EGL_NO_DISPLAY) {
     state = GLCONTEXT_STATE_ERROR;
@@ -578,37 +602,54 @@ WebGLRenderingContext::WebGLRenderingContext(bool createWebGL2Context, const std
                           EGL_RENDERABLE_TYPE,
                           renderableTypeBit,
                           EGL_NONE};
+  // The context is lost when the GPU is reset or runs out of memory, as WebGL contexts are in Chrome, where the display offers that, as every backend's does but macOS's OpenGL, and Linux's OpenGL with a driver that doesn't.
+  EGLint version = createWebGL2Context ? 3 : 2;
+  std::vector<EGLint> contextAttribs = {EGL_CONTEXT_CLIENT_VERSION,
+                                        version,
+                                        EGL_CONTEXT_WEBGL_COMPATIBILITY_ANGLE,
+                                        EGL_TRUE,
+                                        EGL_CONTEXT_OPENGL_BACKWARDS_COMPATIBLE_ANGLE,
+                                        EGL_FALSE,
+                                        EGL_ROBUST_RESOURCE_INITIALIZATION_ANGLE,
+                                        EGL_TRUE};
+  // A display whose device was lost fails to choose a config or create a context with EGL_CONTEXT_LOST until it's initialized again, as ResetDisplay explains, so then the context is created once more on the display that gives.
   EGLint num_config;
-  lastEGLMessage.clear();
-  if (!eglChooseConfig(display, attrib_list, &config, 1, &num_config)) {
-    errorMessage = EGLFailure("eglChooseConfig", "Couldn't choose a config");
-    state = GLCONTEXT_STATE_ERROR;
-    return;
-  }
-  if (num_config != 1) {
-    errorMessage = std::string("No EGL config supports OpenGL ES ") +
-                   (createWebGL2Context ? "3" : "2") +
-                   " with 8-bit color, 24-bit depth, and 8-bit stencil";
-    state = GLCONTEXT_STATE_ERROR;
-    return;
-  }
-
-  // Create context
-  EGLint contextAttribs[] = {EGL_CONTEXT_CLIENT_VERSION,
-                             createWebGL2Context ? 3 : 2,
-                             EGL_CONTEXT_WEBGL_COMPATIBILITY_ANGLE,
-                             EGL_TRUE,
-                             EGL_CONTEXT_OPENGL_BACKWARDS_COMPATIBLE_ANGLE,
-                             EGL_FALSE,
-                             EGL_ROBUST_RESOURCE_INITIALIZATION_ANGLE,
-                             EGL_TRUE,
-                             EGL_NONE};
-  lastEGLMessage.clear();
-  context = eglCreateContext(display, config, EGL_NO_CONTEXT, contextAttribs);
-  if (context == EGL_NO_CONTEXT) {
-    errorMessage = EGLFailure("eglCreateContext", "Couldn't create the context");
-    state = GLCONTEXT_STATE_ERROR;
-    return;
+  for (int attempt = 0;; attempt++) {
+    lastEGLMessage.clear();
+    if (!eglChooseConfig(display, attrib_list, &config, 1, &num_config)) {
+      errorMessage = EGLFailure("eglChooseConfig", "Couldn't choose a config");
+    } else if (num_config != 1) {
+      errorMessage = std::string("No EGL config supports OpenGL ES ") + std::to_string(version) +
+                     " with 8-bit color, 24-bit depth, and 8-bit stencil";
+      state = GLCONTEXT_STATE_ERROR;
+      return;
+    } else {
+      const char *displayExtensions = eglQueryString(display, EGL_EXTENSIONS);
+      std::vector<EGLint> attribs = contextAttribs;
+      if (displayExtensions && strstr(displayExtensions, "EGL_EXT_create_context_robustness")) {
+        attribs.push_back(EGL_CONTEXT_OPENGL_RESET_NOTIFICATION_STRATEGY_EXT);
+        attribs.push_back(EGL_LOSE_CONTEXT_ON_RESET_EXT);
+        resetNotification = true;
+      }
+      attribs.push_back(EGL_NONE);
+      lastEGLMessage.clear();
+      context = eglCreateContext(display, config, EGL_NO_CONTEXT, attribs.data());
+      if (context != EGL_NO_CONTEXT) {
+        break;
+      }
+      errorMessage = EGLFailure("eglCreateContext", "Couldn't create the context");
+      resetNotification = false;
+    }
+    if (attempt > 0 || lastEGLError != EGL_CONTEXT_LOST) {
+      state = GLCONTEXT_STATE_ERROR;
+      return;
+    }
+    ResetDisplay(displayKey, display);
+    display = GetDisplay(displayKey, errorMessage);
+    if (display == EGL_NO_DISPLAY) {
+      state = GLCONTEXT_STATE_ERROR;
+      return;
+    }
   }
 
   // The context draws into the drawing buffer that the JavaScript allocates, a framebuffer, so this surface only needs to exist.
@@ -653,6 +694,11 @@ WebGLRenderingContext::WebGLRenderingContext(bool createWebGL2Context, const std
   // Check extensions
   const char *extensionsString = (const char *)(glGetString(GL_EXTENSIONS));
   enabledExtensions = GetStringSetFromCString(extensionsString);
+
+  // getGraphicsResetStatus needs one of these, as glGetGraphicsResetStatusEXT sets INVALID_OPERATION without them. A context without them that ANGLE loses still says so, through the CONTEXT_LOST errors of its calls.
+  if (!enabledExtensions.count("GL_EXT_robustness") && !enabledExtensions.count("GL_KHR_robustness")) {
+    resetNotification = false;
+  }
 
   const char *requestableExtensionsString =
       (const char *)glGetString(GL_REQUESTABLE_EXTENSIONS_ANGLE);
@@ -808,6 +854,14 @@ WebGLRenderingContext::WebGLRenderingContext(bool createWebGL2Context, const std
 }
 
 bool WebGLRenderingContext::setActive() {
+  if (state == GLCONTEXT_STATE_LOST) {
+    // No context is current while a lost context is ACTIVE, so that its calls do nothing, as they do for a context that ANGLE has lost, rather than reach another context. ANGLE releases the current context even when the display's device is lost.
+    if (this != ACTIVE) {
+      eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+      ACTIVE = this;
+    }
+    return true;
+  }
   if (state != GLCONTEXT_STATE_OK) {
     return false;
   }
@@ -815,13 +869,25 @@ bool WebGLRenderingContext::setActive() {
     return true;
   }
   if (!eglMakeCurrent(display, surface, surface, context)) {
-    state = GLCONTEXT_STATE_ERROR;
     // As in the constructor, the context that was current may not be any more.
     ACTIVE = NULL;
+    // ANGLE won't make a context current once its device is lost, as after a GPU reset on Direct3D 11 or Vulkan, which loses the context. Its calls then do nothing until the JavaScript finds that it's lost, rather than throw.
+    if (eglGetError() == EGL_CONTEXT_LOST) {
+      state = GLCONTEXT_STATE_LOST;
+      return setActive();
+    }
+    state = GLCONTEXT_STATE_ERROR;
     return false;
   }
   ACTIVE = this;
   return true;
+}
+
+GLenum WebGLRenderingContext::getGraphicsResetStatus() {
+  if (state == GLCONTEXT_STATE_LOST) {
+    return GL_UNKNOWN_CONTEXT_RESET;
+  }
+  return resetNotification ? glGetGraphicsResetStatusEXT() : GL_NO_ERROR;
 }
 
 void WebGLRenderingContext::setError(GLenum error) {
@@ -888,9 +954,13 @@ void WebGLRenderingContext::dispose() {
   eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
   ACTIVE = NULL;
 
-  // Destroy surface and context
-  eglDestroySurface(display, surface);
-  eglDestroyContext(display, context);
+  // Destroy surface and context, unless ResetDisplay destroyed them already.
+  if (surface != EGL_NO_SURFACE) {
+    eglDestroySurface(display, surface);
+  }
+  if (context != EGL_NO_CONTEXT) {
+    eglDestroyContext(display, context);
+  }
 }
 
 WebGLRenderingContext::~WebGLRenderingContext() { dispose(); }
@@ -1082,7 +1152,8 @@ GL_METHOD(BindAttribLocation) {
 GLenum WebGLRenderingContext::getError() {
   GLenum error = GL_NO_ERROR;
   if (errorSet.empty()) {
-    error = glGetError();
+    // A lost context's calls run with no context current, for which GL gives no errors, so it gives CONTEXT_LOST, as GL does for calls to a context that ANGLE has lost.
+    error = state == GLCONTEXT_STATE_LOST ? GL_CONTEXT_LOST : glGetError();
   } else {
     error = *errorSet.begin();
     errorSet.erase(errorSet.begin());
@@ -1093,6 +1164,40 @@ GLenum WebGLRenderingContext::getError() {
 GL_METHOD(GetError) {
   GL_BOILERPLATE;
   info.GetReturnValue().Set(Nan::New<v8::Integer>(inst->getError()));
+}
+
+// The context's graphics reset status: NO_ERROR, or why ANGLE lost the context, such as GUILTY_CONTEXT_RESET. It's always NO_ERROR for a context without reset notification.
+GL_METHOD(GetGraphicsResetStatus) {
+  GL_BOILERPLATE;
+  info.GetReturnValue().Set(Nan::New<v8::Integer>(inst->getGraphicsResetStatus()));
+}
+
+// Makes the context's calls do nothing, as a lost context's do, until it's destroyed. The JavaScript does that when it finds that ANGLE has lost the context, and destroys it after the task, so that a method that found it partway through finishes rather than throw.
+GL_METHOD(MarkLost) {
+  GL_BOILERPLATE;
+  if (inst->state == GLCONTEXT_STATE_OK) {
+    inst->state = GLCONTEXT_STATE_LOST;
+    // So that the next call releases the context, as setActive does for a lost one.
+    ACTIVE = NULL;
+  }
+}
+
+// For tests: loses the context through ANGLE's GL_CHROMIUM_lose_context, as a GPU reset does, and returns true, or returns false for a context without reset notification, whose loss its reset status wouldn't give.
+// With a truthy argument, it then also terminates its display, as headless-gl does when the display's device was lost, which loses the other contexts on it.
+GL_METHOD(SimulateResetForTesting) {
+  GL_BOILERPLATE;
+  if (!inst->resetNotification) {
+    info.GetReturnValue().Set(Nan::False());
+    return;
+  }
+  if (inst->requestableExtensions.count("GL_CHROMIUM_lose_context")) {
+    glRequestExtensionANGLE("GL_CHROMIUM_lose_context");
+  }
+  glLoseContextCHROMIUM(GL_GUILTY_CONTEXT_RESET, GL_INNOCENT_CONTEXT_RESET);
+  if (Nan::To<bool>(info[0]).FromMaybe(false)) {
+    ResetDisplay(inst->displayKey, inst->display);
+  }
+  info.GetReturnValue().Set(Nan::True());
 }
 
 GL_METHOD(VertexAttribDivisorANGLE) {
@@ -1233,7 +1338,7 @@ GL_METHOD(GetShaderParameter) {
   GLint shader = Nan::To<int32_t>(info[0]).ToChecked();
   GLenum pname = Nan::To<int32_t>(info[1]).ToChecked();
 
-  GLint value;
+  GLint value = 0;
   glGetShaderiv(shader, pname, &value);
 
   info.GetReturnValue().Set(Nan::New<v8::Integer>(value));
@@ -2740,7 +2845,7 @@ GL_METHOD(GetBufferParameter) {
   GLenum target = Nan::To<int32_t>(info[0]).ToChecked();
   GLenum pname = Nan::To<int32_t>(info[1]).ToChecked();
 
-  GLint params;
+  GLint params = 0;
   glGetBufferParameteriv(target, pname, &params);
 
   info.GetReturnValue().Set(Nan::New<v8::Integer>(params));
@@ -2779,8 +2884,8 @@ GL_METHOD(GetShaderPrecisionFormat) {
   GLenum shaderType = Nan::To<int32_t>(info[0]).ToChecked();
   GLenum precisionType = Nan::To<int32_t>(info[1]).ToChecked();
 
-  GLint range[2];
-  GLint precision;
+  GLint range[2] = {0, 0};
+  GLint precision = 0;
 
   glGetShaderPrecisionFormat(shaderType, precisionType, range, &precision);
 
@@ -2801,7 +2906,7 @@ GL_METHOD(GetRenderbufferParameter) {
   GLenum target = Nan::To<int32_t>(info[0]).ToChecked();
   GLenum pname = Nan::To<int32_t>(info[1]).ToChecked();
 
-  int value;
+  int value = 0;
   glGetRenderbufferParameteriv(target, pname, &value);
 
   info.GetReturnValue().Set(Nan::New<v8::Integer>(value));
@@ -2849,7 +2954,7 @@ GL_METHOD(GetVertexAttrib) {
   GLint index = Nan::To<int32_t>(info[0]).ToChecked();
   GLenum pname = Nan::To<int32_t>(info[1]).ToChecked();
 
-  GLint value;
+  GLint value = 0;
 
   switch (pname) {
   case GL_VERTEX_ATTRIB_ARRAY_INTEGER:

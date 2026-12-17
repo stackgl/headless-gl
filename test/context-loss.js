@@ -1,8 +1,11 @@
 'use strict'
 
-// Khronos's context-lost and context-lost-restored tests check WEBGL_lose_context on WebGL2 contexts. These check what they don't: STACKGL_destroy_context and a canvas's dispose, which lose a context for good, headless-gl's own extensions through a restore, and WebGL1's extensions.
+// Khronos's context-lost and context-lost-restored tests check WEBGL_lose_context on WebGL2 contexts. These check what they don't: STACKGL_destroy_context and a canvas's dispose, which lose a context for good, headless-gl's own extensions through a restore, WebGL1's extensions, and losses to a GPU reset, which ANGLE simulates.
+const { execFileSync } = require('node:child_process')
+const path = require('node:path')
 const tape = require('tape')
 const createContext = require('../index')
+const { unwrapContext } = require('../src/javascript/webgl-rendering-context')
 
 // Resolves after the tasks queued so far, such as webglcontextlost.
 function nextTask () {
@@ -325,5 +328,251 @@ tape('context loss: losses and restores are scheduled with the global setImmedia
   t.equal(restoredEvents, 1, 'which fires when its callback runs')
   t.notOk(gl.isContextLost(), 'and the context is restored')
   gl.getExtension('STACKGL_destroy_context').destroy()
+  t.end()
+})
+
+// Simulates a GPU reset of gl's context, through ANGLE's GL_CHROMIUM_lose_context, which loses it as a reset does, and with deviceWide, a loss of its device, which loses every context on its display. Returns false where the backend has no reset notification, as macOS's OpenGL hasn't, so a context can't find out about a reset.
+function simulateReset (gl, deviceWide = false) {
+  return unwrapContext(gl)._simulateResetForTesting(deviceWide)
+}
+
+const hasResetNotification = (() => {
+  const probe = createContext(1, 1)
+  const simulated = simulateReset(probe)
+  probe.getExtension('STACKGL_destroy_context').destroy()
+  return simulated
+})()
+const resetOptions = { skip: !hasResetNotification }
+
+// Replaces the global setTimeout and clearTimeout, as fake timers do, until restore is called. Gives the timers set until then, each with its callback and delay, and whether it was cleared.
+function fakeTimeouts () {
+  const saved = { setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout }
+  const timeouts = []
+  globalThis.setTimeout = (callback, delay) => {
+    const timeout = { callback, delay, cleared: false }
+    timeouts.push(timeout)
+    return timeout
+  }
+  globalThis.clearTimeout = timeout => {
+    timeout.cleared = true
+  }
+  timeouts.restore = () => Object.assign(globalThis, saved)
+  return timeouts
+}
+
+// Resolves after webglcontextlost has fired, with the timers set while it did.
+async function lostEventTimeouts () {
+  const timeouts = fakeTimeouts()
+  try {
+    await nextTask()
+  } finally {
+    timeouts.restore()
+  }
+  return timeouts
+}
+
+// The color of gl's drawing buffer's first pixel after clearing it to color.
+function clearAndRead (gl, color) {
+  gl.clearColor(...color)
+  gl.clear(gl.COLOR_BUFFER_BIT)
+  const pixel = new Uint8Array(4)
+  gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
+  return [...pixel]
+}
+
+tape('context loss: a GPU reset loses the context at the next check point, such as readPixels, as browsers lose it', resetOptions, async function (t) {
+  const gl = createContext(2, 2)
+  let lostEvent = null
+  gl.canvas.addEventListener('webglcontextlost', event => {
+    lostEvent = event
+  })
+  clearAndRead(gl, [1, 0, 0, 1])
+
+  simulateReset(gl)
+  gl.clear(gl.COLOR_BUFFER_BIT)
+  t.equal(gl.drawingBufferWidth, 2, 'a call that isn\'t a check point, such as clear, doesn\'t find it')
+  const pixel = new Uint8Array(4).fill(7)
+  gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
+  t.deepEqual([...pixel], [7, 7, 7, 7], 'readPixels finds it, and reads nothing, as for a lost context')
+  t.equal(gl.drawingBufferWidth, 0, 'the context is lost then')
+  t.ok(gl.isContextLost(), 'isContextLost says so')
+  t.equal(gl.getError(), gl.CONTEXT_LOST_WEBGL, 'getError gives CONTEXT_LOST_WEBGL once')
+  t.equal(gl.getError(), gl.NO_ERROR, 'and then NO_ERROR')
+  t.equal(gl.getExtension('OES_vertex_array_object'), null, 'getExtension returns null for the spec\'s extensions')
+  t.equal(lostEvent, null, 'webglcontextlost doesn\'t fire yet')
+  await nextTask()
+  t.ok(lostEvent && lostEvent.cancelable, 'it fires after this task, and is cancelable')
+  t.equal(lostEvent && lostEvent.statusMessage, '', 'with no status message, as in Chrome')
+  t.end()
+})
+
+tape('context loss: canceling webglcontextlost after a GPU reset restores the context a second later, without restoreContext, as in Chrome', resetOptions, async function (t) {
+  const gl = createContext(2, 2, {}, { contextType: 'webgl2' })
+  const lose = gl.getExtension('WEBGL_lose_context')
+  let restoredEvents = 0
+  gl.canvas.addEventListener('webglcontextlost', event => event.preventDefault())
+  gl.canvas.addEventListener('webglcontextrestored', () => restoredEvents++)
+
+  simulateReset(gl)
+  t.ok(gl.isContextLost(), 'isContextLost finds the reset')
+  const timeouts = await lostEventTimeouts()
+  t.deepEqual(timeouts.map(timeout => timeout.delay), [1000], 'canceling webglcontextlost sets a timer for a second')
+  t.equal(gl.getError(), gl.CONTEXT_LOST_WEBGL)
+  lose.restoreContext()
+  t.equal(gl.getError(), gl.NO_ERROR, 'restoreContext sets no error while it waits')
+  await nextTask()
+  t.ok(gl.isContextLost(), 'and doesn\'t restore the context sooner, as in Chrome')
+
+  timeouts[0].callback()
+  t.equal(restoredEvents, 1, 'when the timer fires, the context is restored, and webglcontextrestored fires')
+  t.notOk(gl.isContextLost(), 'the context isn\'t lost')
+  t.deepEqual(clearAndRead(gl, [0, 1, 0, 1]), [0, 255, 0, 255], 'and draws')
+  gl.getExtension('STACKGL_destroy_context').destroy()
+  t.end()
+})
+
+tape('context loss: after a GPU reset whose webglcontextlost isn\'t canceled, the context stays lost, and restoreContext sets no error, as in Chrome', resetOptions, async function (t) {
+  const gl = createContext(2, 2)
+  const lose = gl.getExtension('WEBGL_lose_context')
+
+  simulateReset(gl)
+  t.ok(gl.isContextLost())
+  t.equal(gl.getError(), gl.CONTEXT_LOST_WEBGL)
+  const timeouts = await lostEventTimeouts()
+  t.equal(timeouts.length, 0, 'nothing waits to restore it')
+  lose.restoreContext()
+  t.equal(gl.getError(), gl.NO_ERROR, 'restoreContext sets no error, where it sets INVALID_OPERATION for a context that WEBGL_lose_context lost')
+  await nextTask()
+  t.ok(gl.isContextLost(), 'and the context stays lost')
+  t.end()
+})
+
+tape('context loss: a restore after a GPU reset that fails is attempted again a second later, as in Chrome, and fires nothing', resetOptions, async function (t) {
+  const gl = createContext(2, 2)
+  let creationErrors = 0
+  let restoredEvents = 0
+  gl.canvas.addEventListener('webglcontextlost', event => event.preventDefault())
+  gl.canvas.addEventListener('webglcontextcreationerror', () => creationErrors++)
+  gl.canvas.addEventListener('webglcontextrestored', () => restoredEvents++)
+
+  simulateReset(gl)
+  gl.isContextLost()
+  const timeouts = await lostEventTimeouts()
+  gl.canvas._createContext = () => { throw new Error('The GPU isn\'t back yet.') }
+  const retries = fakeTimeouts()
+  try {
+    timeouts[0].callback()
+  } finally {
+    retries.restore()
+  }
+  t.deepEqual(retries.map(timeout => timeout.delay), [1000], 'a failed attempt sets another timer for a second')
+  t.equal(creationErrors, 0, 'and fires no webglcontextcreationerror')
+  t.ok(gl.isContextLost(), 'the context stays lost until then')
+
+  delete gl.canvas._createContext
+  retries[0].callback()
+  t.equal(restoredEvents, 1, 'the next attempt restores it')
+  t.notOk(gl.isContextLost())
+  gl.getExtension('STACKGL_destroy_context').destroy()
+  t.end()
+})
+
+tape('context loss: destroying a context that a GPU reset lost stops it from being restored', resetOptions, async function (t) {
+  const gl = createContext(2, 2)
+  gl.canvas.addEventListener('webglcontextlost', event => event.preventDefault())
+
+  simulateReset(gl)
+  gl.isContextLost()
+  const timeouts = await lostEventTimeouts()
+  const restore = fakeTimeouts()
+  try {
+    gl.getExtension('STACKGL_destroy_context').destroy()
+  } finally {
+    restore.restore()
+  }
+  t.ok(timeouts[0].cleared, 'STACKGL_destroy_context clears the timer, so it doesn\'t keep the process alive')
+  t.ok(gl.isContextLost(), 'and the context stays lost')
+  t.end()
+})
+
+tape('context loss: every check point finds a GPU reset, and returns what a lost context\'s method does', resetOptions, async function (t) {
+  const COMPLETION_STATUS_KHR = 0x91B1
+  // Each gives what to set up before the reset, the call, and what it should return.
+  const checkPoints = {
+    isContextLost: [() => {}, gl => gl.isContextLost(), true],
+    'getError after a call': [() => {}, gl => { gl.clear(gl.COLOR_BUFFER_BIT); return gl.getError() }, 'CONTEXT_LOST_WEBGL'],
+    readPixels: [() => {}, gl => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)), undefined],
+    finish: [() => {}, gl => gl.finish(), undefined],
+    flush: [() => {}, gl => gl.flush(), undefined],
+    clientWaitSync: [gl => gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), (gl, sync) => gl.clientWaitSync(sync, 0, 0), 'WAIT_FAILED'],
+    getSyncParameter: [gl => gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), (gl, sync) => gl.getSyncParameter(sync, gl.SYNC_STATUS), null],
+    getQueryParameter: [gl => {
+      const query = gl.createQuery()
+      gl.beginQuery(gl.ANY_SAMPLES_PASSED, query)
+      gl.endQuery(gl.ANY_SAMPLES_PASSED)
+      return query
+    }, (gl, query) => gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE), null],
+    getBufferSubData: [gl => {
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
+      gl.bufferData(gl.ARRAY_BUFFER, 4, gl.STATIC_DRAW)
+    }, gl => gl.getBufferSubData(gl.ARRAY_BUFFER, 0, new Uint8Array(4)), undefined],
+    'getShaderParameter with COMPLETION_STATUS_KHR': [gl => gl.createShader(gl.VERTEX_SHADER), (gl, shader) => gl.getShaderParameter(shader, COMPLETION_STATUS_KHR), true],
+    'getProgramParameter with COMPLETION_STATUS_KHR': [gl => gl.createProgram(), (gl, program) => gl.getProgramParameter(program, COMPLETION_STATUS_KHR), true]
+  }
+  for (const [name, [setUp, call, expected]] of Object.entries(checkPoints)) {
+    const gl = createContext(2, 2, {}, { contextType: 'webgl2' })
+    const object = setUp(gl)
+    simulateReset(gl)
+    const result = call(gl, object)
+    t.equal(gl.drawingBufferWidth, 0, `${name} finds the reset`)
+    t.equal(result, typeof expected === 'string' ? gl[expected] : expected, `and returns ${typeof expected === 'string' ? expected : expected}`)
+  }
+
+  // A HeadlessCanvas, and another library's canvas that wraps a headless-gl context, which texture uploads read through getContext.
+  const canvases = {
+    'a HeadlessCanvas': gl => gl.canvas,
+    'another library\'s canvas': gl => ({ width: 2, height: 2, getContext: type => type === 'webgl' ? gl : null })
+  }
+  const other = createContext(2, 2, {}, { contextType: 'webgl2' })
+  const texture = other.createTexture()
+  other.bindTexture(other.TEXTURE_2D, texture)
+  other.bindFramebuffer(other.FRAMEBUFFER, other.createFramebuffer())
+  for (const [name, canvasOf] of Object.entries(canvases)) {
+    const gl = createContext(2, 2)
+    clearAndRead(gl, [1, 0, 0, 1])
+    simulateReset(gl)
+    other.texImage2D(other.TEXTURE_2D, 0, other.RGBA, other.RGBA, other.UNSIGNED_BYTE, canvasOf(gl))
+    t.equal(gl.drawingBufferWidth, 0, `uploading ${name} finds the reset of its context`)
+    other.framebufferTexture2D(other.FRAMEBUFFER, other.COLOR_ATTACHMENT0, other.TEXTURE_2D, texture, 0)
+    const pixel = new Uint8Array(4).fill(7)
+    other.readPixels(0, 0, 1, 1, other.RGBA, other.UNSIGNED_BYTE, pixel)
+    t.deepEqual([...pixel], [0, 0, 0, 0], 'and uploads transparent black, as for a lost context')
+  }
+  other.getExtension('STACKGL_destroy_context').destroy()
+
+  const gl1 = createContext(2, 2)
+  const timer = gl1.getExtension('EXT_disjoint_timer_query')
+  if (timer) {
+    const query = timer.createQueryEXT()
+    timer.beginQueryEXT(timer.TIME_ELAPSED_EXT, query)
+    timer.endQueryEXT(timer.TIME_ELAPSED_EXT)
+    simulateReset(gl1)
+    t.equal(timer.getQueryObjectEXT(query, timer.QUERY_RESULT_AVAILABLE_EXT), null, 'EXT_disjoint_timer_query\'s getQueryObjectEXT finds the reset too, and returns null')
+    t.equal(gl1.drawingBufferWidth, 0)
+  }
+  await nextTask()
+  t.end()
+})
+
+tape('context loss: a loss of the device loses every context on it, whose calls do nothing until a check point finds it, and canceling webglcontextlost restores them', resetOptions, function (t) {
+  const output = execFileSync(process.execPath, [path.join(__dirname, 'util', 'device-loss.js')], { encoding: 'utf8' })
+  const result = JSON.parse(output)
+  t.ok(result.simulated, 'the loss is simulated, in a process of its own, since it loses every context on the display')
+  t.equal(result.otherCallsThrew, null, 'the other context\'s calls don\'t throw')
+  t.equal(result.otherWidthBeforeCheckPoint, 2, 'nor find the loss, unless they\'re check points')
+  t.ok(result.otherLost, 'isContextLost finds it')
+  t.ok(result.lost, 'as it does for the context whose device loss was simulated')
+  t.ok(result.restoreTime >= 900, `both are restored a second later, on the display initialized again: ${result.restoreTime} ms`)
+  t.deepEqual(result.drawn, [[0, 255, 0, 255], [0, 255, 0, 255]], 'and draw')
   t.end()
 })

@@ -33,7 +33,9 @@ enum GLContextState {
   GLCONTEXT_STATE_INIT,
   GLCONTEXT_STATE_OK,
   GLCONTEXT_STATE_DESTROY,
-  GLCONTEXT_STATE_ERROR
+  GLCONTEXT_STATE_ERROR,
+  // The context's device was lost, as after a GPU reset on Direct3D 11 or Vulkan, so ANGLE won't make it current, or its display was terminated to recover from that. Its calls run with no context current, which makes them do nothing, as calls to a context that ANGLE has lost do.
+  GLCONTEXT_STATE_LOST
 };
 
 bool CaseInsensitiveCompare(const std::string &a, const std::string &b);
@@ -47,8 +49,9 @@ struct WebGLRenderingContext : public node::ObjectWrap {
   // The EGL display for each backend initialized so far, keyed by the backend's name, with "" for ANGLE's default display. Contexts on the same backend share a display, and DisposeAll terminates them all.
   static std::map<std::string, EGLDisplay> DISPLAYS;
 
-  // The underlying OpenGL context, and the display it was created on.
+  // The underlying OpenGL context, and the display it was created on, with the key DISPLAYS has it under.
   EGLDisplay display;
+  std::string displayKey;
   EGLContext context;
   EGLConfig config;
   EGLSurface surface;
@@ -106,6 +109,13 @@ struct WebGLRenderingContext : public node::ObjectWrap {
   // Context validation
   static WebGLRenderingContext *ACTIVE;
   bool setActive();
+
+  // Whether the context was created with reset notification, so that ANGLE loses it when the GPU is reset or runs out of memory, and says so through its graphics reset status.
+  bool resetNotification = false;
+  GLenum getGraphicsResetStatus();
+  static NAN_METHOD(GetGraphicsResetStatus);
+  static NAN_METHOD(MarkLost);
+  static NAN_METHOD(SimulateResetForTesting);
 
   // Returns a copy of pixels with UNPACK_FLIP_Y_WEBGL and UNPACK_PREMULTIPLY_ALPHA_WEBGL applied, laid out as the other unpack parameters say.
   // Returns an empty vector if the format and type are unknown or the pixels are too short, leaving ANGLE to report the error.

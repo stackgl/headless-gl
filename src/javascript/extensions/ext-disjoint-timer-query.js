@@ -137,6 +137,7 @@ function getEXTDisjointTimerQuery (context) {
   return result
 }
 
-guardExtensionMethods(EXTDisjointTimerQuery, '_ctx', { createQueryEXT: WebGLTimerQueryEXT })
+// Polling getQueryObjectEXT is a check point for a GPU reset, as getQueryParameter is, so that code waiting for a result doesn't wait forever on a context that ANGLE has lost.
+guardExtensionMethods(EXTDisjointTimerQuery, '_ctx', { createQueryEXT: WebGLTimerQueryEXT }, ['getQueryObjectEXT'])
 
 module.exports = { getEXTDisjointTimerQuery, EXTDisjointTimerQuery, WebGLTimerQueryEXT }
