@@ -105,12 +105,12 @@ tape('create context: changing what getContextAttributes returns changes nothing
 
 tape('create context: getContextAttributes reports the standard attributes', function (t) {
   const gl = createContext(1, 1)
-  // antialias is true, as in browsers, where the context can multisample, as every backend tested can.
+  // antialias is true, as in browsers, since every backend tested can multisample.
   const defaults = {
     alpha: true,
     depth: true,
     stencil: false,
-    antialias: gl.getParameter(gl.SAMPLES) > 0,
+    antialias: true,
     premultipliedAlpha: true,
     preserveDrawingBuffer: false,
     powerPreference: 'default',

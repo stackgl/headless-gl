@@ -6,16 +6,6 @@ const { gl: nativeGL } = require('../src/javascript/native-gl')
 
 const SIZE = 16
 
-// Whether this backend multisamples. Where it can't, a context draws without antialiasing, and says so, so the tests of antialiasing itself are skipped.
-function canMultisample (contextType) {
-  const gl = createContext(1, 1, {}, { contextType })
-  const antialias = gl.getContextAttributes().antialias
-  gl.getExtension('STACKGL_destroy_context').destroy()
-  return antialias
-}
-const MULTISAMPLES = { webgl: canMultisample('webgl'), webgl2: canMultisample('webgl2') }
-const NO_MULTISAMPLING = 'this backend can\'t multisample'
-
 function destroy (gl) {
   gl.getExtension('STACKGL_destroy_context').destroy()
 }
@@ -99,16 +89,13 @@ function readTexture (gl, texture) {
 
 for (const contextType of ['webgl', 'webgl2']) {
   tape(`antialias: ${contextType} antialiases the default framebuffer by default, and not with antialias false`, function (t) {
+    // Every backend tested multisamples, so a context that doesn't fails here rather than skipping the tests of antialiasing.
     const gl = createContext(SIZE, SIZE, {}, { contextType })
-    if (MULTISAMPLES[contextType]) {
-      t.equal(gl.getContextAttributes().antialias, true, 'getContextAttributes says antialias is true')
-      t.equal(gl.getParameter(gl.SAMPLES), 4, 'SAMPLES is 4')
-      t.equal(gl.getParameter(gl.SAMPLE_BUFFERS), 1, 'SAMPLE_BUFFERS is 1')
-      drawDiagonal(gl)
-      t.equal(partlyCovered(read(gl)), SIZE, 'readPixels gives one partly covered pixel in each row along the edge')
-    } else {
-      t.equal(gl.getParameter(gl.SAMPLES), 0, 'where the backend can\'t multisample, SAMPLES is 0, as getContextAttributes says')
-    }
+    t.equal(gl.getContextAttributes().antialias, true, 'getContextAttributes says antialias is true')
+    t.equal(gl.getParameter(gl.SAMPLES), 4, 'SAMPLES is 4')
+    t.equal(gl.getParameter(gl.SAMPLE_BUFFERS), 1, 'SAMPLE_BUFFERS is 1')
+    drawDiagonal(gl)
+    t.equal(partlyCovered(read(gl)), SIZE, 'readPixels gives one partly covered pixel in each row along the edge')
     t.equal(gl.getError(), gl.NO_ERROR, 'with no errors')
     destroy(gl)
 
@@ -121,7 +108,7 @@ for (const contextType of ['webgl', 'webgl2']) {
     t.end()
   })
 
-  tape(`antialias: ${contextType} reads the default framebuffer resolved, however it's read`, { skip: !MULTISAMPLES[contextType] && NO_MULTISAMPLING }, function (t) {
+  tape(`antialias: ${contextType} reads the default framebuffer resolved, however it's read`, function (t) {
     const gl = createContext(SIZE, SIZE, {}, { contextType })
     drawDiagonal(gl)
 
@@ -187,7 +174,7 @@ for (const contextType of ['webgl', 'webgl2']) {
   })
 
   // A read resolves the drawing buffer only when something may have changed it since the last read, so each way of changing it has to count.
-  tape(`antialias: ${contextType} reads show every way of drawing into the default framebuffer`, { skip: !MULTISAMPLES[contextType] && NO_MULTISAMPLING }, function (t) {
+  tape(`antialias: ${contextType} reads show every way of drawing into the default framebuffer`, function (t) {
     const gl = createContext(SIZE, SIZE, {}, { contextType })
     const scene = setup(gl)
     const indices = gl.createBuffer()
@@ -247,7 +234,7 @@ for (const contextType of ['webgl', 'webgl2']) {
     t.end()
   })
 
-  tape(`antialias: ${contextType} keeps alpha, depth, and stencil as asked for`, { skip: !MULTISAMPLES[contextType] && NO_MULTISAMPLING }, function (t) {
+  tape(`antialias: ${contextType} keeps alpha, depth, and stencil as asked for`, function (t) {
     const opaque = createContext(SIZE, SIZE, { alpha: false }, { contextType })
     drawDiagonal(opaque)
     const opaquePixels = read(opaque)
@@ -285,7 +272,7 @@ for (const contextType of ['webgl', 'webgl2']) {
     t.end()
   })
 
-  tape(`antialias: ${contextType} stays antialiased through resizes, and a restored context is too`, { skip: !MULTISAMPLES[contextType] && NO_MULTISAMPLING }, function (t) {
+  tape(`antialias: ${contextType} stays antialiased through resizes, and a restored context is too`, function (t) {
     const gl = createContext(SIZE, SIZE, {}, { contextType })
     gl.canvas.width = SIZE * 2
     gl.canvas.height = SIZE * 2
@@ -322,7 +309,7 @@ for (const contextType of ['webgl', 'webgl2']) {
     }
   }
 
-  tape(`antialias: ${contextType} draws without antialiasing at a size it can't multisample, and antialiases again after a resize`, { skip: !MULTISAMPLES[contextType] && NO_MULTISAMPLING }, function (t) {
+  tape(`antialias: ${contextType} draws without antialiasing at a size it can't multisample, and antialiases again after a resize`, function (t) {
     const gl = createContext(SIZE, SIZE, {}, { contextType })
     withIncompleteMultisampling(() => gl.getExtension('STACKGL_resize_drawingbuffer').resize(SIZE, SIZE * 2))
     t.equal(gl.getContextAttributes().antialias, true, 'getContextAttributes still says antialias is true, as it never changes in browsers')
@@ -347,7 +334,7 @@ for (const contextType of ['webgl', 'webgl2']) {
   })
 }
 
-tape('antialias: an antialiased context and one without it in the same process', { skip: !MULTISAMPLES.webgl && NO_MULTISAMPLING }, function (t) {
+tape('antialias: an antialiased context and one without it in the same process', function (t) {
   const antialiased = createContext(SIZE, SIZE)
   const aliased = createContext(SIZE, SIZE, { antialias: false })
   for (let i = 0; i < 3; ++i) {
@@ -398,7 +385,7 @@ tape('antialias: WebGL1 still rejects what the drawing buffer\'s ANGLE extension
   t.end()
 })
 
-tape('antialias: WebGL2 blits to and from the antialiased default framebuffer as browsers do', { skip: !MULTISAMPLES.webgl2 && NO_MULTISAMPLING }, function (t) {
+tape('antialias: WebGL2 blits to and from the antialiased default framebuffer as browsers do', function (t) {
   const gl = createContext(SIZE, SIZE, {}, { contextType: 'webgl2' })
   drawDiagonal(gl)
   function target (width, height, format) {
