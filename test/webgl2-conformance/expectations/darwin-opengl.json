@@ -1,8 +1,4 @@
 {
-  "conformance2_context_context-attributes-depth-stencil-antialias-obeyed": {
-    "status": "fail",
-    "difference": "headless-gl doesn't antialias, so the antialias context attribute is always false."
-  },
   "conformance2_extensions_ext-disjoint-timer-query-webgl2": {
     "status": "fail",
     "difference": "Query results are available as soon as the GPU has them, even in the task that ended the query, where browsers wait until control returns to the event loop. The README's WebGL2 section explains why."
@@ -15,10 +11,6 @@
   "conformance2_query_occlusion-query": {
     "status": "fail",
     "difference": "Query results are available as soon as the GPU has them, even in the task that ended the query, where browsers wait until control returns to the event loop. The README's WebGL2 section explains why."
-  },
-  "conformance2_rendering_blitframebuffer-resolve-to-back-buffer": {
-    "status": "fail",
-    "difference": "headless-gl doesn't antialias, so the antialias context attribute is always false."
   },
   "conformance2_rendering_blitframebuffer-size-overflow": "crash",
   "conformance2_rendering_clipping-wide-points": "fail",
@@ -38,10 +30,6 @@
   "conformance2_transform_feedback_transform_feedback": {
     "status": "fail",
     "difference": "Query results are available as soon as the GPU has them, even in the task that ended the query, where browsers wait until control returns to the event loop. The README's WebGL2 section explains why."
-  },
-  "conformance_context_context-attributes-alpha-depth-stencil-antialias": {
-    "status": "fail",
-    "difference": "headless-gl doesn't antialias, so the antialias context attribute is always false."
   },
   "conformance_extensions_webgl-multi-draw": {
     "status": "fail",
