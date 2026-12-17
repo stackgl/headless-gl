@@ -804,7 +804,8 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
       attachment = this.STENCIL_ATTACHMENT
     }
 
-    // With antialiasing, the default framebuffer is drawn into multisampled renderbuffers instead: RGBA8 or RGB8 for color, as the color texture is, and depth and stencil as above, where WebGL1's DEPTH_STENCIL is DEPTH24_STENCIL8. If they don't make a complete framebuffer, the context draws without antialiasing, as getContextAttributes then says, and any errors they set are dropped.
+    // With antialiasing, the default framebuffer is drawn into multisampled renderbuffers instead: RGBA8 or RGB8 for color, as the color texture is, and depth and stencil as above, where WebGL1's DEPTH_STENCIL is DEPTH24_STENCIL8. If they don't make a complete framebuffer at this size, as when there isn't memory for them, the default framebuffer is the color texture's until a resize makes one, and any errors they set are dropped.
+    drawingBuffer._multisampled = false
     if (drawingBuffer._samples) {
       this._saveError()
       super.bindFramebuffer(this.FRAMEBUFFER, drawingBuffer._multisampleFramebuffer)
@@ -816,14 +817,7 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
         super.renderbufferStorageMultisample(this.RENDERBUFFER, drawingBuffer._samples, storage === this.DEPTH_STENCIL ? 0x88F0 : storage, width, height)
         super.framebufferRenderbuffer(this.FRAMEBUFFER, attachment, this.RENDERBUFFER, drawingBuffer._multisampleDepthStencil)
       }
-      if (super.checkFramebufferStatus(this.FRAMEBUFFER) !== this.FRAMEBUFFER_COMPLETE) {
-        super.deleteFramebuffer(drawingBuffer._multisampleFramebuffer)
-        super.deleteRenderbuffer(drawingBuffer._multisampleColor)
-        super.deleteRenderbuffer(drawingBuffer._multisampleDepthStencil)
-        drawingBuffer._samples = 0
-        drawingBuffer._multisampleFramebuffer = drawingBuffer._multisampleColor = drawingBuffer._multisampleDepthStencil = 0
-        contextAttributes.antialias = false
-      }
+      drawingBuffer._multisampled = super.checkFramebufferStatus(this.FRAMEBUFFER) === this.FRAMEBUFFER_COMPLETE
       for (let i = 0; i < 16; ++i) {
         if (this.getError() === this.NO_ERROR) {
           break
@@ -832,10 +826,10 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
       this._restoreError(this.NO_ERROR)
       super.bindFramebuffer(this.FRAMEBUFFER, drawingBuffer._framebuffer)
     }
-    super._setMultisampleDrawingBuffer(drawingBuffer._multisampleFramebuffer, drawingBuffer._framebuffer, width, height)
+    super._setMultisampleDrawingBuffer(drawingBuffer._multisampled ? drawingBuffer._multisampleFramebuffer : 0, drawingBuffer._framebuffer, width, height)
 
     // Without antialiasing, depth and stencil are on the color texture's framebuffer.
-    if (storage && !drawingBuffer._samples) {
+    if (storage && !drawingBuffer._multisampled) {
       super.bindRenderbuffer(
         this.RENDERBUFFER,
         drawingBuffer._depthStencil)
@@ -4701,6 +4695,17 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     }
 
     this._resizeDrawingBuffer(width, height)
+
+    // Whether the context antialiases is settled here, as in browsers, where getContextAttributes never changes. If the first multisampled framebuffer isn't complete, it never multisamples.
+    const drawingBuffer = this._drawingBuffer
+    if (drawingBuffer._samples && !drawingBuffer._multisampled) {
+      super.deleteFramebuffer(drawingBuffer._multisampleFramebuffer)
+      super.deleteRenderbuffer(drawingBuffer._multisampleColor)
+      super.deleteRenderbuffer(drawingBuffer._multisampleDepthStencil)
+      drawingBuffer._samples = 0
+      drawingBuffer._multisampleFramebuffer = drawingBuffer._multisampleColor = drawingBuffer._multisampleDepthStencil = 0
+      this._contextAttributes.antialias = false
+    }
   }
 
   isContextLost () {

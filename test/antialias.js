@@ -2,6 +2,7 @@
 
 const tape = require('tape')
 const createContext = require('../index')
+const { gl: nativeGL } = require('../src/javascript/native-gl')
 
 const SIZE = 16
 
@@ -308,6 +309,41 @@ for (const contextType of ['webgl', 'webgl2']) {
       t.end()
     })
     lose.loseContext()
+  })
+
+  // A multisampled framebuffer can fail to be complete for want of memory, which can't be made to happen reliably, so the native checkFramebufferStatus reports it incomplete here instead, which only the drawing buffer's allocation calls without going through the context.
+  function withIncompleteMultisampling (callback) {
+    const checkFramebufferStatus = nativeGL.checkFramebufferStatus
+    nativeGL.checkFramebufferStatus = () => nativeGL.FRAMEBUFFER_INCOMPLETE_ATTACHMENT
+    try {
+      return callback()
+    } finally {
+      nativeGL.checkFramebufferStatus = checkFramebufferStatus
+    }
+  }
+
+  tape(`antialias: ${contextType} draws without antialiasing at a size it can't multisample, and antialiases again after a resize`, { skip: !MULTISAMPLES[contextType] && NO_MULTISAMPLING }, function (t) {
+    const gl = createContext(SIZE, SIZE, {}, { contextType })
+    withIncompleteMultisampling(() => gl.getExtension('STACKGL_resize_drawingbuffer').resize(SIZE, SIZE * 2))
+    t.equal(gl.getContextAttributes().antialias, true, 'getContextAttributes still says antialias is true, as it never changes in browsers')
+    t.equal(gl.getParameter(gl.SAMPLES), 0, 'while SAMPLES is 0 at that size')
+    t.equal(gl.getParameter(gl.DEPTH_BITS), 24, 'and the drawing buffer keeps its depth')
+    drawDiagonal(gl)
+    t.equal(partlyCovered(read(gl, SIZE, SIZE * 2)), 0, 'and draws without antialiasing')
+    gl.getExtension('STACKGL_resize_drawingbuffer').resize(SIZE, SIZE)
+    t.equal(gl.getParameter(gl.SAMPLES), 4, 'a resize to a size it can multisample makes SAMPLES 4 again')
+    drawDiagonal(gl)
+    t.equal(partlyCovered(read(gl)), SIZE, 'and antialiases again')
+    t.equal(gl.getError(), gl.NO_ERROR, 'with no errors')
+    destroy(gl)
+
+    const never = withIncompleteMultisampling(() => createContext(SIZE, SIZE, {}, { contextType }))
+    t.equal(never.getContextAttributes().antialias, false, 'a context that can\'t multisample when it\'s created doesn\'t antialias, and says so')
+    never.getExtension('STACKGL_resize_drawingbuffer').resize(SIZE, SIZE * 2)
+    t.equal(never.getContextAttributes().antialias, false, 'even after a resize')
+    t.equal(never.getParameter(never.SAMPLES), 0, 'and SAMPLES stays 0')
+    destroy(never)
+    t.end()
   })
 }
 
