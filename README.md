@@ -272,7 +272,7 @@ As in browsers, the `antialias` context attribute is on by default: the drawing 
 
 Antialiasing costs time and memory. In our measurements, a frame of overlapping triangles drawn into a 1024x1024 canvas took about 1.2 to 1.4 times as long on a GPU, and 4 to 6 times as long on the CPU, with SwiftShader or Mesa's llvmpipe. The drawing buffer takes about 4 times the memory. Drawing into framebuffers of your own isn't affected.
 
-In WebGL2, as in browsers, the antialiased default framebuffer is multisampled, so `blitFramebuffer` can't draw into it, and can only copy from it into a framebuffer of the same size and format, which resolves it.
+In WebGL2, as in browsers, the antialiased default framebuffer is multisampled, so `blitFramebuffer` can't draw into it, and can only copy from it into a framebuffer of the same size and format, which resolves it. So code that antialiases by drawing into a multisampled renderbuffer of its own and blitting it into the drawing buffer, as the README of 10.0.0-rc.1 and rc.2 suggested, now gets `INVALID_OPERATION` from the blit, and the canvas stays as it was. It can draw into the drawing buffer instead, or set `antialias: false` to keep its own resolve.
 
 With Mesa's llvmpipe before 25.3, as on Debian 12 and 13 and Ubuntu 24.04, through `'opengl'` or `'opengles'`, the scissor test lets an antialiased draw cover part of the pixels just left of and below the scissor box. That's a bug in Mesa, which 25.3 fixed.
 
