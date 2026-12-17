@@ -3273,19 +3273,23 @@ GL_METHOD(IsANGLEExtensionEnabled) {
 
 // Prepares the context for a multisampled drawing buffer, and returns the number of samples it should have: 4, or fewer when that's all the context allows, or 0 when it can't multisample.
 // WebGL1's OpenGL ES 2 context needs ANGLE's multisampled renderbuffers, blits, and RGBA8 renderbuffers, which it requests. WebGL1 doesn't have them, so getSupportedExtensions doesn't list them, and the JavaScript checks what they'd let through, as browsers do.
+// It requests them only when it can have all three, so that a context that can't multisample doesn't have any of them.
 GL_METHOD(EnableMultisampling) {
   GL_BOILERPLATE;
   if (!inst->isWebGL2) {
-    for (const char *extension :
-         {"GL_ANGLE_framebuffer_multisample", "GL_ANGLE_framebuffer_blit", "GL_OES_rgb8_rgba8"}) {
-      if (inst->enabledExtensions.count(extension)) {
-        continue;
-      }
-      if (!inst->requestableExtensions.count(extension)) {
+    const char *extensions[] = {"GL_ANGLE_framebuffer_multisample", "GL_ANGLE_framebuffer_blit",
+                                "GL_OES_rgb8_rgba8"};
+    for (const char *extension : extensions) {
+      if (!inst->enabledExtensions.count(extension) &&
+          !inst->requestableExtensions.count(extension)) {
         info.GetReturnValue().Set(0);
         return;
       }
-      glRequestExtensionANGLE(extension);
+    }
+    for (const char *extension : extensions) {
+      if (!inst->enabledExtensions.count(extension)) {
+        glRequestExtensionANGLE(extension);
+      }
     }
   }
   GLint maxSamples = 0;
