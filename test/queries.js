@@ -3,8 +3,15 @@
 const tape = require('tape')
 const createContext = require('../index')
 const drawPixel = require('./util/draw-pixel')
+const drawTriangle = require('./util/draw-triangle')
+const makeProgram = require('./util/make-program')
 const poll = require('./util/poll')
 
+const VERTEX_SHADER = `#version 300 es
+layout(location = 0) in vec2 position;
+void main() {
+  gl_Position = vec4(position, 0.0, 1.0);
+}`
 const FRAGMENT_SHADER = `#version 300 es
 precision mediump float;
 out vec4 color;
@@ -45,17 +52,19 @@ tape('queries: createQuery returns a WebGLQuery', function (t) {
 tape('queries: occlusion query results', function (t) {
   const gl = createContext(1, 1, {}, { contextType: 'webgl2' })
 
-  // ANY_SAMPLES_PASSED_CONSERVATIVE may say that samples passed when none did, as WARP's does in a multisampled framebuffer, so only ANY_SAMPLES_PASSED has to say that none did.
+  // ANY_SAMPLES_PASSED_CONSERVATIVE may say that samples passed when none did, so only ANY_SAMPLES_PASSED has to say that none did.
+  // Nothing reads the drawing buffer while a query is active, since a read resolves the antialiased drawing buffer, and the ANGLE that headless-gl uses does that on Direct3D 11 with a draw of its own, which the query counts.
+  gl.useProgram(makeProgram(gl, VERTEX_SHADER, FRAGMENT_SHADER))
   const drawn = gl.createQuery()
   gl.beginQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE, drawn)
-  drawPixel(gl, FRAGMENT_SHADER)
+  drawTriangle(gl)
   gl.endQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE)
 
   const hidden = gl.createQuery()
   gl.enable(gl.SCISSOR_TEST)
   gl.scissor(0, 0, 0, 0)
   gl.beginQuery(gl.ANY_SAMPLES_PASSED, hidden)
-  drawPixel(gl, FRAGMENT_SHADER)
+  drawTriangle(gl)
   gl.endQuery(gl.ANY_SAMPLES_PASSED)
   gl.disable(gl.SCISSOR_TEST)
 
