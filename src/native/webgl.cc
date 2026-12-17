@@ -3291,6 +3291,9 @@ GL_METHOD(EnableMultisampling) {
         glRequestExtensionANGLE(extension);
       }
     }
+    // As after getExtension's requests, so that the record of what's enabled includes them.
+    const char *extensionsString = (const char *)glGetString(GL_EXTENSIONS);
+    inst->enabledExtensions = GetStringSetFromCString(extensionsString);
   }
   GLint maxSamples = 0;
   glGetIntegerv(GL_MAX_SAMPLES_ANGLE, &maxSamples);
