@@ -7,11 +7,11 @@
 
 * **WebGL 1 and WebGL 2**, with [most of their extensions](#what-extensions-are-supported).
 * **Rendered by [ANGLE](https://chromium.googlesource.com/angle/angle)**, which Chrome and Safari render WebGL with: on the GPU with Metal on macOS and Direct3D 11 on Windows, and on Linux with OpenGL when there's an X server, or otherwise on the CPU with SwiftShader, which needs no X server or GPU. See [Backends](#backends).
-* **Prebuilt binaries** for Node.js 22, 24 and 26 on macOS, Windows and Linux (glibc, and musl as on Alpine), on x64 and arm64.
+* **Prebuilt binaries** for Node.js 22, 24, and 26 on macOS, Windows, and Linux (glibc, and musl as on Alpine), on x64 and arm64.
 * **Canvases:** [`createCanvas`](#canvases) makes a canvas whose `getContext` creates the context, for code written for browsers, such as three.js.
 * **TypeScript types** are included.
 
-It aspires to fully conform to the [WebGL 1.0.3 specification](https://www.khronos.org/registry/webgl/specs/1.0.3/). Of the 636 tests in the [WebGL 1.0.3 conformance suite](https://www.khronos.org/registry/webgl/conformance-suites/1.0.3/webgl-conformance-tests.html) that can run outside a browser, it runs 633, and they all pass on every backend our CI tests: Metal and OpenGL on macOS; OpenGL, OpenGL ES, and SwiftShader on Linux; and Direct3D 11 on Windows. One more is skipped with Direct3D 11, and one with Apple's software OpenGL renderer. The other three need a browser's compositing or the browser's own context classes. The suite's remaining 42 tests need a browser, for example for image and video elements, workers or a page to show the canvas on.
+It aspires to fully conform to the [WebGL 1.0.3 specification](https://www.khronos.org/registry/webgl/specs/1.0.3/). Of the 636 tests in the [WebGL 1.0.3 conformance suite](https://www.khronos.org/registry/webgl/conformance-suites/1.0.3/webgl-conformance-tests.html) that can run outside a browser, it runs 633, and they all pass on every backend our CI tests: Metal and OpenGL on macOS; OpenGL, OpenGL ES, and SwiftShader on Linux; and Direct3D 11 on Windows. One more is skipped with Direct3D 11, and one with Apple's software OpenGL renderer. The other three need a browser's compositing or the browser's own context classes. The suite's remaining 42 tests need a browser, for example for image and video elements, workers, or a page to show the canvas on.
 
 Every WebGL2 method is implemented, and Khronos's [WebGL 2 conformance tests](https://registry.khronos.org/webgl/sdk/tests/webgl-conformance-tests.html) run in CI, but not all of them pass yet. The files in [`test/webgl2-conformance/expectations`](test/webgl2-conformance/expectations) list the ones that don't, for each backend that CI runs them on.
 
@@ -25,7 +25,7 @@ npm install gl
 On Linux, also install the X11 client libraries, which ANGLE needs even when it renders without an X server:
 
 * Debian and Ubuntu: `sudo apt-get install -y libx11-6 libxext6 libxcb1`
-* RHEL, Fedora and Amazon Linux: `sudo dnf install -y libX11 libXext libxcb`
+* RHEL, Fedora, and Amazon Linux: `sudo dnf install -y libX11 libXext libxcb`
 * Alpine: `apk add libx11`
 
 macOS and Windows need nothing else.
@@ -50,11 +50,11 @@ When `gl` builds from source, it downloads the ANGLE libraries for your platform
 | Platform | Architectures | Prebuilt binaries need | Default backend |
 |---|---|---|---|
 | macOS | arm64, x64 | macOS 12 or later | Metal, or OpenGL on Macs without Metal |
-| Linux with glibc | x64, arm64 | glibc 2.34 or later, as in Debian 12, Ubuntu 22.04, RHEL 9 and Amazon Linux 2023 | OpenGL when there's an X server, otherwise SwiftShader |
+| Linux with glibc | x64, arm64 | glibc 2.34 or later, as in Debian 12, Ubuntu 22.04, RHEL 9, and Amazon Linux 2023 | OpenGL when there's an X server, otherwise SwiftShader |
 | Linux with musl | x64, arm64 | musl, as in Alpine 3.22 or later | OpenGL when there's an X server, otherwise SwiftShader |
 | Windows | x64, arm64 | Windows 10 or later | Direct3D 11 |
 
-Node.js 22, 24 and 26 are tested and have prebuilt binaries. Other versions from 22 up build from source, as [System dependencies](#system-dependencies) describes.
+Node.js 22, 24, and 26 are tested and have prebuilt binaries. Other versions from 22 up build from source, as [System dependencies](#system-dependencies) describes.
 
 ## Quick start
 
@@ -90,7 +90,7 @@ const gl = createGL(width, height)
 
 * `width` is the width of the drawing buffer
 * `height` is the height of the drawing buffer
-* `contextAttributes` is an optional object whose properties are the [WebGL context attributes](https://www.khronos.org/registry/webgl/specs/latest/1.0/#5.2). `alpha`, `depth`, `stencil`, and `antialias` change the drawing buffer, and `antialias` is on by default, as [Antialiasing](#antialiasing) describes. Nothing composites the drawing buffer in Node, so it's always preserved whatever `preserveDrawingBuffer` is. `premultipliedAlpha` says whether uploading `gl.canvas` as a texture takes the drawing buffer's colors to be premultiplied by alpha. `failIfMajorPerformanceCaveat` makes creating the context fail when it would render on the CPU, as in browsers: with Mesa's llvmpipe, SwiftShader, Windows's WARP or Apple's software renderer. `'auto'` then skips the [backends](#backends) that would, and fails only when they all would. The rest only change what `getContextAttributes` reports.
+* `contextAttributes` is an optional object whose properties are the [WebGL context attributes](https://www.khronos.org/registry/webgl/specs/latest/1.0/#5.2). `alpha`, `depth`, `stencil`, and `antialias` change the drawing buffer, and `antialias` is on by default, as [Antialiasing](#antialiasing) describes. Nothing composites the drawing buffer in Node, so it's always preserved whatever `preserveDrawingBuffer` is. `premultipliedAlpha` says whether uploading `gl.canvas` as a texture takes the drawing buffer's colors to be premultiplied by alpha. `failIfMajorPerformanceCaveat` makes creating the context fail when it would render on the CPU, as in browsers: with Mesa's llvmpipe, SwiftShader, Windows's WARP, or Apple's software renderer. `'auto'` then skips the [backends](#backends) that would, and fails only when they all would. The rest only change what `getContextAttributes` reports.
 * `options` is an optional object whose `contextType` property is the type of context to create, as `getContext` takes it: `'webgl'`, the default, for WebGL1, or `'webgl2'` for WebGL2. Its `backend` property chooses what renders the context, as [Backends](#backends) describes.
 
 If `width` or `height` is larger than the GPU allows, the drawing buffer is made as large as it allows, as in browsers, and `gl.drawingBufferWidth` and `gl.drawingBufferHeight` give its size. The `STACKGL_resize_drawingbuffer` extension does the same.
@@ -99,7 +99,7 @@ Every context has a `canvas`, as in browsers, which [Canvases](#canvases) descri
 
 **Returns** A new `WebGLRenderingContext` object, or a `WebGL2RenderingContext` when `options.contextType` is `'webgl2'`.
 
-**Throws** an `Error` with the code `HEADLESS_GL_CONTEXT_CREATION_FAILED` if the context can't be created, for example when a library that ANGLE needs isn't installed, or the backend can't work on this machine. Throws a `RangeError` if `width` or `height` is less than 1, and a `TypeError` if `options.contextType` isn't `'webgl'` or `'webgl2'`, the backend isn't one of the [backends](#backends), or `contextAttributes.powerPreference` isn't `'default'`, `'low-power'` or `'high-performance'`.
+**Throws** an `Error` with the code `HEADLESS_GL_CONTEXT_CREATION_FAILED` if the context can't be created, for example when a library that ANGLE needs isn't installed, or the backend can't work on this machine. Throws a `RangeError` if `width` or `height` is less than 1, and a `TypeError` if `options.contextType` isn't `'webgl'` or `'webgl2'`, the backend isn't one of the [backends](#backends), or `contextAttributes.powerPreference` isn't `'default'`, `'low-power'`, or `'high-performance'`.
 
 The message of an error with that code lists each backend that couldn't be used, with the reason, such as:
 
@@ -137,7 +137,7 @@ const gl = canvas.getContext('webgl2', { alpha: false })
 
 * `getContext('webgl')`, or the legacy `'experimental-webgl'`, creates a WebGL1 context with the context attributes it's given, and `getContext('webgl2')` a WebGL2 one. Later calls return the same context, or `null` for the other version, and other context ids give `null`, as in browsers.
 * When the context can't be created, `getContext` fires a `webglcontextcreationerror` event at the canvas, whose `statusMessage` gives the reason, and returns `null`, as browsers do, where `createGL` throws. The event's class is exported as `WebGLContextEvent`.
-* As on an `OffscreenCanvas`, `width` and `height` are required, and fractions are truncated. A size that's missing, negative, infinite or above `Number.MAX_SAFE_INTEGER` throws a `TypeError`. A width or height of 0 makes the drawing buffer 1 pixel in that direction, while `createGL` needs at least 1×1.
+* As on an `OffscreenCanvas`, `width` and `height` are required, and fractions are truncated. A size that's missing, negative, infinite, or above `Number.MAX_SAFE_INTEGER` throws a `TypeError`. A width or height of 0 makes the drawing buffer 1 pixel in that direction, while `createGL` needs at least 1×1.
 * The canvas's class is exported as `HeadlessCanvas`, for `instanceof` checks, and `new HeadlessCanvas(width, height, options)` is the same as `createCanvas(width, height, options)`.
 
 Every context has a canvas, which `gl.canvas` returns, including contexts from `createGL`:
@@ -149,7 +149,7 @@ Every context has a canvas, which `gl.canvas` returns, including contexts from `
 * Posting it to a worker throws a `DataCloneError`, in Node 22.10 and later, since a context can't move to another thread. To draw in a worker, load `gl` only in that worker, never in the main thread, and create the canvas there. `gl` works in only one thread per process: once a thread has loaded it, loading it in another thread throws "Module did not self-register".
 * Its `[Symbol.dispose]()` destroys its context, as `STACKGL_destroy_context` does, so `using canvas = createCanvas(width, height)` frees the context when the block ends, in Node versions with `using` declarations (24 and later). Browsers' canvases don't have it.
 
-Canvases have no `toDataURL`, `toBlob` or `convertToBlob`. To save what a context has drawn as an image, read its pixels with `readPixels` and encode them with an image library, such as [sharp](https://sharp.pixelplumbing.com):
+Canvases have no `toDataURL`, `toBlob`, or `convertToBlob`. To save what a context has drawn as an image, read its pixels with `readPixels` and encode them with an image library, such as [sharp](https://sharp.pixelplumbing.com):
 
 ```javascript
 import sharp from 'sharp'
@@ -314,7 +314,7 @@ On Windows, setting the `HEADLESS_GL_FORCE_WARP` environment variable to `1` mak
 
 To see how a context is created, set the `NODE_DEBUG` environment variable to `gl`. headless-gl then prints, on stderr, which backends `'auto'` skips and tries, why each one that didn't work failed, and the backend and renderer the context gets. It also prints ANGLE's errors, warnings, and info messages, as ANGLE logs them. On Linux, headless-gl keeps those from stderr otherwise: ANGLE would print lines such as `ERR: Display.cpp:1119 (initialize): ANGLE Display::initialize error 12289: Could not open the default X display.` when `'auto'` tries OpenGL before SwiftShader, even though the context then works. Only a fatal error, after which ANGLE ends the process, still reaches stderr. On macOS, ANGLE writes them to the system log, and on Windows, its errors still reach stderr.
 
-Backends differ in their limits, their extensions and the exact pixels of some operations, so choose one explicitly where results have to match from machine to machine, such as on servers, in CI and for pixel snapshots. In our tests, SwiftShader gave the same pixels on every machine with the same CPU architecture, on glibc and on musl, but slightly different ones on x64 and arm64. Its limits are lower than most GPUs': textures and renderbuffers up to 8192 pixels, 6 draw buffers and 1-pixel-wide lines, and it has no `WEBGL_provoking_vertex`.
+Backends differ in their limits, their extensions, and the exact pixels of some operations, so choose one explicitly where results have to match from machine to machine, such as on servers, in CI, and for pixel snapshots. In our tests, SwiftShader gave the same pixels on every machine with the same CPU architecture, on glibc and on musl, but slightly different ones on x64 and arm64. Its limits are lower than most GPUs': textures and renderbuffers up to 8192 pixels, 6 draw buffers, and 1-pixel-wide lines. It also has no `WEBGL_provoking_vertex`.
 
 SwiftShader renders on the CPU, so it's slower than a GPU: on an Apple M2 Pro, drawing took 3 to 23 times as long as on its GPU. On machines without a GPU, how it compares with Mesa's llvmpipe, which `'opengl'` under Xvfb and `'opengles'` use there, depends on the CPU. In a 4-CPU Linux arm64 container, SwiftShader drew about 2.5 times as fast as llvmpipe, but on GitHub's x64 runners llvmpipe drew heavy shaders about 3.6 times as fast. SwiftShader compiled shaders and read pixels back more slowly on both, and started faster and used less memory.
 
@@ -330,14 +330,14 @@ gl.getParameter(info.UNMASKED_RENDERER_WEBGL)
 
 Contexts on different backends work side by side in one process.
 
-Builds for macOS and Windows don't include SwiftShader, but copying its files next to the addon, in `build/Release` (`node_modules/gl/build/Release` in a project), adds it: `libvk_swiftshader.dylib` and `vk_swiftshader_icd.json` on macOS, and `vk_swiftshader.dll`, `vk_swiftshader_icd.json` and `vulkan-1.dll` on Windows. Take them from Electron 43.8.6, which ships the version of ANGLE that headless-gl uses: on macOS they're in `Electron.app/Contents/Frameworks/Electron Framework.framework/Versions/A/Libraries`, and on Windows at the root of the zip. On Windows, headless-gl sets `VK_DRIVER_FILES` to the manifest's full path while it creates a SwiftShader context, unless it's set already, since the Vulkan loader can't open the path that ANGLE gives it. Rebuilding or reinstalling headless-gl replaces `build/Release`, so copy them again afterwards.
+Builds for macOS and Windows don't include SwiftShader, but copying its files next to the addon, in `build/Release` (`node_modules/gl/build/Release` in a project), adds it: `libvk_swiftshader.dylib` and `vk_swiftshader_icd.json` on macOS, and `vk_swiftshader.dll`, `vk_swiftshader_icd.json`, and `vulkan-1.dll` on Windows. Take them from Electron 43.8.6, which ships the version of ANGLE that headless-gl uses: on macOS they're in `Electron.app/Contents/Frameworks/Electron Framework.framework/Versions/A/Libraries`, and on Windows at the root of the zip. On Windows, headless-gl sets `VK_DRIVER_FILES` to the manifest's full path while it creates a SwiftShader context, unless it's set already, since the Vulkan loader can't open the path that ANGLE gives it. Rebuilding or reinstalling headless-gl replaces `build/Release`, so copy them again afterwards.
 
 #### The `'opengles'` backend
 
 `'opengles'` renders with Mesa through EGL, on Linux, with no X server. Mesa renders on a GPU that it drives, such as Intel's or AMD's, when the process can open the GPU's render node, such as `/dev/dri/renderD128`, and otherwise on the CPU with llvmpipe. Mesa falls back to llvmpipe without an error, only printing a warning such as `libEGL warning: failed to open /dev/dri/renderD128: Permission denied`, so check the renderer string: it names the GPU, or `llvmpipe` on the CPU. To make creating the context fail on the CPU instead, set the `failIfMajorPerformanceCaveat` context attribute. It needs Mesa's EGL and drivers:
 
 * Debian and Ubuntu: `apt-get install -y libegl1 libegl-mesa0 libgl1-mesa-dri`
-* RHEL, Fedora and Amazon Linux: `dnf install -y mesa-libEGL mesa-dri-drivers`
+* RHEL, Fedora, and Amazon Linux: `dnf install -y mesa-libEGL mesa-dri-drivers`
 * Alpine: `apk add mesa-egl mesa-dri-gallium`
 
 It's in beta, so `'auto'` never chooses it. Our CI runs our tests on it with llvmpipe, on Alpine and on Ubuntu 24.04, with a newer Mesa from the kisak-mesa PPA. It runs Khronos's WebGL 2 conformance tests on it on Ubuntu 26.04, with Ubuntu's own Mesa. On llvmpipe, it passed our tests with Mesa 22.3 to 26.3, on Debian 12 and 13, Ubuntu 22.04 to 26.04, Fedora 41 to 43, AlmaLinux 9 and 10, Amazon Linux 2023, and Alpine 3.22, 3.23, and 3.25, apart from these:
@@ -372,13 +372,13 @@ Prebuilt binaries (arm64 and x64) need macOS 12 or later, and nothing else. To b
 
 #### Linux (glibc)
 
-Prebuilt binaries for glibc 2.34 and later (x64 and arm64), such as Debian 12, Ubuntu 22.04, RHEL 9 and Amazon Linux 2023, need these libraries at runtime:
+Prebuilt binaries for glibc 2.34 and later (x64 and arm64), such as Debian 12, Ubuntu 22.04, RHEL 9, and Amazon Linux 2023, need these libraries at runtime:
 
 ```
 $ sudo apt-get install -y libx11-6 libxext6 libxcb1
 ```
 
-On RHEL, Fedora and Amazon Linux, install `libX11 libXext libxcb` with `dnf`. If one is missing, `createGL` throws an error naming the library it couldn't load.
+On RHEL, Fedora, and Amazon Linux, install `libX11 libXext libxcb` with `dnf`. If one is missing, `createGL` throws an error naming the library it couldn't load.
 
 To build from source, also install `build-essential` and `python3`. For headless use, see [below](#how-can-headless-gl-be-used-on-a-headless-linux-machine).
 
@@ -402,7 +402,7 @@ To build from source, install [Python 3](https://www.python.org/) and [Visual St
 
 ### How can I use headless-gl with a continuous integration service?
 
-`headless-gl` should work out of the box, as it does on GitHub Actions' Linux, macOS and Windows runners. On Linux without an X server, it renders with SwiftShader. To test on Linux's OpenGL backend instead, run under Xvfb with Mesa, as described [below](#how-can-headless-gl-be-used-on-a-headless-linux-machine). For an example, see the [`ci` workflow](https://github.com/stackgl/headless-gl/blob/master/.github/workflows/ci.yml), which runs this repository's tests on GitHub Actions: with OpenGL under Xvfb, OpenGL ES, and SwiftShader on Linux, with Metal and OpenGL on macOS, and with Direct3D 11 on Windows.
+`headless-gl` should work out of the box, as it does on GitHub Actions' Linux, macOS, and Windows runners. On Linux without an X server, it renders with SwiftShader. To test on Linux's OpenGL backend instead, run under Xvfb with Mesa, as described [below](#how-can-headless-gl-be-used-on-a-headless-linux-machine). For an example, see the [`ci` workflow](https://github.com/stackgl/headless-gl/blob/master/.github/workflows/ci.yml), which runs this repository's tests on GitHub Actions: with OpenGL under Xvfb, OpenGL ES, and SwiftShader on Linux, with Metal and OpenGL on macOS, and with Direct3D 11 on Windows.
 
 ### How can `headless-gl` be used on a headless Linux machine?
 
@@ -416,10 +416,10 @@ The `'opengl'` backend, which renders with the system's OpenGL, as `headless-gl`
 Installing Xvfb installs Mesa too:
 
 * Debian and Ubuntu: `apt-get install -y xvfb xauth`
-* RHEL, Fedora and Amazon Linux: `dnf install -y xorg-x11-server-Xvfb`
+* RHEL, Fedora, and Amazon Linux: `dnf install -y xorg-x11-server-Xvfb`
 * Alpine: `apk add xvfb-run mesa-gl mesa-dri-gallium`
 
-Interacting with `Xvfb` requires you to start it in the background and to execute your `node` program with the DISPLAY environment variable set to whatever was configured when running Xvfb (the default being :99). If you want to do that reliably you'll have to start Xvfb as a service at boot time, which is extra configuration burden. Fortunately there is a wrapper script shipped with Xvfb known as `xvfb-run` which can start Xvfb on the fly, execute your Node.js program and finally shut Xvfb down. Here's how to run it:
+Interacting with `Xvfb` requires you to start it in the background and to execute your `node` program with the DISPLAY environment variable set to whatever was configured when running Xvfb (the default being :99). If you want to do that reliably you'll have to start Xvfb as a service at boot time, which is extra configuration burden. Fortunately there is a wrapper script shipped with Xvfb known as `xvfb-run` which can start Xvfb on the fly, execute your Node.js program, and finally shut Xvfb down. Here's how to run it:
 
     xvfb-run -s "-ac -screen 0 1280x1024x24" <node program>
 
@@ -427,7 +427,7 @@ In a Docker container, start the container with `docker run --init`, or `init: t
 
 ### Does headless-gl work in a browser?
 
-Yes, with a bundler that follows the `browser` field of `package.json`, such as webpack, esbuild, Vite or browserify. The `STACKGL_destroy_context` and `STACKGL_resize_drawingbuffer` extensions are emulated as well. There, `destroy()` loses the context with `WEBGL_lose_context`'s `loseContext()`, but as in Node, the context can't be restored after that, even if it was lost already.
+Yes, with a bundler that follows the `browser` field of `package.json`, such as webpack, esbuild, Vite, or browserify. The `STACKGL_destroy_context` and `STACKGL_resize_drawingbuffer` extensions are emulated as well. There, `destroy()` loses the context with `WEBGL_lose_context`'s `loseContext()`, but as in Node, the context can't be restored after that, even if it was lost already.
 
 In a browser, `createGL` creates a canvas, or an `OffscreenCanvas` in a worker, and calls its `getContext`, and throws the same errors as in Node. The reason in the error message comes from the browser, which often gives little or no detail.
 
@@ -484,7 +484,7 @@ gl.unpackColorSpace = 'display-p3'
 
 ### Which typed arrays can pixel data be in?
 
-As in browsers, `texImage2D`, `texSubImage2D`, `texImage3D`, `texSubImage3D` and `readPixels` take pixel data in the kind of typed array that their `type` needs, and set `INVALID_OPERATION` for any other kind, or for a `DataView`:
+As in browsers, `texImage2D`, `texSubImage2D`, `texImage3D`, `texSubImage3D`, and `readPixels` take pixel data in the kind of typed array that their `type` needs, and set `INVALID_OPERATION` for any other kind, or for a `DataView`:
 
 | `type` | Typed array |
 | --- | --- |
@@ -493,7 +493,7 @@ As in browsers, `texImage2D`, `texSubImage2D`, `texImage3D`, `texSubImage3D` and
 | `HALF_FLOAT` and `HALF_FLOAT_OES` | `Uint16Array`, with each half float's 16 bits |
 | `UNSIGNED_SHORT` and `UNSIGNED_SHORT_*` | `Uint16Array` |
 | `UNSIGNED_INT` and `UNSIGNED_INT_*` | `Uint32Array` |
-| `BYTE`, `SHORT` and `INT` (WebGL2) | `Int8Array`, `Int16Array` and `Int32Array` |
+| `BYTE`, `SHORT`, and `INT` (WebGL2) | `Int8Array`, `Int16Array`, and `Int32Array` |
 
 Anything else, such as an `ArrayBuffer` or a plain array, throws a `TypeError`. The exception is WebGL2's forms without a `srcOffset` or `dstOffset` argument, which convert it to a byte offset into the bound pixel buffer.
 
