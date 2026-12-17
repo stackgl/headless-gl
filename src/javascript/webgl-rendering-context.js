@@ -186,6 +186,9 @@ const WEBGL1_UNAVAILABLE_RENDERBUFFER_FORMATS = new Set([
   0x81A6 // DEPTH_COMPONENT24
 ])
 
+// DEPTH_COMPONENT32_OES isn't a WebGL format in either version, so Chrome rejects it with INVALID_ENUM. The native code takes it as its preferred depth, for the drawing buffer.
+const DEPTH_COMPONENT32_OES = 0x81A7
+
 // WebGL2 has no texture swizzles.
 const TEXTURE_SWIZZLES = new Set([
   0x8E42, // TEXTURE_SWIZZLE_R
@@ -3518,9 +3521,9 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
       return
     }
 
-    // As in Chrome, a negative size is reported before the format.
-    if (!this._isWebGL2() && WEBGL1_UNAVAILABLE_RENDERBUFFER_FORMATS.has(internalFormat)) {
-      this.setError(width < 0 || height < 0 ? this.INVALID_VALUE : this.INVALID_ENUM)
+    // As in Chrome, a negative size or sample count is reported before the format.
+    if (internalFormat === DEPTH_COMPONENT32_OES || (!this._isWebGL2() && WEBGL1_UNAVAILABLE_RENDERBUFFER_FORMATS.has(internalFormat))) {
+      this.setError(width < 0 || height < 0 || samples < 0 ? this.INVALID_VALUE : this.INVALID_ENUM)
       return
     }
 

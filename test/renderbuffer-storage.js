@@ -5,6 +5,7 @@ const createContext = require('../index')
 
 const DEPTH24_STENCIL8 = 0x88F0
 const DEPTH_COMPONENT24 = 0x81A6
+const DEPTH_COMPONENT32_OES = 0x81A7
 
 tape('renderbufferStorage: WebGL1 rejects the depth formats it only has as DEPTH_STENCIL and DEPTH_COMPONENT16, as Chrome does', function (t) {
   const gl = createContext(1, 1)
@@ -34,5 +35,26 @@ tape('renderbufferStorage: WebGL2 takes DEPTH24_STENCIL8 and DEPTH_COMPONENT24',
     t.equal(gl.getRenderbufferParameter(gl.RENDERBUFFER, gl.RENDERBUFFER_INTERNAL_FORMAT), format, `and is the format reported for ${name}`)
   }
   gl.getExtension('STACKGL_destroy_context').destroy()
+  t.end()
+})
+
+tape('renderbufferStorage: neither WebGL version takes DEPTH_COMPONENT32_OES, as in Chrome', function (t) {
+  for (const contextType of ['webgl', 'webgl2']) {
+    const gl = createContext(1, 1, {}, { contextType })
+    gl.bindRenderbuffer(gl.RENDERBUFFER, gl.createRenderbuffer())
+    gl.renderbufferStorage(gl.RENDERBUFFER, DEPTH_COMPONENT32_OES, 4, 4)
+    t.equal(gl.getError(), gl.INVALID_ENUM, `${contextType}: renderbufferStorage sets INVALID_ENUM`)
+    t.equal(gl.getRenderbufferParameter(gl.RENDERBUFFER, gl.RENDERBUFFER_WIDTH), 0, `${contextType}: and leaves the renderbuffer without storage`)
+    gl.renderbufferStorage(gl.RENDERBUFFER, DEPTH_COMPONENT32_OES, -1, 4)
+    t.equal(gl.getError(), gl.INVALID_VALUE, `${contextType}: a negative size sets INVALID_VALUE first`)
+    if (contextType === 'webgl2') {
+      gl.renderbufferStorageMultisample(gl.RENDERBUFFER, 4, DEPTH_COMPONENT32_OES, 4, 4)
+      t.equal(gl.getError(), gl.INVALID_ENUM, `${contextType}: so does renderbufferStorageMultisample`)
+      gl.renderbufferStorageMultisample(gl.RENDERBUFFER, -1, DEPTH_COMPONENT32_OES, 4, 4)
+      t.equal(gl.getError(), gl.INVALID_VALUE, `${contextType}: where a negative sample count sets INVALID_VALUE first`)
+    }
+    t.equal(gl.getParameter(gl.DEPTH_BITS), 24, `${contextType}: and the drawing buffer, which asks for its depth with it, still has a depth buffer`)
+    gl.getExtension('STACKGL_destroy_context').destroy()
+  }
   t.end()
 })
