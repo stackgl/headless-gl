@@ -190,6 +190,15 @@ tape('context loss: an error while restoring a context fires webglcontextcreatio
   t.end()
 })
 
+tape('context loss: a lost WebGL2 context\'s clientWaitSync returns WAIT_FAILED, as in Chromium', async function (t) {
+  const gl = createContext(1, 1, {}, { contextType: 'webgl2' })
+  const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+  gl.getExtension('WEBGL_lose_context').loseContext()
+  t.equal(gl.clientWaitSync(sync, 0, 0), gl.WAIT_FAILED)
+  await nextTask()
+  t.end()
+})
+
 tape('context loss: WebGL1 extensions from before a loss do nothing', async function (t) {
   const gl = createContext(1, 1)
   const lose = gl.getExtension('WEBGL_lose_context')

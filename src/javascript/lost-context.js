@@ -22,6 +22,9 @@ function afterTask (callback) {
   setImmediate(callback)
 }
 
+// WebGL2's WAIT_FAILED, which the native context, with only WebGL1's constants, doesn't have.
+const WAIT_FAILED = 0x911D
+
 // What a lost context's methods return where it isn't null or nothing: the WebGL spec's values, and Chromium's for clientWaitSync and getUniformBlockIndex, which the spec doesn't give.
 const LOST_RESULTS = {
   isContextLost: () => true,
@@ -30,7 +33,7 @@ const LOST_RESULTS = {
   getFragDataLocation: () => -1,
   getVertexAttribOffset: () => 0,
   getUniformBlockIndex: () => 0,
-  clientWaitSync: () => gl.WAIT_FAILED
+  clientWaitSync: () => WAIT_FAILED
 }
 
 // The classes of the objects that a lost context's create methods return.
