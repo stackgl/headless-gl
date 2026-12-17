@@ -8,8 +8,9 @@ const { WebGLVertexArrayObjectState, WebGLVertexArrayGlobalState } = require('./
 
 let CONTEXT_COUNTER = 0
 
+// Context attributes are a WebIDL dictionary in browsers, so an attribute that's undefined gets its default, as a missing one does, and any other value is converted to a boolean.
 function flag (options, name, dflt) {
-  if (!options || !(typeof options === 'object') || !(name in options)) {
+  if (!options || typeof options !== 'object' || options[name] === undefined) {
     return dflt
   }
   return !!options[name]

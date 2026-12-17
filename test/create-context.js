@@ -104,8 +104,7 @@ tape('create context: changing what getContextAttributes returns changes nothing
 })
 
 tape('create context: getContextAttributes reports the standard attributes', function (t) {
-  const gl = createContext(1, 1)
-  t.deepEqual(gl.getContextAttributes(), {
+  const defaults = {
     alpha: true,
     depth: true,
     stencil: false,
@@ -116,8 +115,15 @@ tape('create context: getContextAttributes reports the standard attributes', fun
     failIfMajorPerformanceCaveat: false,
     desynchronized: false,
     xrCompatible: false
-  }, 'with their defaults')
+  }
+  const gl = createContext(1, 1)
+  t.deepEqual(gl.getContextAttributes(), defaults, 'with their defaults')
   gl.getExtension('STACKGL_destroy_context').destroy()
+
+  const allUndefined = createContext(1, 1, Object.fromEntries(Object.keys(defaults).map(name => [name, undefined])))
+  t.deepEqual(allUndefined.getContextAttributes(), defaults, 'and gives an attribute that\'s undefined its default, as browsers do')
+  t.equal(allUndefined.getParameter(allUndefined.DEPTH_BITS), 24, 'so that depth: undefined gives a depth buffer')
+  allUndefined.getExtension('STACKGL_destroy_context').destroy()
 
   for (const value of ['low-power', 'high-performance']) {
     const other = createContext(1, 1, { powerPreference: value, desynchronized: true, xrCompatible: true })
