@@ -90,7 +90,7 @@ const gl = createGL(width, height)
 
 * `width` is the width of the drawing buffer
 * `height` is the height of the drawing buffer
-* `contextAttributes` is an optional object whose properties are the [WebGL context attributes](https://www.khronos.org/registry/webgl/specs/latest/1.0/#5.2). Only `alpha`, `depth` and `stencil` change the drawing buffer, and `antialias` is always off. Nothing composites the drawing buffer in Node, so it's always preserved whatever `preserveDrawingBuffer` is. `premultipliedAlpha` says whether uploading `gl.canvas` as a texture takes the drawing buffer's colors to be premultiplied by alpha. `failIfMajorPerformanceCaveat` makes creating the context fail when it would render on the CPU, as in browsers: with Mesa's llvmpipe, SwiftShader, Windows's WARP or Apple's software renderer. `'auto'` then skips the [backends](#backends) that would, and fails only when they all would. The rest only change what `getContextAttributes` reports.
+* `contextAttributes` is an optional object whose properties are the [WebGL context attributes](https://www.khronos.org/registry/webgl/specs/latest/1.0/#5.2). `alpha`, `depth`, `stencil`, and `antialias` change the drawing buffer, and `antialias` is on by default, as [Antialiasing](#antialiasing) describes. Nothing composites the drawing buffer in Node, so it's always preserved whatever `preserveDrawingBuffer` is. `premultipliedAlpha` says whether uploading `gl.canvas` as a texture takes the drawing buffer's colors to be premultiplied by alpha. `failIfMajorPerformanceCaveat` makes creating the context fail when it would render on the CPU, as in browsers: with Mesa's llvmpipe, SwiftShader, Windows's WARP or Apple's software renderer. `'auto'` then skips the [backends](#backends) that would, and fails only when they all would. The rest only change what `getContextAttributes` reports.
 * `options` is an optional object whose `contextType` property is the type of context to create, as `getContext` takes it: `'webgl'`, the default, for WebGL1, or `'webgl2'` for WebGL2. Its `backend` property chooses what renders the context, as [Backends](#backends) describes.
 
 If `width` or `height` is larger than the GPU allows, the drawing buffer is made as large as it allows, as in browsers, and `gl.drawingBufferWidth` and `gl.drawingBufferHeight` give its size. The `STACKGL_resize_drawingbuffer` extension does the same.
@@ -266,6 +266,22 @@ Unlike in browsers, query results, including those of `EXT_disjoint_timer_query`
 
 The GPU only starts on commands once they've been submitted, and nothing submits them while Node is idle, as compositing the page does in a browser, so a single check after a delay can still find a result pending. Checking a pending query or fence submits them, as in Chrome, so checking again in a later callback gets the result. Calling `gl.flush()` after `endQuery()` or `fenceSync()` gets it a callback sooner, in browsers too. After `gl.finish()`, every result is ready, though browsers only give it in a later callback.
 
+### Antialiasing
+
+As in browsers, the `antialias` context attribute is on by default: the drawing buffer is multisampled, with 4 samples, so the edges of triangles, lines, and points are smooth. Reading it, with `readPixels`, a texture copy, or by uploading `gl.canvas` as a texture, gives the resolved pixels. Where a backend can't multisample, the context draws without antialiasing, and `getContextAttributes()` reports `antialias: false`. Before version 10, headless-gl ignored `antialias` and never antialiased.
+
+Antialiasing costs time and memory. In our measurements, a frame of overlapping triangles drawn into a 1024x1024 canvas took about 1.2 to 1.4 times as long on a GPU, and 4 to 6 times as long on the CPU, with SwiftShader or Mesa's llvmpipe. The drawing buffer takes about 4 times the memory. Drawing into framebuffers of your own isn't affected.
+
+In WebGL2, as in browsers, the antialiased default framebuffer is multisampled, so `blitFramebuffer` can't draw into it, and can only copy from it into a framebuffer of the same size and format, which resolves it.
+
+With Mesa's llvmpipe before 25.3, as on Debian 12 and 13 and Ubuntu 24.04, through `'opengl'` or `'opengles'`, the scissor test lets an antialiased draw cover part of the pixels just left of and below the scissor box. That's a bug in Mesa, which 25.3 fixed.
+
+Set `antialias: false` when you don't need smooth edges, as for computation on the GPU, or when you compare pixels exactly, as in snapshot tests, since antialiased edges can differ slightly from backend to backend:
+
+```javascript
+const gl = createGL(width, height, { antialias: false })
+```
+
 ### Backends
 
 headless-gl renders with [ANGLE](https://chromium.googlesource.com/angle/angle), which runs WebGL on one of several graphics APIs, its backends. The `backend` option chooses one, in `createGL`'s options or `createCanvas`'s:
@@ -341,7 +357,6 @@ It hasn't been tested with NVIDIA's driver.
 
 * **Contexts are only lost on request.** `isContextLost()` only reports a loss that `WEBGL_lose_context` or [`STACKGL_destroy_context`](#stackgl_destroy_context) caused.
 * **No 2D context.** `getContext('2d')` returns `null`. For 2D drawing, use a library such as [node-canvas](https://github.com/Automattic/node-canvas), whose canvases headless-gl can upload as textures.
-* **No antialiasing.** The `antialias` attribute is ignored. In WebGL2, you can draw into a multisampled renderbuffer and resolve it into the drawing buffer with `blitFramebuffer`. The renderbuffer's format has to match the drawing buffer's: `RGBA8`, or `RGB8` with `alpha: false`.
 * **No image export.** Canvases have no `toDataURL` or `toBlob`. Read the pixels and encode them, as [Canvases](#canvases) shows.
 * **No `<img>` or `<video>` elements.** Texture uploads take pixel data, as the [FAQ](#how-are-img-and-video-elements-implemented) describes.
 * **One thread per process.** `gl` works only in the first thread that loads it, the main thread or a worker. Another thread that loads it gets the error `Module did not self-register`, even after the first one has ended. To render in parallel, use child processes.

@@ -195,6 +195,8 @@ NAN_MODULE_INIT(Init) {
   JS_GL_METHOD("clipControlEXT", ClipControlEXT);
   JS_GL_METHOD("polygonOffsetClampEXT", PolygonOffsetClampEXT);
   JS_GL_METHOD("_isANGLEExtensionEnabled", IsANGLEExtensionEnabled);
+  JS_GL_METHOD("_enableMultisampling", EnableMultisampling);
+  JS_GL_METHOD("_setMultisampleDrawingBuffer", SetMultisampleDrawingBuffer);
 
   // WebGL 2.0 functions:
   JS_GL_METHOD("copyBufferSubData", CopyBufferSubData);

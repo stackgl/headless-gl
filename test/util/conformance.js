@@ -19,6 +19,10 @@ module.exports = function (filter) {
   return runConformance({
     tape,
     createContext: function (width, height, options) {
+      // Unless a test asks for antialiasing, it's off, as Khronos's current create3DContext makes it, so that pixel checks don't depend on it. The 1.0.3 tests' own create3DContext leaves WebGL's default, which is on.
+      if (!options || !Object.keys(options).some(name => name.toLowerCase() === 'antialias')) {
+        options = Object.assign({}, options, { antialias: false })
+      }
       const context = createContext(width, height, options)
       context.destroy = context.getExtension('STACKGL_destroy_context').destroy
       context.resize = context.getExtension('STACKGL_resize_drawingbuffer').resize

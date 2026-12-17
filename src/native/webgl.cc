@@ -256,6 +256,69 @@ WebGLRenderingContext *WebGLRenderingContext::CONTEXT_LIST_HEAD = NULL;
     return Nan::ThrowError("Invalid GL context");                                                  \
   }
 
+// Blits the multisampled drawing buffer, which must be bound for reading, into its single-sample framebuffer. The draw framebuffer stays bound, and the scissor test, which blits obey, stays as it was.
+void WebGLRenderingContext::resolveDrawingBuffer() {
+  GLint drawFramebuffer = 0;
+  glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &drawFramebuffer);
+  GLboolean scissorTest = glIsEnabled(GL_SCISSOR_TEST);
+  if (scissorTest) {
+    glDisable(GL_SCISSOR_TEST);
+  }
+  glBindFramebuffer(GL_DRAW_FRAMEBUFFER, resolveFramebuffer);
+  // WebGL1's OpenGL ES 2 context has only ANGLE_framebuffer_blit's blit.
+  if (isWebGL2) {
+    glBlitFramebuffer(0, 0, drawingBufferWidth, drawingBufferHeight, 0, 0, drawingBufferWidth,
+                      drawingBufferHeight, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+  } else {
+    glBlitFramebufferANGLE(0, 0, drawingBufferWidth, drawingBufferHeight, 0, 0,
+                           drawingBufferWidth, drawingBufferHeight, GL_COLOR_BUFFER_BIT,
+                           GL_NEAREST);
+  }
+  glBindFramebuffer(GL_DRAW_FRAMEBUFFER, drawFramebuffer);
+  if (scissorTest) {
+    glEnable(GL_SCISSOR_TEST);
+  }
+}
+
+// WebGL reads a multisampled default framebuffer as if it weren't, where OpenGL ES can't read a multisampled framebuffer at all. So while one of these exists in readPixels or a texture copy, a multisampled drawing buffer bound for reading is resolved, and its single-sample framebuffer is read instead.
+// A read buffer of NONE is left as it is, so that the read sets INVALID_OPERATION, as in browsers.
+class DrawingBufferReadScope {
+public:
+  explicit DrawingBufferReadScope(WebGLRenderingContext *inst) : inst(inst) {
+    if (!inst->multisampleFramebuffer) {
+      return;
+    }
+    GLint readFramebuffer = 0;
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &readFramebuffer);
+    if (static_cast<GLuint>(readFramebuffer) != inst->multisampleFramebuffer) {
+      return;
+    }
+    if (inst->isWebGL2) {
+      GLint readBuffer = GL_NONE;
+      glGetIntegerv(GL_READ_BUFFER, &readBuffer);
+      if (readBuffer == GL_NONE) {
+        return;
+      }
+    }
+    inst->resolveDrawingBuffer();
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, inst->resolveFramebuffer);
+    active = true;
+  }
+
+  ~DrawingBufferReadScope() {
+    if (active) {
+      glBindFramebuffer(GL_READ_FRAMEBUFFER, inst->multisampleFramebuffer);
+    }
+  }
+
+  DrawingBufferReadScope(const DrawingBufferReadScope &) = delete;
+  DrawingBufferReadScope &operator=(const DrawingBufferReadScope &) = delete;
+
+private:
+  WebGLRenderingContext *inst;
+  bool active = false;
+};
+
 bool ContextSupportsExtensions(WebGLRenderingContext *inst,
                                const std::vector<std::string> &extensions) {
   for (const std::string &extension : extensions) {
@@ -1976,6 +2039,7 @@ GL_METHOD(ColorMask) {
 
 GL_METHOD(CopyTexImage2D) {
   GL_BOILERPLATE;
+  DrawingBufferReadScope drawingBufferRead(inst);
 
   GLenum target = Nan::To<int32_t>(info[0]).ToChecked();
   GLint level = Nan::To<int32_t>(info[1]).ToChecked();
@@ -1991,6 +2055,7 @@ GL_METHOD(CopyTexImage2D) {
 
 GL_METHOD(CopyTexSubImage2D) {
   GL_BOILERPLATE;
+  DrawingBufferReadScope drawingBufferRead(inst);
 
   GLenum target = Nan::To<int32_t>(info[0]).ToChecked();
   GLint level = Nan::To<int32_t>(info[1]).ToChecked();
@@ -2326,6 +2391,7 @@ GL_METHOD(RenderbufferStorage) {
 
 GL_METHOD(ReadPixels) {
   GL_BOILERPLATE;
+  DrawingBufferReadScope drawingBufferRead(inst);
 
   GLint x = Nan::To<int32_t>(info[0]).ToChecked();
   GLint y = Nan::To<int32_t>(info[1]).ToChecked();
@@ -3180,6 +3246,37 @@ GL_METHOD(IsANGLEExtensionEnabled) {
   info.GetReturnValue().Set(Nan::New<v8::Boolean>(inst->enabledExtensions.count(*name) != 0));
 }
 
+// Prepares the context for a multisampled drawing buffer, and returns the number of samples it should have: 4, or fewer when that's all the context allows, or 0 when it can't multisample.
+// WebGL1's OpenGL ES 2 context needs ANGLE's multisampled renderbuffers, blits, and RGBA8 renderbuffers, which it requests. WebGL1 doesn't have them, so getSupportedExtensions doesn't list them, and the JavaScript checks what they'd let through, as browsers do.
+GL_METHOD(EnableMultisampling) {
+  GL_BOILERPLATE;
+  if (!inst->isWebGL2) {
+    for (const char *extension :
+         {"GL_ANGLE_framebuffer_multisample", "GL_ANGLE_framebuffer_blit", "GL_OES_rgb8_rgba8"}) {
+      if (inst->enabledExtensions.count(extension)) {
+        continue;
+      }
+      if (!inst->requestableExtensions.count(extension)) {
+        info.GetReturnValue().Set(0);
+        return;
+      }
+      glRequestExtensionANGLE(extension);
+    }
+  }
+  GLint maxSamples = 0;
+  glGetIntegerv(GL_MAX_SAMPLES_ANGLE, &maxSamples);
+  info.GetReturnValue().Set(std::min(maxSamples, 4));
+}
+
+// Records the drawing buffer's multisampled framebuffer, which is 0 without antialiasing, the single-sample framebuffer it's resolved into, and their size, for DrawingBufferReadScope.
+GL_METHOD(SetMultisampleDrawingBuffer) {
+  GL_BOILERPLATE;
+  inst->multisampleFramebuffer = Nan::To<uint32_t>(info[0]).ToChecked();
+  inst->resolveFramebuffer = Nan::To<uint32_t>(info[1]).ToChecked();
+  inst->drawingBufferWidth = Nan::To<int32_t>(info[2]).ToChecked();
+  inst->drawingBufferHeight = Nan::To<int32_t>(info[3]).ToChecked();
+}
+
 GL_METHOD(IsVertexArrayOES) {
   GL_BOILERPLATE;
 
@@ -3313,7 +3410,16 @@ GL_METHOD(RenderbufferStorageMultisample) {
   GLenum internalformat = Nan::To<int32_t>(info[2]).ToChecked();
   GLsizei width = Nan::To<int32_t>(info[3]).ToChecked();
   GLsizei height = Nan::To<int32_t>(info[4]).ToChecked();
-  glRenderbufferStorageMultisample(target, samples, internalformat, width, height);
+  // As in RenderbufferStorage, the drawing buffer's depth without stencil is the preferred depth.
+  if (internalformat == GL_DEPTH_COMPONENT32_OES) {
+    internalformat = inst->preferredDepth;
+  }
+  // Only the drawing buffer is multisampled in WebGL1, whose OpenGL ES 2 context has ANGLE_framebuffer_multisample's function instead.
+  if (inst->isWebGL2) {
+    glRenderbufferStorageMultisample(target, samples, internalformat, width, height);
+  } else {
+    glRenderbufferStorageMultisampleANGLE(target, samples, internalformat, width, height);
+  }
 }
 
 GL_METHOD(TexStorage2D) {
@@ -3393,6 +3499,7 @@ GL_METHOD(TexSubImage3D) {
 
 GL_METHOD(CopyTexSubImage3D) {
   GL_BOILERPLATE;
+  DrawingBufferReadScope drawingBufferRead(inst);
   GLenum target = Nan::To<int32_t>(info[0]).ToChecked();
   GLint level = Nan::To<int32_t>(info[1]).ToChecked();
   GLint xoffset = Nan::To<int32_t>(info[2]).ToChecked();

@@ -118,7 +118,7 @@ function createContextFor (canvas, attributes, contextType, wrapper, extensions)
     flag(attributes, 'alpha', true),
     flag(attributes, 'depth', true),
     flag(attributes, 'stencil', false),
-    false, // flag(attributes, 'antialias', true),
+    flag(attributes, 'antialias', true),
     flag(attributes, 'premultipliedAlpha', true),
     flag(attributes, 'preserveDrawingBuffer', false),
     enumOption(attributes, 'powerPreference', POWER_PREFERENCES),

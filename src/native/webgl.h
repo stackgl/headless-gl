@@ -122,6 +122,13 @@ struct WebGLRenderingContext : public node::ObjectWrap {
   // Preferred depth format
   GLenum preferredDepth;
 
+  // With antialiasing, the drawing buffer's multisampled framebuffer, which the default framebuffer is drawn into, and the single-sample framebuffer that reading it resolves it into, with their size. Both are 0 without antialiasing.
+  GLuint multisampleFramebuffer = 0;
+  GLuint resolveFramebuffer = 0;
+  GLsizei drawingBufferWidth = 0;
+  GLsizei drawingBufferHeight = 0;
+  void resolveDrawingBuffer();
+
   // Destructors
   void dispose();
 
@@ -297,6 +304,8 @@ struct WebGLRenderingContext : public node::ObjectWrap {
   static NAN_METHOD(ClipControlEXT);
   static NAN_METHOD(PolygonOffsetClampEXT);
   static NAN_METHOD(IsANGLEExtensionEnabled);
+  static NAN_METHOD(EnableMultisampling);
+  static NAN_METHOD(SetMultisampleDrawingBuffer);
   static NAN_METHOD(CreateVertexArrayOES);
   static NAN_METHOD(DeleteVertexArrayOES);
   static NAN_METHOD(IsVertexArrayOES);

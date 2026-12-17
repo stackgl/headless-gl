@@ -180,10 +180,18 @@ const INTERNALFORMAT_NAMES = [
   'RGB', 'RGBA', 'DEPTH_STENCIL', 'DEPTH_COMPONENT16', 'DEPTH_COMPONENT24', 'DEPTH_COMPONENT32F', 'DEPTH24_STENCIL8', 'DEPTH32F_STENCIL8', 'STENCIL_INDEX8'
 ]
 
-// Renderbuffer formats that ANGLE takes in a WebGL1 context, because of extensions it enables for its own use, but that WebGL1 doesn't have, so Chrome rejects them with INVALID_ENUM. WebGL1's DEPTH_STENCIL is DEPTH24_STENCIL8 inside ANGLE, but only DEPTH_STENCIL names it.
+// Renderbuffer formats that ANGLE takes in a WebGL1 context, because of extensions it enables for its own use, but that WebGL1 doesn't have, so Chrome rejects them with INVALID_ENUM. WebGL1's DEPTH_STENCIL is DEPTH24_STENCIL8 inside ANGLE, but only DEPTH_STENCIL names it. An antialiased context's drawing buffer also needs OES_rgb8_rgba8.
 const WEBGL1_UNAVAILABLE_RENDERBUFFER_FORMATS = new Set([
   0x88F0, // DEPTH24_STENCIL8
-  0x81A6 // DEPTH_COMPONENT24
+  0x81A6, // DEPTH_COMPONENT24
+  0x8058, // RGBA8
+  0x8051 // RGB8
+])
+
+// getParameter names that WebGL1 doesn't have, but that ANGLE answers in an antialiased context, whose drawing buffer needs ANGLE_framebuffer_multisample and ANGLE_framebuffer_blit.
+const WEBGL1_UNAVAILABLE_PARAMETERS = new Set([
+  0x8D57, // MAX_SAMPLES
+  0x8CAA // READ_FRAMEBUFFER_BINDING
 ])
 
 // DEPTH_COMPONENT32_OES isn't a WebGL format in either version, so Chrome rejects it with INVALID_ENUM. The native code takes it as its preferred depth, for the drawing buffer.
@@ -615,6 +623,15 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     return null
   }
 
+  // FRAMEBUFFER is WebGL1's only framebuffer target. ANGLE also takes READ_FRAMEBUFFER and DRAW_FRAMEBUFFER in an antialiased context, whose drawing buffer needs ANGLE_framebuffer_blit, so WebGL1 sets INVALID_ENUM for them here, as browsers do.
+  _checkWebGL1FramebufferTarget (target) {
+    if (!this._isWebGL2() && target !== this.FRAMEBUFFER) {
+      this.setError(this.INVALID_ENUM)
+      return false
+    }
+    return true
+  }
+
   _getActiveFramebuffer (target) {
     if (target === this.READ_FRAMEBUFFER) {
       return this._activeFramebuffers.read
@@ -773,7 +790,7 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
       drawingBuffer._color,
       0)
 
-    // Update depth-stencil attachments if needed
+    // Depth and stencil, as the context attributes ask for them. 0x81A7 stands for the native code's preferred depth.
     let storage = 0
     let attachment = 0
     if (contextAttributes.depth && contextAttributes.stencil) {
@@ -787,7 +804,38 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
       attachment = this.STENCIL_ATTACHMENT
     }
 
-    if (storage) {
+    // With antialiasing, the default framebuffer is drawn into multisampled renderbuffers instead: RGBA8 or RGB8 for color, as the color texture is, and depth and stencil as above, where WebGL1's DEPTH_STENCIL is DEPTH24_STENCIL8. If they don't make a complete framebuffer, the context draws without antialiasing, as getContextAttributes then says, and any errors they set are dropped.
+    if (drawingBuffer._samples) {
+      this._saveError()
+      super.bindFramebuffer(this.FRAMEBUFFER, drawingBuffer._multisampleFramebuffer)
+      super.bindRenderbuffer(this.RENDERBUFFER, drawingBuffer._multisampleColor)
+      super.renderbufferStorageMultisample(this.RENDERBUFFER, drawingBuffer._samples, contextAttributes.alpha ? 0x8058 : 0x8051, width, height)
+      super.framebufferRenderbuffer(this.FRAMEBUFFER, this.COLOR_ATTACHMENT0, this.RENDERBUFFER, drawingBuffer._multisampleColor)
+      if (storage) {
+        super.bindRenderbuffer(this.RENDERBUFFER, drawingBuffer._multisampleDepthStencil)
+        super.renderbufferStorageMultisample(this.RENDERBUFFER, drawingBuffer._samples, storage === this.DEPTH_STENCIL ? 0x88F0 : storage, width, height)
+        super.framebufferRenderbuffer(this.FRAMEBUFFER, attachment, this.RENDERBUFFER, drawingBuffer._multisampleDepthStencil)
+      }
+      if (super.checkFramebufferStatus(this.FRAMEBUFFER) !== this.FRAMEBUFFER_COMPLETE) {
+        super.deleteFramebuffer(drawingBuffer._multisampleFramebuffer)
+        super.deleteRenderbuffer(drawingBuffer._multisampleColor)
+        super.deleteRenderbuffer(drawingBuffer._multisampleDepthStencil)
+        drawingBuffer._samples = 0
+        drawingBuffer._multisampleFramebuffer = drawingBuffer._multisampleColor = drawingBuffer._multisampleDepthStencil = 0
+        contextAttributes.antialias = false
+      }
+      for (let i = 0; i < 16; ++i) {
+        if (this.getError() === this.NO_ERROR) {
+          break
+        }
+      }
+      this._restoreError(this.NO_ERROR)
+      super.bindFramebuffer(this.FRAMEBUFFER, drawingBuffer._framebuffer)
+    }
+    super._setMultisampleDrawingBuffer(drawingBuffer._multisampleFramebuffer, drawingBuffer._framebuffer, width, height)
+
+    // Without antialiasing, depth and stencil are on the color texture's framebuffer.
+    if (storage && !drawingBuffer._samples) {
       super.bindRenderbuffer(
         this.RENDERBUFFER,
         drawingBuffer._depthStencil)
@@ -850,7 +898,7 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     const prevPackBuffer = isWebGL2 ? super.getParameter(this.PIXEL_PACK_BUFFER_BINDING) : 0
 
     this._saveError()
-    super.bindFramebuffer(readTarget, this._drawingBuffer._framebuffer)
+    super.bindFramebuffer(readTarget, this._drawingBuffer._defaultFramebuffer)
     const prevReadBuffer = isWebGL2 ? super.getParameter(this.READ_BUFFER) : 0
     if (isWebGL2) {
       super.readBuffer(this.BACK)
@@ -1073,12 +1121,16 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     if (!checkObject(framebuffer)) {
       throw new TypeError('bindFramebuffer(GLenum, WebGLFramebuffer)')
     }
+    target |= 0
+    if (!this._checkWebGL1FramebufferTarget(target)) {
+      return
+    }
     let error = 0
     if (!framebuffer) {
       this._saveError()
       super.bindFramebuffer(
         target,
-        this._drawingBuffer._framebuffer)
+        this._drawingBuffer._defaultFramebuffer)
       error = super.getError()
       this._restoreError(error)
     } else if (framebuffer._pendingDelete) {
@@ -1726,6 +1778,10 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
   }
 
   checkFramebufferStatus (target) {
+    target |= 0
+    if (!this._checkWebGL1FramebufferTarget(target)) {
+      return 0
+    }
     return super.checkFramebufferStatus(target)
   }
 
@@ -2260,6 +2316,10 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
       throw new TypeError('framebufferRenderbuffer(GLenum, GLenum, GLenum, WebGLRenderbuffer)')
     }
 
+    if (!this._checkWebGL1FramebufferTarget(target)) {
+      return
+    }
+
     if (!this._checkColorAttachment(attachment)) {
       return
     }
@@ -2295,6 +2355,10 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     level |= 0
     if (!checkObject(texture)) {
       throw new TypeError('framebufferTexture2D(GLenum, GLenum, GLenum, WebGLTexture, GLint)')
+    }
+
+    if (!this._checkWebGL1FramebufferTarget(target)) {
+      return
     }
 
     if (!this._checkColorAttachment(attachment)) {
@@ -2537,7 +2601,7 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
 
   getParameter (pname) {
     pname |= 0
-    if (OMITTED_PARAMETERS.has(pname)) {
+    if (OMITTED_PARAMETERS.has(pname) || (!this._isWebGL2() && WEBGL1_UNAVAILABLE_PARAMETERS.has(pname))) {
       this.setError(this.INVALID_ENUM)
       return null
     }
@@ -2698,6 +2762,10 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     target |= 0
     attachment |= 0
     pname |= 0
+
+    if (!this._checkWebGL1FramebufferTarget(target)) {
+      return null
+    }
 
     if (!this._checkColorAttachment(attachment)) {
       return null
@@ -4617,6 +4685,20 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
       super.createFramebuffer(),
       super.createTexture(),
       super.createRenderbuffer())
+
+    // With antialiasing, the drawing buffer is multisampled, with 4 samples, or fewer when that's all the context allows. A context that can't multisample draws without antialiasing, as getContextAttributes then says.
+    if (this._contextAttributes.antialias) {
+      const samples = super._enableMultisampling()
+      if (samples > 0) {
+        const drawingBuffer = this._drawingBuffer
+        drawingBuffer._samples = samples
+        drawingBuffer._multisampleFramebuffer = super.createFramebuffer()
+        drawingBuffer._multisampleColor = super.createRenderbuffer()
+        drawingBuffer._multisampleDepthStencil = super.createRenderbuffer()
+      } else {
+        this._contextAttributes.antialias = false
+      }
+    }
 
     this._resizeDrawingBuffer(width, height)
   }

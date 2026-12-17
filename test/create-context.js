@@ -104,11 +104,13 @@ tape('create context: changing what getContextAttributes returns changes nothing
 })
 
 tape('create context: getContextAttributes reports the standard attributes', function (t) {
+  const gl = createContext(1, 1)
+  // antialias is true, as in browsers, where the context can multisample, as every backend tested can.
   const defaults = {
     alpha: true,
     depth: true,
     stencil: false,
-    antialias: false,
+    antialias: gl.getParameter(gl.SAMPLES) > 0,
     premultipliedAlpha: true,
     preserveDrawingBuffer: false,
     powerPreference: 'default',
@@ -116,7 +118,6 @@ tape('create context: getContextAttributes reports the standard attributes', fun
     desynchronized: false,
     xrCompatible: false
   }
-  const gl = createContext(1, 1)
   t.deepEqual(gl.getContextAttributes(), defaults, 'with their defaults')
   gl.getExtension('STACKGL_destroy_context').destroy()
 
@@ -132,6 +133,10 @@ tape('create context: getContextAttributes reports the standard attributes', fun
     other.getExtension('STACKGL_destroy_context').destroy()
   }
   t.throws(() => createContext(1, 1, { powerPreference: 'fast' }), TypeError, 'createContext throws a TypeError for a powerPreference that isn\'t one of its values')
+
+  const aliased = createContext(1, 1, { antialias: false })
+  t.equal(aliased.getContextAttributes().antialias, false, 'antialias is false as asked for')
+  aliased.getExtension('STACKGL_destroy_context').destroy()
 
   for (const premultipliedAlpha of [true, false]) {
     const opaque = createContext(1, 1, { alpha: false, premultipliedAlpha })
