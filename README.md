@@ -260,21 +260,21 @@ To create a WebGL2 context, set the `contextType` property to `'webgl2'` in the 
 const gl = createGL(width, height, {}, { contextType: 'webgl2' })
 ```
 
-Every WebGL2 method is implemented, and Khronos's [WebGL 2 conformance tests](https://registry.khronos.org/webgl/sdk/tests/webgl-conformance-tests.html) run in CI, but not all of them pass yet. The files in [`test/webgl2-conformance/expectations`](test/webgl2-conformance/expectations) list the ones that don't, for each backend that CI runs them on.
-
 Unlike in browsers, query results, including those of `EXT_disjoint_timer_query` in WebGL1, and sync objects are ready as soon as the GPU finishes, which can be before control returns to the event loop, and `clientWaitSync` can wait for up to `MAX_CLIENT_WAIT_TIMEOUT_WEBGL` nanoseconds, which is `Number.MAX_SAFE_INTEGER`. Code that waits the way browsers require, by checking again in a later callback, works the same.
 
 The GPU only starts on commands once they've been submitted, and nothing submits them while Node is idle, as compositing the page does in a browser, so a single check after a delay can still find a result pending. Checking a pending query or fence submits them, as in Chrome, so checking again in a later callback gets the result. Calling `gl.flush()` after `endQuery()` or `fenceSync()` gets it a callback sooner, in browsers too. After `gl.finish()`, every result is ready, though browsers only give it in a later callback.
 
 ### Antialiasing
 
-As in browsers, the `antialias` context attribute is on by default: the drawing buffer is multisampled, with 4 samples, so the edges of triangles, lines, and points are smooth. Reading it, with `readPixels`, a texture copy, or by uploading `gl.canvas` as a texture, gives the resolved pixels. Where a backend can't multisample, the context draws without antialiasing, and `getContextAttributes()` reports `antialias: false`. Before version 10, headless-gl ignored `antialias` and never antialiased.
+As in browsers, the `antialias` context attribute is on by default: the drawing buffer is multisampled, with up to 4 samples, so the edges of triangles, lines, and points are smooth. Reading it, with `readPixels`, a texture copy, or by uploading `gl.canvas` as a texture, gives the resolved pixels. Where a backend can't multisample, the context draws without antialiasing, and `getContextAttributes()` reports `antialias: false`. Before version 10, headless-gl ignored `antialias` and never antialiased.
 
-Antialiasing costs time and memory. In our measurements, a frame of overlapping triangles drawn into a 1024x1024 canvas took about 1.2 to 1.4 times as long on a GPU, and 4 to 6 times as long on the CPU, with SwiftShader or Mesa's llvmpipe. The drawing buffer takes about 4 times the memory. Drawing into framebuffers of your own isn't affected.
+Antialiasing costs time and memory. In our measurements, a frame of overlapping triangles drawn into a 1024×1024 canvas took about 1.2 to 1.4 times as long on a GPU, and 4 to 6 times as long on the CPU, with SwiftShader or Mesa's llvmpipe. The drawing buffer takes about 4 to 5 times the memory. Drawing into framebuffers of your own isn't affected.
 
-In WebGL2, as in browsers, the antialiased default framebuffer is multisampled, so `blitFramebuffer` can't draw into it, and can only copy from it into a framebuffer of the same size and format, which resolves it. So code that antialiases by drawing into a multisampled renderbuffer of its own and blitting it into the drawing buffer, as the README of 10.0.0-rc.1 and rc.2 suggested, now gets `INVALID_OPERATION` from the blit, and the canvas stays as it was. It can draw into the drawing buffer instead, or set `antialias: false` to keep its own resolve.
+In WebGL2, as in browsers, the antialiased default framebuffer is multisampled, so `blitFramebuffer` can't draw into it, and can only copy from it into a framebuffer of the same size and format, which resolves it. So code that antialiases by drawing into a multisampled renderbuffer of its own and blitting it into the drawing buffer gets `INVALID_OPERATION` from the blit, and the canvas stays as it was. It can draw into the drawing buffer instead, or set `antialias: false` to keep its own resolve.
 
 With Mesa's llvmpipe before 25.3, as on Debian 12 and 13 and Ubuntu 24.04, through `'opengl'` or `'opengles'`, the scissor test lets an antialiased draw cover part of the pixels just left of and below the scissor box. That's a bug in Mesa, which 25.3 fixed.
+
+With `'d3d11'`, reading the antialiased drawing buffer while an occlusion query is active makes the query report that samples passed, since the ANGLE that headless-gl uses resolves the drawing buffer with a draw of its own, which the query counts. Reading it after `endQuery()` avoids that.
 
 Set `antialias: false` when you don't need smooth edges, as for computation on the GPU, or when you compare pixels exactly, as in snapshot tests, since antialiased edges can differ slightly from backend to backend:
 
@@ -340,7 +340,7 @@ Builds for macOS and Windows don't include SwiftShader, but copying its files ne
 * RHEL, Fedora and Amazon Linux: `dnf install -y mesa-libEGL mesa-dri-drivers`
 * Alpine: `apk add mesa-egl mesa-dri-gallium`
 
-It's in beta, so `'auto'` never chooses it. Our CI tests it on llvmpipe, on Ubuntu 24.04 and Alpine, and runs Khronos's WebGL 2 conformance tests on it. On llvmpipe, it passed our tests with Mesa 22.3 to 26.3, on Debian 12 and 13, Ubuntu 22.04 to 26.04, Fedora 41 to 43, AlmaLinux 9 and 10, Amazon Linux 2023, and Alpine 3.22, 3.23, and 3.25, apart from these:
+It's in beta, so `'auto'` never chooses it. Our CI runs our tests on it with llvmpipe, on Alpine and on Ubuntu 24.04, with a newer Mesa from the kisak-mesa PPA. It runs Khronos's WebGL 2 conformance tests on it on Ubuntu 26.04, with Ubuntu's own Mesa. On llvmpipe, it passed our tests with Mesa 22.3 to 26.3, on Debian 12 and 13, Ubuntu 22.04 to 26.04, Fedora 41 to 43, AlmaLinux 9 and 10, Amazon Linux 2023, and Alpine 3.22, 3.23, and 3.25, apart from these:
 
 * It has no `WEBGL_provoking_vertex`.
 * With Mesa 22.3, as on Debian 12, it has no `EXT_texture_mirror_clamp_to_edge`, in WebGL 1 or 2. Mesa 23.2 and later, as on Ubuntu 22.04, have it.
@@ -402,7 +402,7 @@ To build from source, install [Python 3](https://www.python.org/) and [Visual St
 
 ### How can I use headless-gl with a continuous integration service?
 
-`headless-gl` should work out of the box, as it does on GitHub Actions' Linux, macOS and Windows runners. On Linux without an X server, it renders with SwiftShader. To test on Linux's OpenGL backend instead, run under Xvfb with Mesa, as described [below](#how-can-headless-gl-be-used-on-a-headless-linux-machine). For an example, see the [`ci` workflow](https://github.com/stackgl/headless-gl/blob/master/.github/workflows/ci.yml), which runs this repository's tests on GitHub Actions: with OpenGL under Xvfb and with SwiftShader on Linux, with Metal and OpenGL on macOS, and with Direct3D 11 on Windows.
+`headless-gl` should work out of the box, as it does on GitHub Actions' Linux, macOS and Windows runners. On Linux without an X server, it renders with SwiftShader. To test on Linux's OpenGL backend instead, run under Xvfb with Mesa, as described [below](#how-can-headless-gl-be-used-on-a-headless-linux-machine). For an example, see the [`ci` workflow](https://github.com/stackgl/headless-gl/blob/master/.github/workflows/ci.yml), which runs this repository's tests on GitHub Actions: with OpenGL under Xvfb, OpenGL ES, and SwiftShader on Linux, with Metal and OpenGL on macOS, and with Direct3D 11 on Windows.
 
 ### How can `headless-gl` be used on a headless Linux machine?
 
