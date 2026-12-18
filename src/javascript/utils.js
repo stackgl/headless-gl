@@ -292,9 +292,77 @@ const IMAGE_TYPES = new Map([
 // WebGL2 takes images into integer formats only as UNSIGNED_BYTE, for R8UI, RG8UI, RGB8UI, and RGBA8UI.
 const INTEGER_IMAGE_FORMATS = new Set([RED_INTEGER, RG_INTEGER, RGB_INTEGER, RGBA_INTEGER])
 
-// Converts an image's RGBA pixels, with alpha that isn't premultiplied, to the format and type of a texture upload, as browsers do. The pixels have 8 bits per channel, or are floats from 0 to 1, as float ImageData holds them.
+// value * 255 / alpha at [alpha << 8 | value], for every alpha from 1 to 255 and 8-bit value, rounded and clamped as a Uint8ClampedArray stores it. It's made the first time it's needed.
+let unpremultiplyTable = null
+
+// Whether every pixel's alpha is 255, for RGBA pixels with 8 bits per channel taken as 32-bit words, from the AND of all of them: without a branch for each, and four at a time, that takes a quarter of the time a check of each word does.
+function allOpaque (words) {
+  let a = -1
+  let b = -1
+  let c = -1
+  let d = -1
+  const end = words.length & ~3
+  for (let i = 0; i < end; i += 4) {
+    a &= words[i]
+    b &= words[i + 1]
+    c &= words[i + 2]
+    d &= words[i + 3]
+  }
+  for (let i = end; i < words.length; i++) {
+    a &= words[i]
+  }
+  return (a & b & c & d) >>> 24 === 255
+}
+
+// Divides the colors of premultiplied RGBA pixels with 8 bits per channel by alpha, in place, rounded to the nearest, with ties to even, and at most 255, as a Uint8ClampedArray stores them. Pixels with alpha 0 become 0.
+// It takes each pixel as a 32-bit word, which is faster than a byte at a time, with alpha in the top byte, since x64 and arm64, the only CPUs headless-gl's ANGLE is built for, are little-endian.
+function unpremultiply (pixels) {
+  const words = new Uint32Array(pixels.buffer, pixels.byteOffset, pixels.length >> 2)
+  if (allOpaque(words)) {
+    return
+  }
+  if (!unpremultiplyTable) {
+    unpremultiplyTable = new Uint8ClampedArray(256 * 256)
+    for (let alpha = 1; alpha < 256; alpha++) {
+      for (let value = 0; value < 256; value++) {
+        unpremultiplyTable[alpha << 8 | value] = value * 255 / alpha
+      }
+    }
+  }
+  const table = unpremultiplyTable
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i]
+    if (word < 0xff000000) {
+      const row = (word >>> 16) & 0xff00
+      words[i] = table[row | (word & 0xff)] | (table[row | ((word >>> 8) & 0xff)] << 8) | (table[row | ((word >>> 16) & 0xff)] << 16) | (word & 0xff000000)
+    }
+  }
+}
+
+// Lowers the colors of premultiplied RGBA pixels with 8 bits per channel to alpha where they're above it, in place, which is what dividing them by alpha and multiplying them back gives. It takes pixels as words as unpremultiply does.
+function clampToAlpha (pixels) {
+  const words = new Uint32Array(pixels.buffer, pixels.byteOffset, pixels.length >> 2)
+  if (allOpaque(words)) {
+    return
+  }
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i]
+    if (word < 0xff000000) {
+      const alpha = word >>> 24
+      const red = word & 0xff
+      const green = (word >>> 8) & 0xff
+      const blue = (word >>> 16) & 0xff
+      if (red > alpha || green > alpha || blue > alpha) {
+        words[i] = Math.min(red, alpha) | (Math.min(green, alpha) << 8) | (Math.min(blue, alpha) << 16) | (word & 0xff000000)
+      }
+    }
+  }
+}
+
+// Converts an image's RGBA pixels to the format and type of a texture upload, as browsers do. The pixels have 8 bits per channel, or are floats from 0 to 1, as float ImageData holds them.
+// Their alpha isn't premultiplied, and the top row comes first, unless premultiplied and bottomUp say otherwise, as for a drawing buffer that GL has read. Premultiplied pixels are changed in place.
 // It converts them from colorSpace to uploadColorSpace, as the WebGL spec says to first, then premultiplies alpha and flips the rows if asked, and packs the pixels tightly. With clamp, they're converted to 8 bits per channel for every type, as Chrome converts canvases, so FLOAT and HALF_FLOAT only get colors from 0 to 1. Returns null for a format or type that images can't be uploaded as.
-function convertImagePixels (pixels, width, height, format, type, { premultiplyAlpha = false, flipY = false, colorSpace = 'srgb', uploadColorSpace = colorSpace, clamp = false } = {}) {
+function convertImagePixels (pixels, width, height, format, type, { premultiplyAlpha = false, flipY = false, bottomUp = false, premultiplied = false, colorSpace = 'srgb', uploadColorSpace = colorSpace, clamp = false } = {}) {
   const formatInfo = IMAGE_FORMATS.get(format)
   const typeInfo = IMAGE_TYPES.get(type)
   if (!formatInfo || !typeInfo || (INTEGER_IMAGE_FORMATS.has(format) && type !== gl.UNSIGNED_BYTE)) {
@@ -306,6 +374,20 @@ function convertImagePixels (pixels, width, height, format, type, { premultiplyA
   // Pixels in a plain array are taken as a Uint8Array takes them, wrapping values outside 0 to 255, and truncating fractions.
   if (Array.isArray(pixels)) {
     pixels = Uint8Array.from(pixels)
+  }
+
+  // Rows that come from the bottom are in the order a flipped upload wants.
+  if (bottomUp) {
+    flipY = !flipY
+  }
+  // Dividing 8-bit premultiplied colors by alpha and multiplying them back gives each color that isn't above alpha as it was, so when an upload premultiplies them again, without converting their color space, into a type packed from 8-bit channels rather than floats, they're only clamped to alpha.
+  if (premultiplied) {
+    if (premultiplyAlpha && !float && colorSpace === uploadColorSpace) {
+      clampToAlpha(pixels)
+      premultiplyAlpha = false
+    } else {
+      unpremultiply(pixels)
+    }
   }
 
   // Converting to floats keeps the colors the target can't show until alpha is premultiplied, as Chrome does, and for the extended types.

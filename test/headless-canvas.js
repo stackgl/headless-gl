@@ -285,6 +285,44 @@ tape('canvas: an uploaded canvas\'s colors aren\'t premultiplied by alpha, as in
   t.end()
 })
 
+tape('canvas: an uploaded canvas\'s pixels are each divided by their own alpha, wherever they are', function (t) {
+  // An opaque canvas with one pixel that isn't, in its bottom row, the first that GL reads, or at the end of its top row, the last. Uploads look for alpha below 255 four pixels at a time, and these 15 pixels leave 3 over.
+  const width = 5
+  const height = 3
+  const gl = createContext(1, 1)
+  const texture = gl.createTexture()
+  gl.bindTexture(gl.TEXTURE_2D, texture)
+  for (const [x, y] of [[1, 0], [4, 2]]) {
+    const source = createContext(width, height)
+    source.clearColor(0, 0, 1, 1)
+    source.clear(source.COLOR_BUFFER_BIT)
+    source.enable(source.SCISSOR_TEST)
+    source.scissor(x, y, 1, 1)
+    source.clearColor(60 / 255, 100 / 255, 0, 128 / 255)
+    source.clear(source.COLOR_BUFFER_BIT)
+    for (const flipY of [false, true]) {
+      for (const premultiply of [false, true]) {
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, flipY)
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, premultiply)
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source.canvas)
+        // The texture's first row is the canvas's top row, or its bottom row when it's flipped.
+        const row = flipY ? y : height - 1 - y
+        const expected = []
+        for (let i = 0; i < width * height; i++) {
+          expected.push(...(i !== row * width + x ? [0, 0, 255, 255] : premultiply ? [60, 100, 0, 128] : [120, 199, 0, 128]))
+        }
+        t.deepEqual(readTexture(gl, texture, width, height), expected, `pixel (${x}, ${y}) ${premultiply ? 'is premultiplied again' : 'is divided by alpha'}${flipY ? ', flipped' : ''}`)
+      }
+    }
+    destroy(source)
+  }
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false)
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false)
+  t.equal(gl.getError(), gl.NO_ERROR, 'no GL errors')
+  destroy(gl)
+  t.end()
+})
+
 tape('canvas: a context can upload its own canvas', function (t) {
   const gl = createContext(1, 1)
   gl.clearColor(1, 0, 0, 1)

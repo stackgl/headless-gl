@@ -397,13 +397,17 @@ function imageData (pixels) {
     return null
   }
   let image = null
+  // A WebGL canvas's drawing buffer comes as GL reads it, so it can say it's bottomUp and premultiplied, which other images' own properties of those names mustn't.
+  let drawingBuffer = false
   if (typeof pixels[canvasImage] === 'function') {
     image = pixels[canvasImage]()
+    drawingBuffer = true
   } else if (typeof pixels.getContext === 'function' && !hasPixelData(pixels) && pixels.getContext('2d') === null) {
     for (const contextId of ['webgl2', 'webgl']) {
       const ctx = unwrapContext(pixels.getContext(contextId))
       if (ctx) {
         image = ctx._destroyed || ctx._checkReset() ? transparentImage(pixels.width, pixels.height) : ctx._drawingBufferImage()
+        drawingBuffer = true
         break
       }
     }
@@ -415,7 +419,8 @@ function imageData (pixels) {
   }
   const kind = hasPixelData(pixels) ? 'pixels' : typeof pixels.getContext === 'function' || typeof pixels[canvasImage] === 'function' ? 'canvas' : 'image'
   const { width, height, data, colorSpace, pixelFormat } = image
-  return { width, height, data, colorSpace, pixelFormat, kind }
+  const { bottomUp = false, premultiplied = false } = drawingBuffer ? image : {}
+  return { width, height, data, colorSpace, pixelFormat, bottomUp, premultiplied, kind }
 }
 
 // Converts a value to a GLuint64 as WebIDL does, the way `| 0` converts to a GLint: NaN and the infinities become 0, and other numbers are truncated and wrapped modulo 2^64.
@@ -872,7 +877,7 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     return wrapperColorSpaces.get(this._wrapper) || DEFAULT_COLOR_SPACES
   }
 
-  // Reads the drawing buffer as a canvas holds it for texture uploads: RGBA with 8 bits per channel, the top row first and alpha not premultiplied, as in ImageData, in drawingBufferColorSpace.
+  // Reads the drawing buffer for texture uploads: RGBA with 8 bits per channel, in drawingBufferColorSpace, as GL reads it, with the bottom row first, and alpha premultiplied if the context's is. convertImagePixels turns it into what the upload asks for, so that it isn't flipped or divided by alpha only to be flipped or multiplied back.
   // Whatever framebuffer, read buffer, pixel pack buffer and pack parameters are set stay set, and so do GL errors.
   _drawingBufferImage () {
     const width = this.drawingBufferWidth
@@ -915,24 +920,9 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
       this._restoreError(this.NO_ERROR)
     }
 
-    // GL reads the bottom row first, and Uint8ClampedArray rounds and clamps the colors divided by alpha.
-    const rowLength = width * 4
-    const data = new Uint8ClampedArray(pixels.length)
-    for (let y = 0; y < height; ++y) {
-      data.set(pixels.subarray((height - 1 - y) * rowLength, (height - y) * rowLength), y * rowLength)
-    }
     // Without alpha, the drawing buffer is opaque, so there's nothing to divide, whatever premultipliedAlpha says.
-    if (this._contextAttributes.premultipliedAlpha && this._contextAttributes.alpha) {
-      for (let i = 0; i < data.length; i += 4) {
-        const alpha = data[i + 3]
-        if (alpha !== 255) {
-          for (let c = i; c < i + 3; ++c) {
-            data[c] = alpha === 0 ? 0 : data[c] * 255 / alpha
-          }
-        }
-      }
-    }
-    return { width, height, data, colorSpace: this._colorSpaces().drawingBuffer }
+    const { premultipliedAlpha, alpha } = this._contextAttributes
+    return { width, height, data: pixels, colorSpace: this._colorSpaces().drawingBuffer, bottomUp: true, premultiplied: premultipliedAlpha && alpha }
   }
 
   // Sets the errors the last _saveError took, and lastError, again. As in browsers, getError then gives each kind of error once.
@@ -3762,6 +3752,8 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     const converted = convertImagePixels(data, image.width, image.height, format | 0, type | 0, {
       premultiplyAlpha: super.getParameter(this.UNPACK_PREMULTIPLY_ALPHA_WEBGL),
       flipY: super.getParameter(this.UNPACK_FLIP_Y_WEBGL),
+      bottomUp: image.bottomUp,
+      premultiplied: image.premultiplied,
       colorSpace,
       uploadColorSpace,
       // Chrome converts canvases with 8 bits per channel, so FLOAT and HALF_FLOAT keep colors outside 0 to 1 only from ImageData and images.
