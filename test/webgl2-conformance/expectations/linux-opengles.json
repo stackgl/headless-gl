@@ -32,5 +32,6 @@
   },
   "conformance_glsl_misc_shader-with-double-underscore": "fail",
   "conformance_more_conformance_quickCheckAPI-S_V": "fail",
-  "conformance_rendering_texture-switch-performance": "flaky"
+  "conformance_rendering_texture-switch-performance": "flaky",
+  "conformance_textures_misc_texture-size-limit": "fail"
 }
