@@ -916,6 +916,7 @@ void WebGLRenderingContext::dispose() {
   unregisterContext();
 
   // A lost context's calls run with no context current, so it makes its EGL context current here to delete its objects. Its textures are its display's share group's, which would keep them until the display is terminated, and ANGLE runs the calls of a context it lost itself once that's made current again, as after a GPU reset or running out of memory. A context whose display ResetDisplay terminated has nothing left to delete.
+  // A context on a display whose device is lost can't be made current, so its textures stay until ResetDisplay terminates the display, when a context is next created on it.
   if (state == GLCONTEXT_STATE_LOST) {
     if (context == EGL_NO_CONTEXT || !eglMakeCurrent(display, surface, surface, context)) {
       objects.clear();
@@ -3427,20 +3428,33 @@ GL_METHOD(SetMultisampleDrawingBuffer) {
   inst->drawingBufferChanged = true;
 }
 
+// Whether another context, or this one, is on this context's display, and both are in its texture share group, so that CopyDrawingBuffer can copy its drawing buffer.
+static bool SharesTextures(WebGLRenderingContext *inst, WebGLRenderingContext *source) {
+  return source && source->state == GLCONTEXT_STATE_OK && inst->state == GLCONTEXT_STATE_OK &&
+         source->display == inst->display && source->textureShareGroup && inst->textureShareGroup;
+}
+
+// The source context of SharesTexturesWith and CopyDrawingBuffer, or null for anything else.
+static WebGLRenderingContext *SourceContext(v8::Local<v8::Value> value) {
+  if (!value->IsObject() || value.As<v8::Object>()->InternalFieldCount() <= 0) {
+    return nullptr;
+  }
+  return node::ObjectWrap::Unwrap<WebGLRenderingContext>(value.As<v8::Object>());
+}
+
+// Whether the context, another or this one, shares its textures with this one, as SharesTextures says, so that uploads of its canvas can copy it on the GPU.
+GL_METHOD(SharesTexturesWith) {
+  GL_BOILERPLATE;
+  info.GetReturnValue().Set(Nan::New<v8::Boolean>(SharesTextures(inst, SourceContext(info[0]))));
+}
+
 // Copies a rectangle of a context's drawing buffer, another's or this one's, into a level of one of this context's textures on the GPU, with ANGLE's CHROMIUM_copy_texture, which can flip it and multiply or divide its colors by alpha, as Chrome uploads a WebGL canvas. The drawing buffer's color texture is this context's too when both are in their display's texture share group. With antialiasing, the source resolves its drawing buffer first, as reading it does.
 // The arguments are the source context, its drawing buffer's color texture, the target, the texture, and the level, the x and y offsets in the level, the rectangle's x, y, width, and height in the color texture, whose first row is the drawing buffer's bottom row, and whether to flip the rectangle, premultiply it, and unpremultiply it.
 // It returns false without copying when the contexts can't share the texture, and otherwise true, leaving any error that the copy set for getError.
 GL_METHOD(CopyDrawingBuffer) {
   GL_BOILERPLATE;
-  if (!info[0]->IsObject() || info[0].As<v8::Object>()->InternalFieldCount() <= 0) {
-    info.GetReturnValue().Set(Nan::False());
-    return;
-  }
-  WebGLRenderingContext *source =
-      node::ObjectWrap::Unwrap<WebGLRenderingContext>(info[0].As<v8::Object>());
-  if (!source || source->state != GLCONTEXT_STATE_OK || inst->state != GLCONTEXT_STATE_OK ||
-      source->display != inst->display || !source->textureShareGroup ||
-      !inst->textureShareGroup) {
+  WebGLRenderingContext *source = SourceContext(info[0]);
+  if (!SharesTextures(inst, source)) {
     info.GetReturnValue().Set(Nan::False());
     return;
   }
@@ -3458,8 +3472,9 @@ GL_METHOD(CopyDrawingBuffer) {
   GLboolean premultiply = Nan::To<bool>(info[12]).FromMaybe(false);
   GLboolean unpremultiply = Nan::To<bool>(info[13]).FromMaybe(false);
 
+  // setActive can find that the device was lost since the JavaScript checked, as after a GPU reset on Direct3D 11 or Vulkan, and then loses the context and leaves none current, so each context's state is checked after it's made current.
   if (source->multisampleFramebuffer && source->drawingBufferChanged) {
-    if (!source->setActive()) {
+    if (!source->setActive() || source->state != GLCONTEXT_STATE_OK) {
       info.GetReturnValue().Set(Nan::False());
       return;
     }
@@ -3468,7 +3483,7 @@ GL_METHOD(CopyDrawingBuffer) {
     glBindFramebuffer(GL_READ_FRAMEBUFFER, source->multisampleFramebuffer);
     source->resolveDrawingBuffer();
     glBindFramebuffer(GL_READ_FRAMEBUFFER, readFramebuffer);
-    if (!inst->setActive()) {
+    if (!inst->setActive() || inst->state != GLCONTEXT_STATE_OK) {
       info.GetReturnValue().Set(Nan::False());
       return;
     }

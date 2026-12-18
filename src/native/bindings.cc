@@ -200,6 +200,7 @@ NAN_MODULE_INIT(Init) {
   JS_GL_METHOD("_isANGLEExtensionEnabled", IsANGLEExtensionEnabled);
   JS_GL_METHOD("_enableMultisampling", EnableMultisampling);
   JS_GL_METHOD("_setMultisampleDrawingBuffer", SetMultisampleDrawingBuffer);
+  JS_GL_METHOD("_sharesTexturesWith", SharesTexturesWith);
   JS_GL_METHOD("_copyDrawingBuffer", CopyDrawingBuffer);
 
   // WebGL 2.0 functions:

@@ -132,8 +132,12 @@ function createContextFor (canvas, attributes, contextType, wrapper, extensions)
 
   ctx._contextAttributes = contextAttributes
   ctx._canvas = canvas
-  // Whether texture uploads copy WebGL canvases on the GPU, which on a renderer that renders on the CPU is slower than reading them back. _copyCanvas explains it.
-  ctx._gpuCanvasCopies = !CPU_RENDERERS.test(nativeRenderer(ctx))
+  // Whether texture uploads copy WebGL canvases on the GPU, which on a renderer that renders on the CPU is slower than reading them back. _copyCanvas explains it. A context whose renderer can't be read reads them back.
+  try {
+    ctx._gpuCanvasCopies = !CPU_RENDERERS.test(nativeRenderer(ctx))
+  } catch (error) {
+    ctx._gpuCanvasCopies = false
+  }
 
   ctx._destroyed = false
   ctx._extensions = Object.assign({}, extensions)

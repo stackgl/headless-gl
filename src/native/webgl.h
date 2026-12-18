@@ -119,6 +119,7 @@ struct WebGLRenderingContext : public node::ObjectWrap {
 
   // Whether the context is in its display's texture share group, as every context is where ANGLE offers one, as Chrome's contexts are, so that another context on the display can copy its drawing buffer on the GPU. The textures' names are the group's, and a context's textures stay until it deletes them, as dispose does, even when the context is lost.
   bool textureShareGroup = false;
+  static NAN_METHOD(SharesTexturesWith);
   static NAN_METHOD(CopyDrawingBuffer);
 
   // Returns a copy of pixels with UNPACK_FLIP_Y_WEBGL and UNPACK_PREMULTIPLY_ALPHA_WEBGL applied, laid out as the other unpack parameters say.

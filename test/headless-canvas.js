@@ -443,6 +443,20 @@ tape('canvas: uploads take another library\'s canvas that wraps a headless-gl co
   t.deepEqual(readTexture(gl, texture, 1, 2), [255, 0, 0, 255, 0, 0, 255, 255], 'the texture has the wrapped context\'s drawing buffer')
   t.deepEqual(asked, ['2d', 'webgl2', 'webgl'], 'which is only asked for once its 2D context is null, so asking can\'t create a context')
   t.equal(gl.getError(), gl.NO_ERROR, 'no GL errors')
+
+  // Like a jsdom canvas, whose getContext returns null for every id.
+  asked.length = 0
+  const empty = { width: 1, height: 1, getContext (contextId) { asked.push(contextId); return null } }
+  t.throws(() => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, empty), TypeError, 'a canvas with no context isn\'t an image')
+  t.deepEqual(asked, ['2d', 'webgl2', 'webgl'], 'and is asked for each context once')
+  // Like a node-canvas Canvas, with a 2D context.
+  asked.length = 0
+  const pixels = new Uint8ClampedArray([0, 255, 0, 255])
+  const canvas2d = { width: 1, height: 1, getContext (contextId) { asked.push(contextId); return contextId === '2d' ? { getImageData: () => ({ width: 1, height: 1, data: pixels }) } : null } }
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas2d)
+  t.deepEqual(readTexture(gl, texture, 1, 1), [0, 255, 0, 255], 'a 2D canvas uploads its pixels')
+  t.deepEqual(asked, ['2d', '2d'], 'asked for its 2D context to find it isn\'t a WebGL canvas, and again to read it')
+  t.equal(gl.getError(), gl.NO_ERROR, 'no GL errors')
   destroy(source)
   destroy(gl)
   t.end()

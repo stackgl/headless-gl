@@ -232,6 +232,9 @@ tape('canvas copies: uploads that copying can\'t do set the errors reading back 
       gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, 1)
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src.canvas)
     }],
+    ['a border other than 0', gl => {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 4, 3, 1, gl.RGBA, gl.UNSIGNED_BYTE, src.canvas)
+    }],
     ['a pixel unpack buffer bound', gl => {
       gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, gl.createBuffer())
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src.canvas)
@@ -250,6 +253,18 @@ tape('canvas copies: uploads that copying can\'t do set the errors reading back 
     }, () => null)
     t.ok(cpu.error !== 0 && gpu.error === cpu.error && !gpu.copies.includes(true), `${what}: ${cpu.error}, and nothing is copied`)
   }
+
+  // WebGL1 has none of WebGL2's types that images can be uploaded as.
+  const webgl1Source = source()
+  for (const [name, type] of [['HALF_FLOAT', 0x140B], ['UNSIGNED_INT_2_10_10_10_REV', 0x8368], ['UNSIGNED_INT_10F_11F_11F_REV', 0x8C3B]]) {
+    const [gpu, cpu] = uploadBothWays('webgl', webgl1Source, (gl, texture) => {
+      gl.bindTexture(gl.TEXTURE_2D, texture)
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, WIDTH, HEIGHT, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, type, webgl1Source.canvas)
+    }, () => null)
+    t.ok(cpu.error !== 0 && gpu.error === cpu.error && !gpu.copies.includes(true), `WebGL1's texSubImage2D with WebGL2's ${name}: ${cpu.error}, and nothing is copied`)
+  }
+  destroy(webgl1Source)
 
   const { gl } = destination('webgl2', true)
   gl.bindTexture(gl.TEXTURE_2D, gl.createTexture())
