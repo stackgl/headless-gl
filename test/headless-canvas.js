@@ -265,7 +265,14 @@ tape('canvas: an uploaded canvas\'s colors aren\'t premultiplied by alpha, as in
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true)
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source.canvas)
   t.deepEqual(readTexture(gl, texture, 1, 1), [128, 0, 0, 128], 'and multiplied again with UNPACK_PREMULTIPLY_ALPHA_WEBGL')
+  // A premultiplied drawing buffer can still hold colors above alpha.
+  source.clearColor(192 / 255, 0, 0, 128 / 255)
+  source.clear(source.COLOR_BUFFER_BIT)
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source.canvas)
+  t.deepEqual(readTexture(gl, texture, 1, 1), [192, 0, 0, 128], 'with UNPACK_PREMULTIPLY_ALPHA_WEBGL, colors above alpha are kept, as in Chrome')
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false)
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source.canvas)
+  t.deepEqual(readTexture(gl, texture, 1, 1), [255, 0, 0, 128], 'and divided by alpha, they\'re 255 at most')
   destroy(source)
 
   // Uploads the canvas of a context with these attributes, cleared to this color.

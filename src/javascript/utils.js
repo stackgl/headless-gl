@@ -339,26 +339,6 @@ function unpremultiply (pixels) {
   }
 }
 
-// Lowers the colors of premultiplied RGBA pixels with 8 bits per channel to alpha where they're above it, in place, which is what dividing them by alpha and multiplying them back gives. It takes pixels as words as unpremultiply does.
-function clampToAlpha (pixels) {
-  const words = new Uint32Array(pixels.buffer, pixels.byteOffset, pixels.length >> 2)
-  if (allOpaque(words)) {
-    return
-  }
-  for (let i = 0; i < words.length; i++) {
-    const word = words[i]
-    if (word < 0xff000000) {
-      const alpha = word >>> 24
-      const red = word & 0xff
-      const green = (word >>> 8) & 0xff
-      const blue = (word >>> 16) & 0xff
-      if (red > alpha || green > alpha || blue > alpha) {
-        words[i] = Math.min(red, alpha) | (Math.min(green, alpha) << 8) | (Math.min(blue, alpha) << 16) | (word & 0xff000000)
-      }
-    }
-  }
-}
-
 // Converts an image's RGBA pixels to the format and type of a texture upload, as browsers do. The pixels have 8 bits per channel, or are floats from 0 to 1, as float ImageData holds them.
 // Their alpha isn't premultiplied, and the top row comes first, unless premultiplied and bottomUp say otherwise, as for a drawing buffer that GL has read. Premultiplied pixels are changed in place.
 // It converts them from colorSpace to uploadColorSpace, as the WebGL spec says to first, then premultiplies alpha and flips the rows if asked, and packs the pixels tightly. With clamp, they're converted to 8 bits per channel for every type, as Chrome converts canvases, so FLOAT and HALF_FLOAT only get colors from 0 to 1. Returns null for a format or type that images can't be uploaded as.
@@ -380,10 +360,9 @@ function convertImagePixels (pixels, width, height, format, type, { premultiplyA
   if (bottomUp) {
     flipY = !flipY
   }
-  // Dividing 8-bit premultiplied colors by alpha and multiplying them back gives each color that isn't above alpha as it was, so when an upload premultiplies them again, without converting their color space, into a type packed from 8-bit channels rather than floats, they're only clamped to alpha.
+  // An upload that premultiplies alpha takes premultiplied pixels as they are, colors above alpha too, unless it converts their color space, as Chrome copies a premultiplied drawing buffer.
   if (premultiplied) {
-    if (premultiplyAlpha && !float && colorSpace === uploadColorSpace) {
-      clampToAlpha(pixels)
+    if (premultiplyAlpha && colorSpace === uploadColorSpace) {
       premultiplyAlpha = false
     } else {
       unpremultiply(pixels)
