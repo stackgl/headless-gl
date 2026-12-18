@@ -1,7 +1,7 @@
 const { markAsUncloneable } = require('node:worker_threads')
 const { requestedBackend } = require('./backend')
 const { createContextFor } = require('./create-context')
-const { WebGL2RenderingContext, canvasImage, transparentImage, unwrapContext } = require('./webgl-rendering-context')
+const { WebGL2RenderingContext, canvasContextMethod, unwrapContext } = require('./webgl-rendering-context')
 const { WebGLContextEvent } = require('./webgl-context-event')
 
 // The context ids getContext takes, as a <canvas> does, and the type of context each creates, as createGL's contextType names it.
@@ -99,10 +99,9 @@ class HeadlessCanvas extends EventTarget {
     return createContextFor(this, attributes, contextType, wrapper, extensions)
   }
 
-  // The canvas's pixels as ImageData holds them, for texture uploads: its context's drawing buffer, or transparent black before it has a context or once that's destroyed or lost. Reading the drawing buffer back is a check point for a GPU reset, as watchForResets explains.
-  [canvasImage] () {
-    const ctx = this._liveContext()
-    return ctx && !ctx._checkReset() ? ctx._drawingBufferImage() : transparentImage(this._width, this._height)
+  // The context that texture uploads take the canvas's drawing buffer from, unless it has none or it's been destroyed.
+  [canvasContextMethod] () {
+    return this._liveContext()
   }
 
   // The context, unless the canvas has none or it's been destroyed or lost.

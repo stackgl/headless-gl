@@ -631,6 +631,11 @@ WebGLRenderingContext::WebGLRenderingContext(bool createWebGL2Context, const std
         attribs.push_back(EGL_LOSE_CONTEXT_ON_RESET_EXT);
         resetNotification = true;
       }
+      if (displayExtensions && strstr(displayExtensions, "EGL_ANGLE_display_texture_share_group")) {
+        attribs.push_back(EGL_DISPLAY_TEXTURE_SHARE_GROUP_ANGLE);
+        attribs.push_back(EGL_TRUE);
+        textureShareGroup = true;
+      }
       attribs.push_back(EGL_NONE);
       lastEGLMessage.clear();
       context = eglCreateContext(display, config, EGL_NO_CONTEXT, attribs.data());
@@ -639,6 +644,7 @@ WebGLRenderingContext::WebGLRenderingContext(bool createWebGL2Context, const std
       }
       errorMessage = EGLFailure("eglCreateContext", "Couldn't create the context");
       resetNotification = false;
+      textureShareGroup = false;
     }
     if (attempt > 0 || lastEGLError != EGL_CONTEXT_LOST) {
       state = GLCONTEXT_STATE_ERROR;
@@ -909,7 +915,13 @@ void WebGLRenderingContext::dispose() {
   // Unregister context
   unregisterContext();
 
-  if (!setActive()) {
+  // A lost context's calls run with no context current, so it makes its EGL context current here to delete its objects. Its textures are its display's share group's, which would keep them until the display is terminated, and ANGLE runs the calls of a context it lost itself once that's made current again, as after a GPU reset or running out of memory. A context whose display ResetDisplay terminated has nothing left to delete.
+  if (state == GLCONTEXT_STATE_LOST) {
+    if (context == EGL_NO_CONTEXT || !eglMakeCurrent(display, surface, surface, context)) {
+      objects.clear();
+    }
+    ACTIVE = NULL;
+  } else if (!setActive()) {
     state = GLCONTEXT_STATE_ERROR;
     return;
   }
@@ -3413,6 +3425,58 @@ GL_METHOD(SetMultisampleDrawingBuffer) {
   inst->drawingBufferWidth = Nan::To<int32_t>(info[2]).ToChecked();
   inst->drawingBufferHeight = Nan::To<int32_t>(info[3]).ToChecked();
   inst->drawingBufferChanged = true;
+}
+
+// Copies a rectangle of a context's drawing buffer, another's or this one's, into a level of one of this context's textures on the GPU, with ANGLE's CHROMIUM_copy_texture, which can flip it and multiply or divide its colors by alpha, as Chrome uploads a WebGL canvas. The drawing buffer's color texture is this context's too when both are in their display's texture share group. With antialiasing, the source resolves its drawing buffer first, as reading it does.
+// The arguments are the source context, its drawing buffer's color texture, the target, the texture, and the level, the x and y offsets in the level, the rectangle's x, y, width, and height in the color texture, whose first row is the drawing buffer's bottom row, and whether to flip the rectangle, premultiply it, and unpremultiply it.
+// It returns false without copying when the contexts can't share the texture, and otherwise true, leaving any error that the copy set for getError.
+GL_METHOD(CopyDrawingBuffer) {
+  GL_BOILERPLATE;
+  if (!info[0]->IsObject() || info[0].As<v8::Object>()->InternalFieldCount() <= 0) {
+    info.GetReturnValue().Set(Nan::False());
+    return;
+  }
+  WebGLRenderingContext *source =
+      node::ObjectWrap::Unwrap<WebGLRenderingContext>(info[0].As<v8::Object>());
+  if (!source || source->state != GLCONTEXT_STATE_OK || inst->state != GLCONTEXT_STATE_OK ||
+      source->display != inst->display || !source->textureShareGroup ||
+      !inst->textureShareGroup) {
+    info.GetReturnValue().Set(Nan::False());
+    return;
+  }
+  GLuint sourceTexture = Nan::To<uint32_t>(info[1]).ToChecked();
+  GLenum target = Nan::To<uint32_t>(info[2]).ToChecked();
+  GLuint texture = Nan::To<uint32_t>(info[3]).ToChecked();
+  GLint level = Nan::To<int32_t>(info[4]).ToChecked();
+  GLint xoffset = Nan::To<int32_t>(info[5]).ToChecked();
+  GLint yoffset = Nan::To<int32_t>(info[6]).ToChecked();
+  GLint x = Nan::To<int32_t>(info[7]).ToChecked();
+  GLint y = Nan::To<int32_t>(info[8]).ToChecked();
+  GLsizei width = Nan::To<int32_t>(info[9]).ToChecked();
+  GLsizei height = Nan::To<int32_t>(info[10]).ToChecked();
+  GLboolean flipY = Nan::To<bool>(info[11]).FromMaybe(false);
+  GLboolean premultiply = Nan::To<bool>(info[12]).FromMaybe(false);
+  GLboolean unpremultiply = Nan::To<bool>(info[13]).FromMaybe(false);
+
+  if (source->multisampleFramebuffer && source->drawingBufferChanged) {
+    if (!source->setActive()) {
+      info.GetReturnValue().Set(Nan::False());
+      return;
+    }
+    GLint readFramebuffer = 0;
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &readFramebuffer);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, source->multisampleFramebuffer);
+    source->resolveDrawingBuffer();
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, readFramebuffer);
+    if (!inst->setActive()) {
+      info.GetReturnValue().Set(Nan::False());
+      return;
+    }
+  }
+
+  glCopySubTextureCHROMIUM(sourceTexture, 0, target, texture, level, xoffset, yoffset, x, y, width,
+                           height, flipY, premultiply, unpremultiply);
+  info.GetReturnValue().Set(Nan::True());
 }
 
 GL_METHOD(IsVertexArrayOES) {

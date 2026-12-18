@@ -22,6 +22,7 @@ const {
   extractImageData,
   hasPixelData,
   convertImagePixels,
+  convertsImagesTo,
   isInstanceOfType,
   isTypedArray,
   unpackTypedArray,
@@ -386,40 +387,47 @@ function transparentImage (width, height) {
   return { width, height, data: new Uint8ClampedArray(width * height * 4) }
 }
 
-// The method a HeadlessCanvas gives its pixels with, as imageData takes them. headless-canvas.js can't be required here without a cycle, so the canvas implements this instead.
-const canvasImage = Symbol('canvasImage')
+// The method a HeadlessCanvas gives its context with, unwrapped, as canvasContext takes it, which is null before it has one. headless-canvas.js can't be required here without a cycle, so the canvas implements this instead.
+const canvasContextMethod = Symbol('canvasContext')
 
-// What texture uploads take an image source as: ImageData-like pixels, with the kind of source they're from, or null for something that isn't one.
-// The kind is 'canvas', 'image' for an image, which is drawn on a document's canvas to read it, or 'pixels' for ImageData and other objects with pixels in a data array.
-// A canvas with a WebGL context gives its drawing buffer, whether it's a HeadlessCanvas or another library's canvas that wraps a headless-gl context, which its getContext returns once getContext('2d') has returned null. Asking then can't create a context.
-function imageData (pixels) {
+// The headless-gl context whose drawing buffer a canvas gives as an image: a HeadlessCanvas's, which is null before it has one, or the one another library's canvas wraps, which its getContext returns once getContext('2d') has returned null, so that asking then can't create a context.
+// It's undefined for anything else.
+function canvasContext (pixels) {
   if (pixels === null || typeof pixels !== 'object') {
-    return null
+    return undefined
   }
-  let image = null
-  // A WebGL canvas's drawing buffer comes as GL reads it, so it can say it's bottomUp and premultiplied, which other images' own properties of those names mustn't.
-  let drawingBuffer = false
-  if (typeof pixels[canvasImage] === 'function') {
-    image = pixels[canvasImage]()
-    drawingBuffer = true
-  } else if (typeof pixels.getContext === 'function' && !hasPixelData(pixels) && pixels.getContext('2d') === null) {
+  if (typeof pixels[canvasContextMethod] === 'function') {
+    return pixels[canvasContextMethod]()
+  }
+  if (typeof pixels.getContext === 'function' && !hasPixelData(pixels) && pixels.getContext('2d') === null) {
     for (const contextId of ['webgl2', 'webgl']) {
       const ctx = unwrapContext(pixels.getContext(contextId))
       if (ctx) {
-        image = ctx._destroyed || ctx._checkReset() ? transparentImage(pixels.width, pixels.height) : ctx._drawingBufferImage()
-        drawingBuffer = true
-        break
+        return ctx
       }
     }
-  } else {
-    image = extractImageData(pixels)
   }
+  return undefined
+}
+
+// What texture uploads take an image source as: ImageData-like pixels, with the kind of source they're from, or null for something that isn't one.
+// The kind is 'canvas', 'image' for an image, which is drawn on a document's canvas to read it, or 'pixels' for ImageData and other objects with pixels in a data array.
+// A canvas with a WebGL context gives its drawing buffer, or transparent black before it has a context or once that's destroyed or lost. Reading the drawing buffer back is a check point for a GPU reset, as watchForResets explains.
+// ctx is canvasContext's for the pixels, which an upload that has asked for it already passes, so that it doesn't ask another library's canvas twice.
+function imageData (pixels, ctx = canvasContext(pixels)) {
+  if (pixels === null || typeof pixels !== 'object') {
+    return null
+  }
+  const image = ctx === undefined
+    ? extractImageData(pixels)
+    : ctx && !ctx._destroyed && !ctx._checkReset() ? ctx._drawingBufferImage() : transparentImage(pixels.width, pixels.height)
   if (image === null) {
     return null
   }
-  const kind = hasPixelData(pixels) ? 'pixels' : typeof pixels.getContext === 'function' || typeof pixels[canvasImage] === 'function' ? 'canvas' : 'image'
+  const kind = hasPixelData(pixels) ? 'pixels' : typeof pixels.getContext === 'function' || typeof pixels[canvasContextMethod] === 'function' ? 'canvas' : 'image'
   const { width, height, data, colorSpace, pixelFormat } = image
-  const { bottomUp = false, premultiplied = false } = drawingBuffer ? image : {}
+  // A drawing buffer comes as GL reads it, so it can say it's bottomUp and premultiplied, which other images' own properties of those names mustn't.
+  const { bottomUp = false, premultiplied = false } = ctx ? image : {}
   return { width, height, data, colorSpace, pixelFormat, bottomUp, premultiplied, kind }
 }
 
@@ -3722,6 +3730,68 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     return true
   }
 
+  // Uploads a WebGL canvas's drawing buffer into a level of the bound texture by copying it on the GPU, as Chrome does, rather than reading it back. That takes a canvas whose context is on this context's backend, which shares its textures, and whose drawingBufferColorSpace is unpackColorSpace, and texImage2D or texSubImage2D, into a format and type that images can be uploaded as, but WebGL1's HALF_FLOAT_OES, as in Chrome.
+  // On a backend that renders on the CPU, copying is slower than reading the drawing buffer back, so it's only copied there when _gpuCanvasCopies is set, as tests set it.
+  // source is canvasContext's for the image. size and offset are as _uploadImage and texSubImage2D take them. texImage2D allocates the level first, and texSubImage2D checks an empty upload of the format and type, so that the copy sets the errors they would. It returns whether it copied the drawing buffer. Otherwise the upload reads it back, as for other images, and sets its own errors, since any that the copy set are dropped.
+  _copyCanvas (source, target, level, internalFormat, format, type, size = null, offset = null) {
+    format |= 0
+    type |= 0
+    if (!source || source._destroyed || !this._gpuCanvasCopies || type === HALF_FLOAT_OES || !convertsImagesTo(format, type) ||
+      source._colorSpaces().drawingBuffer !== this._colorSpaces().unpack || source._checkReset()) {
+      return false
+    }
+
+    // The rectangle of the drawing buffer's color texture to copy, whose first row is the drawing buffer's bottom row. The upload wants its top row first, unless it flips it.
+    const flipY = !!super.getParameter(this.UNPACK_FLIP_Y_WEBGL)
+    const sourceWidth = source.drawingBufferWidth
+    const sourceHeight = source.drawingBufferHeight
+    const { width, height } = size || { width: sourceWidth, height: sourceHeight }
+    let x = 0
+    let y = 0
+    if (this._isWebGL2()) {
+      const skipPixels = super.getParameter(this.UNPACK_SKIP_PIXELS)
+      const skipRows = super.getParameter(this.UNPACK_SKIP_ROWS)
+      if (width < 0 || height < 0 || skipPixels + width > sourceWidth || skipRows + height > sourceHeight) {
+        return false
+      }
+      x = skipPixels
+      y = flipY ? skipRows : sourceHeight - skipRows - height
+    }
+
+    // A drawing buffer without alpha is opaque, so there's nothing to multiply or divide.
+    const { alpha, premultipliedAlpha } = source._contextAttributes
+    const premultiply = !!super.getParameter(this.UNPACK_PREMULTIPLY_ALPHA_WEBGL)
+
+    let copied = false
+    this._saveError()
+    try {
+      if (offset) {
+        // The unpack parameters don't change the check, but flipping or premultiplying an empty upload leaves it no pixels at all, which GL takes as an error, and skips make it need some, so they're 0 for it.
+        const [arrayType] = (this._isWebGL2() ? WEBGL2_PIXEL_ARRAYS : WEBGL1_PIXEL_ARRAYS).get(type)
+        const pnames = [this.UNPACK_FLIP_Y_WEBGL, this.UNPACK_PREMULTIPLY_ALPHA_WEBGL]
+        if (this._isWebGL2()) {
+          pnames.push(this.UNPACK_SKIP_PIXELS, this.UNPACK_SKIP_ROWS)
+        }
+        const saved = pnames.map(pname => super.getParameter(pname))
+        pnames.forEach(pname => super.pixelStorei(pname, 0))
+        this.texSubImage2D(target, level, offset.x, offset.y, 0, 0, format, type, new globalThis[arrayType](0))
+        pnames.forEach((pname, i) => super.pixelStorei(pname, saved[i] | 0))
+      } else {
+        this.texImage2D(target, level, internalFormat, width, height, 0, format, type, null)
+      }
+      const texture = this.getError() === this.NO_ERROR && this._getTexImage(target | 0)
+      if (texture) {
+        copied = super._copyDrawingBuffer(source, source._drawingBuffer._color, target | 0, texture._ | 0, level | 0,
+          offset ? offset.x | 0 : 0, offset ? offset.y | 0 : 0, x, y, width, height,
+          !flipY, alpha && !premultipliedAlpha && premultiply, alpha && premultipliedAlpha && !premultiply) &&
+          this.getError() === this.NO_ERROR
+      }
+    } finally {
+      this._restoreError(this.NO_ERROR)
+    }
+    return copied
+  }
+
   // Uploads an image's pixels with upload(data), converted to the format and type as browsers do.
   // In WebGL2, size is the width and height of the rectangle to take from the image from UNPACK_SKIP_PIXELS and UNPACK_SKIP_ROWS, and for 3D uploads the depth of slices to take UNPACK_IMAGE_HEIGHT rows apart, or height rows when it's 0, from UNPACK_SKIP_IMAGES slices in. It sets INVALID_OPERATION if they don't fit in the image. Without a size, it's the whole image, as Chrome and Firefox take it, so any skip sets the error.
   // The converted pixels are the whole image, tightly packed, and already flipped and premultiplied as UNPACK_FLIP_Y_WEBGL and UNPACK_PREMULTIPLY_ALPHA_WEBGL say. So those are reset during the upload, as is UNPACK_ALIGNMENT, and UNPACK_ROW_LENGTH is the image's width, so GL takes the rectangle from it with the skips, counting rows from the bottom of a flipped image.
@@ -3804,7 +3874,11 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
       type = height
       format = width
 
-      pixels = imageData(pixels)
+      const source = canvasContext(pixels)
+      if (this._copyCanvas(source, target, level, internalFormat, format, type)) {
+        return
+      }
+      pixels = imageData(pixels, source)
 
       if (pixels == null) {
         throw new TypeError('texImage2D(GLenum, GLint, GLenum, GLint, GLenum, GLenum, ImageData | HTMLImageElement | HTMLCanvasElement | HTMLVideoElement)')
@@ -3841,7 +3915,11 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
 
     // WebGL2 can upload a width by height rectangle of an image.
     if (this._isWebGL2() && isImageSource(pixels)) {
-      const image = imageData(pixels)
+      const source = canvasContext(pixels)
+      if (this._copyCanvas(source, target, level, internalFormat, format, type, { width, height })) {
+        return
+      }
+      const image = imageData(pixels, source)
       if (image == null) {
         throw new TypeError('texImage2D(GLenum, GLint, GLenum, GLint, GLint, GLint, GLenum, GLenum, ImageData | HTMLImageElement | HTMLCanvasElement | HTMLVideoElement)')
       }
@@ -3910,7 +3988,11 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
       type = height
       format = width
 
-      pixels = imageData(pixels)
+      const source = canvasContext(pixels)
+      if (this._copyCanvas(source, target, level, 0, format, type, null, { x: xoffset, y: yoffset })) {
+        return
+      }
+      pixels = imageData(pixels, source)
 
       if (pixels == null) {
         throw new TypeError('texSubImage2D(GLenum, GLint, GLint, GLint, GLenum, GLenum, ImageData | HTMLImageElement | HTMLCanvasElement | HTMLVideoElement)')
@@ -3944,7 +4026,11 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
 
     // WebGL2 can upload a width by height rectangle of an image.
     if (this._isWebGL2() && isImageSource(pixels)) {
-      const image = imageData(pixels)
+      const source = canvasContext(pixels)
+      if (this._copyCanvas(source, target, level, 0, format, type, { width: width | 0, height: height | 0 }, { x: xoffset, y: yoffset })) {
+        return
+      }
+      const image = imageData(pixels, source)
       if (image == null) {
         throw new TypeError('texSubImage2D(GLenum, GLint, GLint, GLint, GLint, GLint, GLenum, GLenum, ImageData | HTMLImageElement | HTMLCanvasElement | HTMLVideoElement)')
       }
@@ -5238,4 +5324,4 @@ for (const [Context, methods, isWebGL2] of [[WebGLRenderingContext, webgl1Method
   }
 }
 
-module.exports = { WebGLRenderingContext, WebGL2RenderingContext, WebGLRenderingContextHelper, wrapContext, unwrapContext, canvasImage, transparentImage }
+module.exports = { WebGLRenderingContext, WebGL2RenderingContext, WebGLRenderingContextHelper, wrapContext, unwrapContext, canvasContextMethod }

@@ -117,6 +117,10 @@ struct WebGLRenderingContext : public node::ObjectWrap {
   static NAN_METHOD(MarkLost);
   static NAN_METHOD(SimulateResetForTesting);
 
+  // Whether the context is in its display's texture share group, as every context is where ANGLE offers one, as Chrome's contexts are, so that another context on the display can copy its drawing buffer on the GPU. The textures' names are the group's, and a context's textures stay until it deletes them, as dispose does, even when the context is lost.
+  bool textureShareGroup = false;
+  static NAN_METHOD(CopyDrawingBuffer);
+
   // Returns a copy of pixels with UNPACK_FLIP_Y_WEBGL and UNPACK_PREMULTIPLY_ALPHA_WEBGL applied, laid out as the other unpack parameters say.
   // Returns an empty vector if the format and type are unknown or the pixels are too short, leaving ANGLE to report the error.
   std::vector<uint8_t> unpackPixels(GLenum type, GLenum format, GLint width, GLint height,

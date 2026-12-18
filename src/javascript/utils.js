@@ -292,6 +292,11 @@ const IMAGE_TYPES = new Map([
 // WebGL2 takes images into integer formats only as UNSIGNED_BYTE, for R8UI, RG8UI, RGB8UI, and RGBA8UI.
 const INTEGER_IMAGE_FORMATS = new Set([RED_INTEGER, RG_INTEGER, RGB_INTEGER, RGBA_INTEGER])
 
+// Whether images can be uploaded as this format and type, which convertImagePixels converts them to.
+function convertsImagesTo (format, type) {
+  return IMAGE_FORMATS.has(format) && IMAGE_TYPES.has(type) && !(INTEGER_IMAGE_FORMATS.has(format) && type !== gl.UNSIGNED_BYTE)
+}
+
 // value * 255 / alpha at [alpha << 8 | value], for every alpha from 1 to 255 and 8-bit value, rounded and clamped as a Uint8ClampedArray stores it, and value itself for alpha 0. It's made the first time it's needed.
 let unpremultiplyTable = null
 
@@ -362,11 +367,11 @@ function premultiply (pixels) {
 // Their alpha isn't premultiplied, and the top row comes first, unless premultiplied and bottomUp say otherwise, as for a drawing buffer that GL has read. Premultiplied pixels are changed in place.
 // It converts them from colorSpace to uploadColorSpace, as the WebGL spec says to first, then premultiplies alpha and flips the rows if asked, and packs the pixels tightly. With clamp, they're converted to 8 bits per channel for every type, as Chrome converts canvases, so FLOAT and HALF_FLOAT only get colors from 0 to 1. Returns null for a format or type that images can't be uploaded as.
 function convertImagePixels (pixels, width, height, format, type, { premultiplyAlpha = false, flipY = false, bottomUp = false, premultiplied = false, colorSpace = 'srgb', uploadColorSpace = colorSpace, clamp = false } = {}) {
-  const formatInfo = IMAGE_FORMATS.get(format)
-  const typeInfo = IMAGE_TYPES.get(type)
-  if (!formatInfo || !typeInfo || (INTEGER_IMAGE_FORMATS.has(format) && type !== gl.UNSIGNED_BYTE)) {
+  if (!convertsImagesTo(format, type)) {
     return null
   }
+  const formatInfo = IMAGE_FORMATS.get(format)
+  const typeInfo = IMAGE_TYPES.get(type)
   const { channels } = formatInfo
   const { TypedArray, float, extended, packChannel, packPixel, view = result => result } = typeInfo
 
@@ -505,6 +510,7 @@ module.exports = {
   extractImageData,
   hasPixelData,
   convertImagePixels,
+  convertsImagesTo,
   formatSize,
   checkFormat,
   checkUniform,

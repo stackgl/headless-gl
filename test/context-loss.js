@@ -564,6 +564,22 @@ tape('context loss: every check point finds a GPU reset, and returns what a lost
   t.end()
 })
 
+tape('context loss: destroying a context deletes its textures, which the other contexts on its backend share, even after a GPU reset', function (t) {
+  const result = JSON.parse(execFileSync(process.execPath, [path.join(__dirname, 'util', 'shared-textures.js')], { encoding: 'utf8' }))
+  if (!result.shared) {
+    t.skip('this backend\'s contexts don\'t share textures')
+    t.end()
+    return
+  }
+  t.ok(result.shared, 'another context on the backend has a context\'s texture, in a process of its own')
+  t.ok(result.deletedWhenDestroyed, 'until it\'s destroyed')
+  t.ok(result.deletedAfterLoseContext, 'or lost with WEBGL_lose_context and destroyed')
+  if (result.simulated) {
+    t.ok(result.deletedAfterReset, 'or lost to a GPU reset, which ANGLE simulates, and destroyed')
+  }
+  t.end()
+})
+
 tape('context loss: a loss of the device loses every context on it, whose calls do nothing until a check point finds it, and canceling webglcontextlost restores them', resetOptions, function (t) {
   const output = execFileSync(process.execPath, [path.join(__dirname, 'util', 'device-loss.js')], { encoding: 'utf8' })
   const result = JSON.parse(output)
