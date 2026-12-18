@@ -292,7 +292,7 @@ const IMAGE_TYPES = new Map([
 // WebGL2 takes images into integer formats only as UNSIGNED_BYTE, for R8UI, RG8UI, RGB8UI, and RGBA8UI.
 const INTEGER_IMAGE_FORMATS = new Set([RED_INTEGER, RG_INTEGER, RGB_INTEGER, RGBA_INTEGER])
 
-// value * 255 / alpha at [alpha << 8 | value], for every alpha from 1 to 255 and 8-bit value, rounded and clamped as a Uint8ClampedArray stores it. It's made the first time it's needed.
+// value * 255 / alpha at [alpha << 8 | value], for every alpha from 1 to 255 and 8-bit value, rounded and clamped as a Uint8ClampedArray stores it, and value itself for alpha 0. It's made the first time it's needed.
 let unpremultiplyTable = null
 
 // Whether every pixel's alpha is 255, for RGBA pixels with 8 bits per channel taken as 32-bit words, from the AND of all of them: without a branch for each, and four at a time, that takes a quarter of the time a check of each word does.
@@ -314,7 +314,7 @@ function allOpaque (words) {
   return (a & b & c & d) >>> 24 === 255
 }
 
-// Divides the colors of premultiplied RGBA pixels with 8 bits per channel by alpha, in place, rounded to the nearest, with ties to even, and at most 255, as a Uint8ClampedArray stores them. Pixels with alpha 0 become 0.
+// Divides the colors of premultiplied RGBA pixels with 8 bits per channel by alpha, in place, rounded to the nearest, with ties to even, and at most 255, as a Uint8ClampedArray stores them. Pixels with alpha 0 keep their colors, as in Chrome's canvas uploads, whose CHROMIUM_copy_texture in ANGLE doesn't divide them.
 // It takes each pixel as a 32-bit word, which is faster than a byte at a time, with alpha in the top byte, since x64 and arm64, the only CPUs headless-gl's ANGLE is built for, are little-endian.
 function unpremultiply (pixels) {
   const words = new Uint32Array(pixels.buffer, pixels.byteOffset, pixels.length >> 2)
@@ -323,9 +323,9 @@ function unpremultiply (pixels) {
   }
   if (!unpremultiplyTable) {
     unpremultiplyTable = new Uint8ClampedArray(256 * 256)
-    for (let alpha = 1; alpha < 256; alpha++) {
+    for (let alpha = 0; alpha < 256; alpha++) {
       for (let value = 0; value < 256; value++) {
-        unpremultiplyTable[alpha << 8 | value] = value * 255 / alpha
+        unpremultiplyTable[alpha << 8 | value] = alpha === 0 ? value : value * 255 / alpha
       }
     }
   }

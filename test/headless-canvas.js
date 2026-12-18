@@ -284,7 +284,8 @@ tape('canvas: an uploaded canvas\'s colors aren\'t premultiplied by alpha, as in
     destroy(source)
     return readTexture(gl, texture, 1, 1)
   }
-  t.deepEqual(uploaded({}, 0.5, 0, 0, 0), [0, 0, 0, 0], 'colors are 0 where alpha is 0')
+  // A premultiplied drawing buffer can hold colors where alpha is 0 too.
+  t.deepEqual(uploaded({}, 0.5, 0, 0, 0), [128, 0, 0, 0], 'colors stay as they are where alpha is 0, as in Chrome')
   t.deepEqual(uploaded({ premultipliedAlpha: false }, 0.5, 0, 0, 0.5), [128, 0, 0, 128], 'without premultipliedAlpha, they\'re as drawn')
   t.deepEqual(uploaded({ alpha: false }, 1, 0, 0, 0), [255, 0, 0, 255], 'and without alpha, alpha is 255')
   t.equal(gl.getError(), gl.NO_ERROR, 'no GL errors')
