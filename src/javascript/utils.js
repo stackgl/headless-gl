@@ -339,6 +339,25 @@ function unpremultiply (pixels) {
   }
 }
 
+// Multiplies the colors of RGBA pixels with 8 bits per channel by alpha, in place, rounded to the nearest, as Math.round(color * alpha / 255) gives them. color * alpha / 255 is never halfway between two integers, since 255 is odd, and with t = color * alpha + 128, (t + (t >> 8)) >> 8 is that rounded value for every 8-bit color and alpha, without dividing.
+// It takes pixels as words as unpremultiply does, so they must start on a multiple of 4 bytes, as a new array does, and leaves opaque ones as they are.
+function premultiply (pixels) {
+  const words = new Uint32Array(pixels.buffer, pixels.byteOffset, pixels.length >> 2)
+  if (allOpaque(words)) {
+    return
+  }
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i]
+    if (word < 0xff000000) {
+      const alpha = word >>> 24
+      const red = (word & 0xff) * alpha + 128
+      const green = ((word >>> 8) & 0xff) * alpha + 128
+      const blue = ((word >>> 16) & 0xff) * alpha + 128
+      words[i] = ((red + (red >> 8)) >> 8) | (((green + (green >> 8)) >> 8) << 8) | (((blue + (blue >> 8)) >> 8) << 16) | (word & 0xff000000)
+    }
+  }
+}
+
 // Converts an image's RGBA pixels to the format and type of a texture upload, as browsers do. The pixels have 8 bits per channel, or are floats from 0 to 1, as float ImageData holds them.
 // Their alpha isn't premultiplied, and the top row comes first, unless premultiplied and bottomUp say otherwise, as for a drawing buffer that GL has read. Premultiplied pixels are changed in place.
 // It converts them from colorSpace to uploadColorSpace, as the WebGL spec says to first, then premultiplies alpha and flips the rows if asked, and packs the pixels tightly. With clamp, they're converted to 8 bits per channel for every type, as Chrome converts canvases, so FLOAT and HALF_FLOAT only get colors from 0 to 1. Returns null for a format or type that images can't be uploaded as.
@@ -376,16 +395,19 @@ function convertImagePixels (pixels, width, height, format, type, { premultiplyA
   const floatPixels = isFloatPixels(pixels)
   const keepsRange = extended && !clamp
 
-  // Most uploads from images are RGBA with 8 bits per channel, which only need their rows reordered if they're flipped.
-  if (!floatPixels && format === gl.RGBA && type === gl.UNSIGNED_BYTE && !premultiplyAlpha) {
-    if (!flipY) {
+  // Most uploads from images are RGBA with 8 bits per channel, which only need their rows reordered if they're flipped, and their colors multiplied by alpha if the upload premultiplies them, in the new array, so the image's own pixels stay as they are.
+  if (!floatPixels && format === gl.RGBA && type === gl.UNSIGNED_BYTE) {
+    if (!flipY && !premultiplyAlpha) {
       return pixels
     }
     const result = new Uint8Array(width * height * 4)
     const rowSize = width * 4
     for (let row = 0; row < height; row++) {
-      const sourceRow = height - 1 - row
+      const sourceRow = flipY ? height - 1 - row : row
       result.set(pixels.subarray(sourceRow * rowSize, (sourceRow + 1) * rowSize), row * rowSize)
+    }
+    if (premultiplyAlpha) {
+      premultiply(result)
     }
     return result
   }

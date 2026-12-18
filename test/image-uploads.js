@@ -138,6 +138,43 @@ tape('image uploads: UNPACK_FLIP_Y_WEBGL and UNPACK_PREMULTIPLY_ALPHA_WEBGL', fu
   t.end()
 })
 
+tape('image uploads: UNPACK_PREMULTIPLY_ALPHA_WEBGL multiplies each pixel by its own alpha, wherever it is', function (t) {
+  // An opaque image with one pixel that isn't, first or last. Uploads look for alpha below 255 four pixels at a time, and these 15 pixels leave 3 over.
+  const width = 5
+  const height = 3
+  const gl = createContext(1, 1)
+  const texture = gl.createTexture()
+  gl.bindTexture(gl.TEXTURE_2D, texture)
+  gl.bindFramebuffer(gl.FRAMEBUFFER, gl.createFramebuffer())
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true)
+  for (const index of [0, width * height - 1]) {
+    const data = new Uint8ClampedArray(width * height * 4)
+    for (let i = 0; i < width * height; i++) {
+      data.set(i === index ? [201, 77, 99, 129] : [0, 0, 255, 255], i * 4)
+    }
+    for (const flipY of [false, true]) {
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, flipY)
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, { width, height, data })
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0)
+      const pixels = new Uint8Array(width * height * 4)
+      gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
+      // The texture's first row is the image's first row, or its last when it's flipped.
+      const row = Math.floor(index / width)
+      const premultiplied = (flipY ? height - 1 - row : row) * width + index % width
+      const expected = []
+      for (let i = 0; i < width * height; i++) {
+        expected.push(...(i === premultiplied ? [102, 39, 50, 129] : [0, 0, 255, 255]))
+      }
+      t.deepEqual([...pixels], expected, `pixel ${index} of ${width * height}${flipY ? ', flipped' : ''}`)
+    }
+    t.deepEqual([...data.subarray(index * 4, index * 4 + 4)], [201, 77, 99, 129], 'and the image\'s own pixels stay as they were')
+  }
+  t.equal(gl.getError(), gl.NO_ERROR, 'no GL errors')
+
+  gl.getExtension('STACKGL_destroy_context').destroy()
+  t.end()
+})
+
 tape('image uploads: texSubImage2D, texSubImage3D and canvases', function (t) {
   const gl = createContext(1, 1, {}, { contextType: 'webgl2' })
   const color = image([102, 51, 0, 204])
