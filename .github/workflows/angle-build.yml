@@ -1,0 +1,287 @@
+name: ANGLE build
+
+# Builds ANGLE from source for every target but macOS, which is built locally, and runs headless-gl's tests with the libraries it built in place of the ones in deps/.
+# scripts/angle-build builds the glibc and Windows targets, and scripts/angle-musl the musl ones. Both build the ANGLE that deps/ has now, Electron 43.8.6's, so their libraries can be compared with Electron's, which report.txt in each artifact does.
+# On Linux, they build ANGLE and the Vulkan loader, and take SwiftShader from Electron's and Alpine's releases, whose builds pass Khronos's tests that a SwiftShader built here didn't.
+# Each build job's artifact holds its target's files as deps/ has them, so they can replace that target's folder there.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feat/angle-build
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux-x64
+            runner: ubuntu-24.04
+          # Cross-compiled, since Chromium's clang has no arm64 Linux build.
+          - target: linux-arm64
+            runner: ubuntu-24.04
+          - target: windows-x64
+            runner: windows-2025
+          # Cross-compiled, as Chromium builds Windows arm64.
+          - target: windows-arm64
+            runner: windows-2025
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      # The checkout and the build take about 10 GB, which fits better on the runners' larger disks.
+      - name: Work folder (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo mkdir -p /mnt/angle
+          sudo chown "$USER" /mnt/angle
+          echo "WORK=/mnt/angle" >> "$GITHUB_ENV"
+      - name: Work folder (Windows)
+        if: runner.os == 'Windows'
+        run: printf 'WORK=%s\n' 'D:\angle' >> "$GITHUB_ENV"
+      - name: Fetch
+        run: python scripts/angle-build/build.py fetch "${{ matrix.target }}" "$WORK" "$RUNNER_TEMP/dist"
+      # Chromium pins the Windows SDK it builds with, in build/vs_toolchain.py, which the runner may not have. Cross-compiling for arm64 also needs Visual Studio's ARM64 tools.
+      - name: Windows SDK and ARM64 tools
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $toolchain = Get-Content "$env:WORK\angle\build\vs_toolchain.py" -Raw
+          $sdk = [regex]::Match($toolchain, "SDK_VERSION = '([0-9.]+)'").Groups[1].Value
+          if (-not $sdk) { throw 'No SDK_VERSION in build/vs_toolchain.py' }
+          $components = @()
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Windows Kits\10\Include\$sdk\um")) {
+            $components += "Microsoft.VisualStudio.Component.Windows11SDK.$($sdk.Split('.')[2])"
+          }
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          if ('${{ matrix.target }}' -eq 'windows-arm64' -and -not (& $vswhere -latest -requires Microsoft.VisualStudio.Component.VC.Tools.ARM64 -property installationPath)) {
+            $components += 'Microsoft.VisualStudio.Component.VC.Tools.ARM64'
+          }
+          "Windows SDK $sdk; installing: $($components -join ', ')"
+          if ($components.Count -gt 0) {
+            $vs = & $vswhere -latest -property installationPath
+            $arguments = @('modify', '--installPath', "`"$vs`"", '--quiet', '--norestart', '--nocache')
+            foreach ($component in $components) { $arguments += @('--add', $component) }
+            $process = Start-Process -FilePath "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vs_installer.exe" -Wait -PassThru -ArgumentList $arguments
+            if ($process.ExitCode -notin 0, 3010) { throw "vs_installer exited with $($process.ExitCode)" }
+          }
+      - name: Build
+        run: python scripts/angle-build/build.py build "${{ matrix.target }}" "$WORK" "$RUNNER_TEMP/dist"
+      # On Windows, what each DLL imports and how many names it exports, against the copies in deps/.
+      - name: Imports and exports (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $folder = if ('${{ matrix.target }}' -eq 'windows-arm64') { 'windows-arm64\dll' } else { 'windows\dll' }
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          $dumpbin = Get-ChildItem "$vs\VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe" | Select-Object -First 1
+          $report = foreach ($name in 'libEGL.dll', 'libGLESv2.dll') {
+            foreach ($file in "$env:RUNNER_TEMP\dist\$folder\$name", "deps\$folder\$name") {
+              $imports = & $dumpbin /nologo /dependents $file | Where-Object { $_ -match '^\s+\S+\.dll$' } | ForEach-Object { $_.Trim() }
+              $exports = (& $dumpbin /nologo /exports $file | Where-Object { $_ -match '^\s+\d+\s+[0-9A-F]+\s+[0-9A-F]{8}\s+\S' }).Count
+              "${file}: imports $($imports -join ' '); exports $exports names"
+            }
+          }
+          $report | Tee-Object -Append "$env:RUNNER_TEMP\dist\report.txt"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: angle-${{ matrix.target }}
+          path: ${{ runner.temp }}/dist
+          if-no-files-found: error
+
+  musl:
+    name: Build linuxmusl-${{ matrix.arch }}
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x64, arm64]
+    # With bash named, steps run with pipefail, so Build fails when build.sh does, though tee comes last.
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - name: Work folder
+        run: |
+          sudo mkdir -p /mnt/angle-musl
+          sudo chown "$USER" /mnt/angle-musl
+          printf 'ANGLE_REV=%s\n' "$(sed -n 's/^ANGLE_REV=//p' scripts/angle-musl/container.sh)" >> "$GITHUB_ENV"
+      # container.sh builds the gn that ANGLE's DEPS pins, unless the work folder has it, which takes minutes. The pin only changes with ANGLE_REV, so the gn it built is kept for the next run with the same ANGLE_REV.
+      - name: gn
+        uses: actions/cache@v6
+        with:
+          path: /mnt/angle-musl/gn-*/out/gn
+          key: angle-musl-gn-${{ matrix.arch }}-${{ env.ANGLE_REV }}
+      # build.sh writes to deps/ in the checkout, and runs the container for the runner's own architecture.
+      - name: Build
+        run: ANGLE_MUSL_WORK=/mnt/angle-musl sh scripts/angle-musl/build.sh "${{ matrix.arch }}" 2>&1 | tee "$RUNNER_TEMP/build.log"
+      - name: Collect
+        run: |
+          folder=linuxmusl${{ matrix.arch == 'arm64' && '-arm64' || '' }}
+          mkdir -p "$RUNNER_TEMP/dist/$folder"
+          cp -R "deps/$folder/so" "$RUNNER_TEMP/dist/$folder/"
+          git diff --stat -- "deps/$folder" > "$RUNNER_TEMP/dist/report.txt"
+          grep -E 'bytes, needs|Built in|Applied' "$RUNNER_TEMP/build.log" >> "$RUNNER_TEMP/dist/report.txt" || true
+          cat "$RUNNER_TEMP/dist/report.txt"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: angle-linuxmusl-${{ matrix.arch }}
+          path: ${{ runner.temp }}/dist
+          if-no-files-found: error
+
+  # headless-gl's tests, on each target's own runner, with the libraries built above in place of the ones in deps/. They don't wait for the musl builds, which take longest.
+  test:
+    name: Test ${{ matrix.target }}
+    needs: [build]
+    if: ${{ !cancelled() }}
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      packages: read
+    env:
+      HEADLESS_GL_TEST_NO_GPU: '1'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux-x64
+            runner: ubuntu-26.04
+          - target: linux-arm64
+            runner: ubuntu-26.04-arm
+          - target: windows-x64
+            runner: windows-2025
+          - target: windows-arm64
+            runner: windows-11-arm
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26.x
+          cache: 'npm'
+          registry-url: 'https://npm.pkg.github.com'
+      - uses: actions/download-artifact@v8
+        with:
+          name: angle-${{ matrix.target }}
+          path: ${{ runner.temp }}/angle
+      # The built files replace the target's folder in deps/, which binding.gyp copies next to the addon. Windows artifacts also have Electron's SwiftShader files, which aren't in deps/.
+      - name: Use the built ANGLE
+        run: |
+          cat "$RUNNER_TEMP/angle/report.txt"
+          rm "$RUNNER_TEMP/angle/report.txt"
+          if [ -d "$RUNNER_TEMP/angle/swiftshader" ]; then
+            mv "$RUNNER_TEMP/angle/swiftshader" "$RUNNER_TEMP/swiftshader"
+          fi
+          cp -R "$RUNNER_TEMP/angle/." deps/
+          git status --short deps
+      # The packages that ci.yml's Linux jobs install, with Ubuntu 26.04's own Mesa.
+      - if: runner.os == 'Linux'
+        run: >
+          sudo apt-get update &&
+          sudo apt-get install -y build-essential python3 libx11-6 libxext6 libxcb1 libegl1 libegl-mesa0 libgl1-mesa-dri xvfb xauth mesa-utils
+      - run: npm ci --ignore-scripts
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - run: npm run rebuild
+      - &built-angle
+        name: The addon has the built ANGLE
+        run: |
+          for file in "$RUNNER_TEMP"/angle/*/*/*; do
+            name=$(basename "$file")
+            if [ "$(sha256sum < "build/Release/$name")" = "$(sha256sum < "$file")" ]; then
+              echo "$name: the built one"
+            else
+              echo "::error::build/Release/$name isn't the built one"
+              exit 1
+            fi
+          done
+      - name: npm test (opengl, under Xvfb)
+        if: runner.os == 'Linux'
+        run: xvfb-run npm test
+        env:
+          HEADLESS_GL_BACKEND: opengl
+      - name: npm test (swiftshader)
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        run: npm test
+        env:
+          HEADLESS_GL_BACKEND: swiftshader
+      - name: npm test (opengles)
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        run: npm test
+        env:
+          HEADLESS_GL_BACKEND: opengles
+      - name: npm test (d3d11)
+        if: runner.os == 'Windows'
+        run: npm test
+        env:
+          HEADLESS_GL_BACKEND: d3d11
+      # As the README says, copying Electron's SwiftShader files next to the addon adds SwiftShader, through the built libGLESv2's Vulkan backend.
+      - name: npm test (swiftshader, with Electron's SwiftShader files)
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        run: |
+          cp "$RUNNER_TEMP"/swiftshader/* build/Release/
+          npm test
+        env:
+          HEADLESS_GL_BACKEND: swiftshader
+
+  test-musl:
+    name: Test linuxmusl-${{ matrix.arch }}
+    needs: [musl]
+    if: ${{ !cancelled() }}
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    permissions:
+      packages: read
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x64, arm64]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: 'npm'
+          registry-url: 'https://npm.pkg.github.com'
+      - uses: actions/download-artifact@v8
+        with:
+          name: angle-linuxmusl-${{ matrix.arch }}
+          path: ${{ runner.temp }}/angle
+      - name: Use the built ANGLE
+        run: |
+          cat "$RUNNER_TEMP/angle/report.txt"
+          rm "$RUNNER_TEMP/angle/report.txt"
+          cp -R "$RUNNER_TEMP/angle/." deps/
+      - run: npm ci --ignore-scripts --libc=musl
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build in Alpine
+        run: >
+          docker run --rm -v "$PWD:/src" -w "/src" node:26-alpine sh -c
+          'apk add --no-cache build-base python3 &&
+          npm run rebuild'
+      - *built-angle
+      - name: npm test (opengl, under Xvfb)
+        run: >
+          docker run --rm --init -e HEADLESS_GL_TEST_NO_GPU=1 -e HEADLESS_GL_BACKEND=opengl -v "$PWD:/src" -w "/src" node:26-alpine sh -c
+          'apk add --no-cache libx11 mesa-gl mesa-dri-gallium xvfb-run font-dejavu &&
+          xvfb-run npm test'
+      - name: npm test (swiftshader)
+        if: ${{ !cancelled() }}
+        run: >
+          docker run --rm --init -e HEADLESS_GL_TEST_NO_GPU=1 -e HEADLESS_GL_BACKEND=swiftshader -v "$PWD:/src" -w "/src" node:26-alpine sh -c
+          'apk add --no-cache libx11 font-dejavu &&
+          npm test'

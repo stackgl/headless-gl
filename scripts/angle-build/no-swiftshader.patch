@@ -1,0 +1,17 @@
+Builds ANGLE without SwiftShader, which build.py takes from Electron's release instead, as scripts/angle-musl/musl.patch does for musl. angle_enable_swiftshader stays on, since it's what lets ANGLE choose SwiftShader as its Vulkan device.
+diff --git a/src/common/vulkan/BUILD.gn b/src/common/vulkan/BUILD.gn
+index aaf4379..ddeb413 100644
+--- a/src/common/vulkan/BUILD.gn
++++ b/src/common/vulkan/BUILD.gn
+@@ -83,11 +83,6 @@ if (angle_enable_vulkan || angle_build_vulkan_system_info) {
+       }
+ 
+       defines += [ "ANGLE_VK_SWIFTSHADER_ICD_JSON=\"${_sws_icd}\"" ]
+-
+-      data_deps += [
+-        "$swiftshader_dir/src/Vulkan:icd_file",
+-        "$swiftshader_dir/src/Vulkan:swiftshader_libvulkan",
+-      ]
+     }
+ 
+     public_deps = [
