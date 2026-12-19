@@ -1,6 +1,6 @@
 const { Linkable } = require('../linkable')
 const { gl } = require('../native-gl')
-const { guardExtensionMethods } = require('../lost-context')
+const { createdName, guardExtensionMethods } = require('../lost-context')
 const { checkObject } = require('../utils')
 const { WebGLVertexArrayObjectState } = require('../webgl-vertex-attribute')
 
@@ -34,9 +34,8 @@ class OESVertexArrayObject {
   createVertexArrayOES () {
     const { _ctx: ctx } = this
     const arrayId = gl.createVertexArrayOES.call(ctx)
-    if (arrayId <= 0) return null
-    const array = new WebGLVertexArrayObjectOES(arrayId, ctx, this)
-    this._vaos[arrayId] = array
+    const array = new WebGLVertexArrayObjectOES(createdName(arrayId), ctx, this)
+    if (arrayId > 0) this._vaos[arrayId] = array
     return array
   }
 

@@ -76,12 +76,20 @@ const OWN_EXTENSIONS = {
 // The extensions a lost context takes from the live one, and that a restored context keeps.
 const KEPT_EXTENSIONS = [LOSE_CONTEXT_EXTENSION, ...Object.keys(OWN_EXTENSIONS)]
 
-// An object that a create method returns while its context is lost, which the spec says is invalidated. A lost context's methods ignore it, and a restored context's set INVALID_OPERATION for it, as for an object from another context, since no context owns it. Its name isn't 0, a deleted object's name, for which they'd set INVALID_VALUE.
+// The name of an object that no GL object stands behind. It isn't 0, a deleted object's name, for which methods would set INVALID_VALUE, and GL never gives it.
+const NO_NAME = -1
+
+// An object that a create method returns while its context is lost, which the spec says is invalidated. A lost context's methods ignore it, and a restored context's set INVALID_OPERATION for it, as for an object from another context, since no context owns it.
 function invalidatedObject (Class, ctx) {
   const object = Object.create(Class.prototype)
-  object._ = -1
+  object._ = NO_NAME
   object._ctx = ctx
   return object
+}
+
+// The name for the object a live context's create method makes, from the one GL gave. ANGLE gives none, 0, once it has lost the context, which can be before a check point has found the loss. The method makes the object all the same, as Chrome's create methods do until Chrome learns of a loss, since the spec's create methods never return null. It gets NO_NAME, so the calls that use it do nothing, as every call to a context ANGLE has lost does. Callers leave it out of their objects by name, which only hold names GL gave.
+function createdName (name) {
+  return name > 0 ? name : NO_NAME
 }
 
 // Returns a function that gives what a method of a lost context, or of one of its extensions, returns, as the WebGL spec says: the values above, an invalidated object from a create method, false from an is method, null from the other methods that return a value, and nothing from the rest. created gives the classes of the objects the create methods return.
@@ -337,4 +345,4 @@ for (const name of new Set(webgl1Methods.concat(webgl2OnlyMethods))) {
   }[name]
 }
 
-module.exports = { LostContext, afterTask, guardExtensionMethods, watchForResets }
+module.exports = { LostContext, afterTask, createdName, guardExtensionMethods, watchForResets }

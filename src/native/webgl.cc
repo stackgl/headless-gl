@@ -1946,7 +1946,7 @@ GL_METHOD(UseProgram) {
 GL_METHOD(CreateBuffer) {
   GL_BOILERPLATE;
 
-  GLuint buffer;
+  GLuint buffer = 0;
   glGenBuffers(1, &buffer);
   inst->registerGLObj(GLOBJECT_TYPE_BUFFER, buffer);
 
@@ -1965,7 +1965,7 @@ GL_METHOD(BindBuffer) {
 GL_METHOD(CreateFramebuffer) {
   GL_BOILERPLATE;
 
-  GLuint buffer;
+  GLuint buffer = 0;
   glGenFramebuffers(1, &buffer);
   inst->registerGLObj(GLOBJECT_TYPE_FRAMEBUFFER, buffer);
 
@@ -2367,7 +2367,7 @@ GL_METHOD(BindRenderbuffer) {
 GL_METHOD(CreateRenderbuffer) {
   GL_BOILERPLATE;
 
-  GLuint renderbuffers;
+  GLuint renderbuffers = 0;
   glGenRenderbuffers(1, &renderbuffers);
 
   inst->registerGLObj(GLOBJECT_TYPE_RENDERBUFFER, renderbuffers);
@@ -4028,7 +4028,7 @@ GL_METHOD(ClearBufferfi) {
 
 GL_METHOD(CreateQuery) {
   GL_BOILERPLATE;
-  GLuint query;
+  GLuint query = 0;
   glGenQueries(1, &query);
   info.GetReturnValue().Set(Nan::New(query));
 }
@@ -4152,7 +4152,7 @@ GL_METHOD(GetQueryObjectEXT) {
 
 GL_METHOD(CreateSampler) {
   GL_BOILERPLATE;
-  GLuint sampler;
+  GLuint sampler = 0;
   glGenSamplers(1, &sampler);
   info.GetReturnValue().Set(Nan::New(sampler));
 }
@@ -4266,7 +4266,7 @@ GL_METHOD(GetSyncParameter) {
 
 GL_METHOD(CreateTransformFeedback) {
   GL_BOILERPLATE;
-  GLuint tf;
+  GLuint tf = 0;
   glGenTransformFeedbacks(1, &tf);
   info.GetReturnValue().Set(Nan::New(tf));
 }
@@ -4505,7 +4505,7 @@ GL_METHOD(UniformBlockBinding) {
 
 GL_METHOD(CreateVertexArray) {
   GL_BOILERPLATE;
-  GLuint vao;
+  GLuint vao = 0;
   glGenVertexArrays(1, &vao);
   info.GetReturnValue().Set(Nan::New(vao));
 }

@@ -406,6 +406,59 @@ tape('context loss: a GPU reset loses the context at the next check point, such 
   t.end()
 })
 
+tape('context loss: after a GPU reset that no check point has found yet, create methods and fenceSync return objects, as in Chrome, and the calls that use them do nothing', resetOptions, function (t) {
+  const gl = createContext(2, 2, {}, { contextType: 'webgl2' })
+  const gl1 = createContext(2, 2)
+  const timer = gl1.getExtension('EXT_disjoint_timer_query')
+  const vertexArrays = gl1.getExtension('OES_vertex_array_object')
+  const timerQueryPrototype = timer && Object.getPrototypeOf(timer.createQueryEXT())
+  const vertexArrayPrototype = Object.getPrototypeOf(vertexArrays.createVertexArrayOES())
+  simulateReset(gl)
+  simulateReset(gl1)
+
+  const created = {
+    createBuffer: createContext.WebGLBuffer,
+    createFramebuffer: createContext.WebGLFramebuffer,
+    createProgram: createContext.WebGLProgram,
+    createQuery: createContext.WebGLQuery,
+    createRenderbuffer: createContext.WebGLRenderbuffer,
+    createSampler: createContext.WebGLSampler,
+    createTexture: createContext.WebGLTexture,
+    createTransformFeedback: createContext.WebGLTransformFeedback,
+    createVertexArray: createContext.WebGLVertexArrayObject
+  }
+  for (const [name, Class] of Object.entries(created)) {
+    t.ok(gl[name]() instanceof Class, `${name} returns a ${Class.name}`)
+  }
+  t.ok(gl.createShader(gl.VERTEX_SHADER) instanceof createContext.WebGLShader, 'createShader returns a WebGLShader')
+  t.ok(gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0) instanceof createContext.WebGLSync, 'and so does fenceSync, with a WebGLSync')
+  t.equal(Object.getPrototypeOf(vertexArrays.createVertexArrayOES()), vertexArrayPrototype, 'createVertexArrayOES returns a WebGLVertexArrayObjectOES')
+  if (timer) {
+    t.equal(Object.getPrototypeOf(timer.createQueryEXT()), timerQueryPrototype, 'createQueryEXT returns a WebGLTimerQueryEXT')
+  }
+
+  t.doesNotThrow(() => {
+    const buffer = gl.createBuffer()
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
+    gl.bufferData(gl.ARRAY_BUFFER, 16, gl.STATIC_DRAW)
+    gl.deleteBuffer(buffer)
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture())
+    gl.bindVertexArray(gl.createVertexArray())
+    vertexArrays.bindVertexArrayOES(vertexArrays.createVertexArrayOES())
+    if (timer) {
+      // regl's profiler starts a query as soon as it has created it.
+      timer.beginQueryEXT(timer.TIME_ELAPSED_EXT, timer.createQueryEXT())
+      timer.endQueryEXT(timer.TIME_ELAPSED_EXT)
+    }
+  }, 'and the calls that use them do nothing')
+  t.equal(gl.drawingBufferWidth, 2, 'the create methods aren\'t check points, so the context isn\'t lost yet')
+  t.ok(gl.isContextLost(), 'until a check point finds the reset')
+  t.ok(gl1.isContextLost(), 'in either context')
+  gl.getExtension('STACKGL_destroy_context').destroy()
+  gl1.getExtension('STACKGL_destroy_context').destroy()
+  t.end()
+})
+
 tape('context loss: canceling webglcontextlost after a GPU reset restores the context a second later, without restoreContext, as in Chrome', resetOptions, async function (t) {
   const gl = createContext(2, 2, {}, { contextType: 'webgl2' })
   const lose = gl.getExtension('WEBGL_lose_context')

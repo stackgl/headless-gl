@@ -87,7 +87,7 @@ const { getWebGLBlendFuncExtended, SRC1_FACTORS } = require('./extensions/webgl-
 const { getEXTDisjointTimerQuery } = require('./extensions/ext-disjoint-timer-query')
 const { getEXTDisjointTimerQueryWebGL2, QUERY_COUNTER_BITS_EXT, TIMESTAMP_EXT } = require('./extensions/ext-disjoint-timer-query-webgl2')
 const { WebGLLoseContext } = require('./extensions/webgl-lose-context')
-const { LostContext, afterTask, watchForResets } = require('./lost-context')
+const { LostContext, afterTask, createdName, watchForResets } = require('./lost-context')
 const { isFloatPixels, sourceColorSpace, toColorSpace } = require('./color-spaces')
 
 // The pixelFormats of float ImageData: the HTML spec's 'rgba-float16', and 'rgba-float32', which Chrome and @napi-rs/canvas also take.
@@ -1438,74 +1438,65 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
 
   createBuffer () {
     const id = super.createBuffer()
-    if (id <= 0) return null
-    const webGLBuffer = new WebGLBuffer(id, this)
-    this._buffers[id] = webGLBuffer
+    const webGLBuffer = new WebGLBuffer(createdName(id), this)
+    if (id > 0) this._buffers[id] = webGLBuffer
     return webGLBuffer
   }
 
   createFramebuffer () {
     const id = super.createFramebuffer()
-    if (id <= 0) return null
-    const webGLFramebuffer = new WebGLFramebuffer(id, this)
-    this._framebuffers[id] = webGLFramebuffer
+    const webGLFramebuffer = new WebGLFramebuffer(createdName(id), this)
+    if (id > 0) this._framebuffers[id] = webGLFramebuffer
     return webGLFramebuffer
   }
 
   createProgram () {
     const id = super.createProgram()
-    if (id <= 0) return null
-    const webGLProgram = new WebGLProgram(id, this)
-    this._programs[id] = webGLProgram
+    const webGLProgram = new WebGLProgram(createdName(id), this)
+    if (id > 0) this._programs[id] = webGLProgram
     return webGLProgram
   }
 
   createQuery () {
     const id = super.createQuery()
-    if (id <= 0) return null
-    const query = new WebGLQuery(id, this)
-    this._queries[id] = query
+    const query = new WebGLQuery(createdName(id), this)
+    if (id > 0) this._queries[id] = query
     return query
   }
 
   createRenderbuffer () {
     const id = super.createRenderbuffer()
-    if (id <= 0) return null
-    const webGLRenderbuffer = new WebGLRenderbuffer(id, this)
-    this._renderbuffers[id] = webGLRenderbuffer
+    const webGLRenderbuffer = new WebGLRenderbuffer(createdName(id), this)
+    if (id > 0) this._renderbuffers[id] = webGLRenderbuffer
     return webGLRenderbuffer
   }
 
   createSampler () {
     const id = super.createSampler()
-    if (id <= 0) return null
-    const sampler = new WebGLSampler(id, this)
-    this._samplers[id] = sampler
+    const sampler = new WebGLSampler(createdName(id), this)
+    if (id > 0) this._samplers[id] = sampler
     return sampler
   }
 
   createTexture () {
     const id = super.createTexture()
-    if (id <= 0) return null
-    const webGlTexture = new WebGLTexture(id, this)
-    this._textures[id] = webGlTexture
+    const webGlTexture = new WebGLTexture(createdName(id), this)
+    if (id > 0) this._textures[id] = webGlTexture
     return webGlTexture
   }
 
   createTransformFeedback () {
     const id = super.createTransformFeedback()
-    if (id <= 0) return null
-    const transformFeedback = new WebGLTransformFeedback(id, this)
-    this._transformFeedbacks[id] = transformFeedback
+    const transformFeedback = new WebGLTransformFeedback(createdName(id), this)
+    if (id > 0) this._transformFeedbacks[id] = transformFeedback
     return transformFeedback
   }
 
   createVertexArray () {
     // TODO: do not expose VAO methods in WebGL 1
     const arrayId = super.createVertexArray()
-    if (arrayId <= 0) return null
-    const array = new WebGLVertexArrayObject(arrayId, this)
-    this._vaos[arrayId] = array
+    const array = new WebGLVertexArrayObject(createdName(arrayId), this)
+    if (arrayId > 0) this._vaos[arrayId] = array
     return array
   }
 
@@ -1891,11 +1882,8 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
       return null
     }
     const id = super.createShader(type)
-    if (id < 0) {
-      return null
-    }
-    const result = new WebGLShader(id, this, type)
-    this._shaders[id] = result
+    const result = new WebGLShader(createdName(id), this, type)
+    if (id > 0) this._shaders[id] = result
     return result
   }
 
@@ -4246,10 +4234,17 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     }
   }
 
+  // Its arguments are checked here, as Chrome checks them, so that GL giving no name means ANGLE has lost the context, and the object is made all the same, as by the create methods.
   fenceSync (condition, flags) {
-    const id = super.fenceSync(condition | 0, flags | 0)
-    if (id <= 0) return null
-    return new WebGLSync(id, this)
+    if ((condition | 0) !== this.SYNC_GPU_COMMANDS_COMPLETE) {
+      this.setError(this.INVALID_ENUM)
+      return null
+    }
+    if ((flags | 0) !== 0) {
+      this.setError(this.INVALID_VALUE)
+      return null
+    }
+    return new WebGLSync(createdName(super.fenceSync(condition | 0, 0)), this)
   }
 
   deleteSync (sync) {

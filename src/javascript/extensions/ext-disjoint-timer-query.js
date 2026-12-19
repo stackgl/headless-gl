@@ -1,5 +1,5 @@
 const { gl } = require('../native-gl')
-const { guardExtensionMethods } = require('../lost-context')
+const { createdName, guardExtensionMethods } = require('../lost-context')
 const { checkConstructedByContext } = require('../illegal-constructor')
 
 // A query object of EXT_disjoint_timer_query, which only its createQueryEXT makes. As in browsers, it isn't a global.
@@ -34,9 +34,8 @@ class EXTDisjointTimerQuery {
 
   createQueryEXT () {
     const id = gl.createQueryEXT.call(this._ctx)
-    if (id <= 0) return null
-    const query = new WebGLTimerQueryEXT(id, this._ctx)
-    this._queries.set(id, query)
+    const query = new WebGLTimerQueryEXT(createdName(id), this._ctx)
+    if (id > 0) this._queries.set(id, query)
     return query
   }
 
