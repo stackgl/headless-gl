@@ -198,7 +198,7 @@ GLenum OverrideDrawBufferEnum(GLenum buffer) {
 
 std::set<std::string> GetStringSetFromCString(const char *cstr) {
   std::set<std::string> result;
-  std::istringstream iss(cstr); // Create an input string stream
+  std::istringstream iss(cstr ? cstr : ""); // Create an input string stream
   std::string word;
 
   // Use the string stream to extract words separated by spaces
@@ -207,6 +207,14 @@ std::set<std::string> GetStringSetFromCString(const char *cstr) {
   }
 
   return result;
+}
+
+// Records the extensions that ANGLE has enabled, after a request. glGetString gives NULL once ANGLE has lost the context, which can be before a check point has found the loss, and the record then stays as it was.
+static void RecordEnabledExtensions(WebGLRenderingContext *inst) {
+  const char *extensionsString = reinterpret_cast<const char *>(glGetString(GL_EXTENSIONS));
+  if (extensionsString) {
+    inst->enabledExtensions = GetStringSetFromCString(extensionsString);
+  }
 }
 
 std::string JoinStringSet(const std::set<std::string> &inputSet,
@@ -3047,8 +3055,7 @@ GL_METHOD(GetExtension) {
         printf("Warning: could not enable ANGLE extension: %s\n", ext.c_str());
       } else {
         glRequestExtensionANGLE(ext.c_str());
-        const char *extensionsString = (const char *)glGetString(GL_EXTENSIONS);
-        inst->enabledExtensions = GetStringSetFromCString(extensionsString);
+        RecordEnabledExtensions(inst);
       }
     }
   }
@@ -3059,8 +3066,7 @@ GL_METHOD(GetExtension) {
       if (inst->requestableExtensions.count(ext.c_str()) != 0 &&
           inst->enabledExtensions.count(ext.c_str()) == 0) {
         glRequestExtensionANGLE(ext.c_str());
-        const char *extensionsString = (const char *)glGetString(GL_EXTENSIONS);
-        inst->enabledExtensions = GetStringSetFromCString(extensionsString);
+        RecordEnabledExtensions(inst);
       }
     }
   }
@@ -3410,8 +3416,7 @@ GL_METHOD(EnableMultisampling) {
       }
     }
     // As after getExtension's requests, so that the record of what's enabled includes them.
-    const char *extensionsString = (const char *)glGetString(GL_EXTENSIONS);
-    inst->enabledExtensions = GetStringSetFromCString(extensionsString);
+    RecordEnabledExtensions(inst);
   }
   GLint maxSamples = 0;
   glGetIntegerv(GL_MAX_SAMPLES_ANGLE, &maxSamples);

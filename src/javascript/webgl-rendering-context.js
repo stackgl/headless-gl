@@ -1838,8 +1838,9 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     const error = this.getError()
     this._restoreError(error)
 
-    if (error === this.NO_ERROR) {
-      const texture = this._getTexImage(target)
+    // No texture may be bound, though GL found no error, once ANGLE has lost the context, which can be before a check point has found the loss.
+    const texture = error === this.NO_ERROR && this._getTexImage(target)
+    if (texture) {
       texture._format = gl.RGBA
       texture._type = gl.UNSIGNED_BYTE
     }
@@ -3962,8 +3963,9 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
       data)
     const error = this.getError()
     this._restoreError(error)
-    if (error === this.NO_ERROR) {
-      const texture = this._getTexImage(target)
+    // No texture may be bound, though GL found no error, once ANGLE has lost the context, which can be before a check point has found the loss.
+    const texture = error === this.NO_ERROR && this._getTexImage(target)
+    if (texture) {
       texture._format = format
       texture._type = type
     }
@@ -4772,10 +4774,14 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
   }
 
   // The largest drawing buffer the GPU allows, which WebGL makes instead of a larger one. Its color is a texture, its depth and stencil a renderbuffer, and it's drawn with a viewport.
+  // It's read once, when the context makes its first drawing buffer, as Chrome reads its limit, since GL gives no limits once ANGLE has lost the context, which can be before a check point has found the loss.
   _maxDrawingBufferSize () {
-    const size = Math.min(super.getParameter(this.MAX_TEXTURE_SIZE), super.getParameter(this.MAX_RENDERBUFFER_SIZE))
-    const [maxViewportWidth, maxViewportHeight] = super.getParameter(this.MAX_VIEWPORT_DIMS)
-    return [Math.min(size, maxViewportWidth), Math.min(size, maxViewportHeight)]
+    if (!this._drawingBufferLimit) {
+      const size = Math.min(super.getParameter(this.MAX_TEXTURE_SIZE), super.getParameter(this.MAX_RENDERBUFFER_SIZE))
+      const [maxViewportWidth, maxViewportHeight] = super.getParameter(this.MAX_VIEWPORT_DIMS)
+      this._drawingBufferLimit = [Math.min(size, maxViewportWidth), Math.min(size, maxViewportHeight)]
+    }
+    return this._drawingBufferLimit
   }
 
   _allocateDrawingBuffer (width, height) {

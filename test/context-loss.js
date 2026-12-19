@@ -459,6 +459,28 @@ tape('context loss: after a GPU reset that no check point has found yet, create 
   t.end()
 })
 
+tape('context loss: after a GPU reset that no check point has found yet, getExtension, resizing, and uploads neither crash nor throw', resetOptions, function (t) {
+  // Extensions that ANGLE enables when they're asked for. It gave no extension string then, which crashed the process.
+  const extensions = { webgl: 'OES_vertex_array_object', webgl2: 'EXT_color_buffer_float' }
+  for (const [contextType, extension] of Object.entries(extensions)) {
+    const gl = createContext(2, 2, {}, { contextType })
+    simulateReset(gl)
+    t.ok(gl.getExtension(extension), `${contextType}: getExtension gives ${extension}`)
+    gl.canvas.width = 4
+    t.equal(gl.drawingBufferWidth, 4, `${contextType}: setting the canvas's width resizes the drawing buffer`)
+    gl.getExtension('STACKGL_resize_drawingbuffer').resize(8, 8)
+    t.equal(gl.drawingBufferWidth, 8, `${contextType}: and so does STACKGL_resize_drawingbuffer`)
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture())
+    t.doesNotThrow(() => {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
+      gl.copyTexImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 0, 0, 1, 1, 0)
+    }, `${contextType}: texImage2D and copyTexImage2D do nothing`)
+    t.ok(gl.isContextLost(), `${contextType}: and the next check point finds the reset`)
+    gl.getExtension('STACKGL_destroy_context').destroy()
+  }
+  t.end()
+})
+
 tape('context loss: canceling webglcontextlost after a GPU reset restores the context a second later, without restoreContext, as in Chrome', resetOptions, async function (t) {
   const gl = createContext(2, 2, {}, { contextType: 'webgl2' })
   const lose = gl.getExtension('WEBGL_lose_context')
