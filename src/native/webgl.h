@@ -102,8 +102,8 @@ struct WebGLRenderingContext : public node::ObjectWrap {
     next = prev = NULL;
   }
 
-  // Constructor. backend names the ANGLE backend to create the context on, as the JavaScript backend option does, or is empty for ANGLE's default display.
-  WebGLRenderingContext(bool createWebGL2Context, const std::string &backend);
+  // Constructor. backend names the ANGLE backend to create the context on, as the JavaScript backend option does, or is empty for ANGLE's default display. highPerformance says whether the context's powerPreference is 'high-performance', which DisplayName explains.
+  WebGLRenderingContext(bool createWebGL2Context, const std::string &backend, bool highPerformance);
   virtual ~WebGLRenderingContext();
 
   // Context validation

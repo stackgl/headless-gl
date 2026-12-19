@@ -364,13 +364,23 @@ bool CaseInsensitiveCompare(const std::string &a, const std::string &b) {
   return aLower < bLower;
 };
 
-// The attributes of eglGetPlatformDisplay that select each backend, by the name the JavaScript backend option gives it.
+// The name of the display a context is on, which DISPLAYS keys it under: its backend's, as the JavaScript backend option names it.
+// With Metal, a context whose powerPreference is 'high-performance' is on a display of its own, which asks Metal for a discrete GPU, as Chrome's is. ANGLE's other backends reject the attribute that asks, and Chrome ignores powerPreference with them.
+static std::string DisplayName(const std::string &backend, bool highPerformance) {
+  return backend == "metal" && highPerformance ? "metal high-performance" : backend;
+}
+
+// The attributes of eglGetPlatformDisplay that select each display, by the name DisplayName gives it.
 static bool GetBackendDisplayAttributes(const std::string &backend,
                                         std::vector<EGLAttrib> &attributes) {
   if (backend == "opengl") {
     attributes = {EGL_PLATFORM_ANGLE_TYPE_ANGLE, EGL_PLATFORM_ANGLE_TYPE_OPENGL_ANGLE};
-  } else if (backend == "metal") {
+  } else if (backend == "metal" || backend == "metal high-performance") {
     attributes = {EGL_PLATFORM_ANGLE_TYPE_ANGLE, EGL_PLATFORM_ANGLE_TYPE_METAL_ANGLE};
+    // ANGLE takes a display without the attribute to be a low-power one, so only the high-performance display has it, and the two are different displays.
+    if (backend == "metal high-performance") {
+      attributes.insert(attributes.end(), {EGL_POWER_PREFERENCE_ANGLE, EGL_HIGH_POWER_ANGLE});
+    }
   } else if (backend == "d3d11") {
     attributes = {EGL_PLATFORM_ANGLE_TYPE_ANGLE, EGL_PLATFORM_ANGLE_TYPE_D3D11_ANGLE};
 #ifdef _WIN32
@@ -524,7 +534,8 @@ static void ResetDisplay(const std::string &backend, EGLDisplay display) {
   WebGLRenderingContext::DISPLAYS.erase(backend);
 }
 
-WebGLRenderingContext::WebGLRenderingContext(bool createWebGL2Context, const std::string &backend)
+WebGLRenderingContext::WebGLRenderingContext(bool createWebGL2Context, const std::string &backend,
+                                             bool highPerformance)
     : display(EGL_NO_DISPLAY), state(GLCONTEXT_STATE_INIT), unpack_flip_y(false),
       unpack_premultiply_alpha(false), unpack_colorspace_conversion(0x9244), unpack_alignment(4),
       isWebGL2(createWebGL2Context), webGLToANGLEExtensions(&CaseInsensitiveCompare),
@@ -584,8 +595,8 @@ WebGLRenderingContext::WebGLRenderingContext(bool createWebGL2Context, const std
     }
   }
 
-  displayKey = backend;
-  display = GetDisplay(backend, errorMessage);
+  displayKey = DisplayName(backend, highPerformance);
+  display = GetDisplay(displayKey, errorMessage);
   if (display == EGL_NO_DISPLAY) {
     state = GLCONTEXT_STATE_ERROR;
     return;
@@ -1015,8 +1026,11 @@ GL_METHOD(New) {
   bool createWebGL2Context = contextType == "webgl2";
   // The backend's name, or an empty string or undefined for ANGLE's default display.
   std::string backend = info[1]->IsString() ? *Nan::Utf8String(info[1]) : "";
+  // Whether the context's powerPreference is 'high-performance'.
+  bool highPerformance = info[2]->IsTrue();
 
-  WebGLRenderingContext *instance = new WebGLRenderingContext(createWebGL2Context, backend);
+  WebGLRenderingContext *instance =
+      new WebGLRenderingContext(createWebGL2Context, backend, highPerformance);
 
   if (instance->state != GLCONTEXT_STATE_OK) {
     // The JavaScript lists the message under the backend, so it's only the reason.

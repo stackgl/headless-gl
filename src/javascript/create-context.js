@@ -47,7 +47,8 @@ function nativeRenderer (ctx) {
 // Creates the native context on the first of the backends that the canvas's backend allows that works, which for 'auto' can be one of several.
 // With failIfMajorPerformanceCaveat, a backend whose context would render on the CPU doesn't count as working.
 // When none works, the error lists each backend with its reason, including those 'auto' couldn't try here. With NODE_DEBUG=gl, each one's reason is printed as it fails, after what ANGLE logged, and so is the backend that works.
-function createNativeContext (canvas, contextType, failIfMajorPerformanceCaveat) {
+// highPerformance says whether the context's powerPreference is 'high-performance', which asks Metal for a discrete GPU, on a Mac that has one.
+function createNativeContext (canvas, contextType, failIfMajorPerformanceCaveat, highPerformance) {
   let backends
   try {
     backends = backendsToTry(canvas._backend || 'auto')
@@ -68,7 +69,7 @@ function createNativeContext (canvas, contextType, failIfMajorPerformanceCaveat)
     }
     let ctx
     try {
-      ctx = withSwiftShaderDriverFiles(backend, () => new WebGLRenderingContextHelper(contextType, backend))
+      ctx = withSwiftShaderDriverFiles(backend, () => new WebGLRenderingContextHelper(contextType, backend, highPerformance))
     } catch (error) {
       fail(backend, error.message)
       continue
@@ -126,7 +127,7 @@ function createContextFor (canvas, attributes, contextType, wrapper, extensions)
     flag(attributes, 'desynchronized', false),
     flag(attributes, 'xrCompatible', false))
 
-  const ctx = createNativeContext(canvas, contextType, contextAttributes.failIfMajorPerformanceCaveat)
+  const ctx = createNativeContext(canvas, contextType, contextAttributes.failIfMajorPerformanceCaveat, contextAttributes.powerPreference === 'high-performance')
 
   ctx._ = CONTEXT_COUNTER++
 

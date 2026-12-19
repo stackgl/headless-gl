@@ -5,7 +5,7 @@ const path = require('node:path')
 const tape = require('tape')
 const createContext = require('../index')
 const { createCanvas, HeadlessCanvas } = createContext
-const { WebGLRenderingContextHelper } = require('../src/javascript/webgl-rendering-context')
+const { WebGLRenderingContextHelper, unwrapContext } = require('../src/javascript/webgl-rendering-context')
 
 const RENDERERS = {
   opengl: /OpenGL/,
@@ -327,6 +327,62 @@ tape('backend: two backends in one process', function (t) {
 })
 
 // The d3d11 display is set up once per process, for its first d3d11 context, so this runs in a process of its own. On a machine without a GPU, such as GitHub's runners, d3d11 renders with WARP anyway, so there it shows that ANGLE takes the attribute.
+// Whether two contexts share their textures, which contexts on one display do.
+function sharesTextures (a, b) {
+  return unwrapContext(a)._sharesTexturesWith(unwrapContext(b))
+}
+
+tape('backend: powerPreference \'high-performance\' puts a Metal context on a display of its own, which asks for a discrete GPU, and the other backends ignore it', async function (t) {
+  for (const backend of Object.keys(RENDERERS)) {
+    let fast
+    try {
+      fast = createContext(2, 2, { powerPreference: 'high-performance' }, { backend })
+    } catch (error) {
+      if (shouldWork(backend)) {
+        t.fail(`${backend} should work here: ${error.message}`)
+      }
+      continue
+    }
+    const other = createContext(2, 2, {}, { backend })
+    const fast2 = createContext(2, 2, { powerPreference: 'high-performance' }, { backend })
+    const ownDisplay = backend === 'metal'
+    t.match(renderer(fast), RENDERERS[backend], `${backend}: a high-performance context renders on ${renderer(fast)}`)
+    t.equal(sharesTextures(fast, other), !ownDisplay, ownDisplay
+      ? 'metal: it\'s on another display than a default context, so they don\'t share textures'
+      : `${backend}: it's on the same display as a default context`)
+    t.ok(sharesTextures(fast, fast2), `${backend}: and on the same display as another high-performance context`)
+
+    // Uploading its canvas into the other context reads it back where they don't share textures.
+    fast.clearColor(0, 1, 0, 1)
+    fast.clear(fast.COLOR_BUFFER_BIT)
+    other.bindTexture(other.TEXTURE_2D, other.createTexture())
+    other.texImage2D(other.TEXTURE_2D, 0, other.RGBA, other.RGBA, other.UNSIGNED_BYTE, fast.canvas)
+    other.bindFramebuffer(other.FRAMEBUFFER, other.createFramebuffer())
+    other.framebufferTexture2D(other.FRAMEBUFFER, other.COLOR_ATTACHMENT0, other.TEXTURE_2D, other.getParameter(other.TEXTURE_BINDING_2D), 0)
+    const pixel = new Uint8Array(4)
+    other.readPixels(0, 0, 1, 1, other.RGBA, other.UNSIGNED_BYTE, pixel)
+    t.deepEqual(Array.from(pixel), [0, 255, 0, 255], `${backend}: its canvas uploads into a default context`)
+
+    if (ownDisplay) {
+      // A restored context gets the attributes the lost one had, and so its display.
+      const lose = fast.getExtension('WEBGL_lose_context')
+      fast.canvas.addEventListener('webglcontextlost', event => event.preventDefault(), { once: true })
+      lose.loseContext()
+      await new Promise(resolve => setImmediate(resolve))
+      await new Promise(resolve => {
+        fast.canvas.addEventListener('webglcontextrestored', resolve, { once: true })
+        lose.restoreContext()
+      })
+      t.equal(fast.getContextAttributes().powerPreference, 'high-performance', 'metal: a restored context is still high-performance')
+      t.ok(sharesTextures(fast, fast2) && !sharesTextures(fast, other), 'metal: and on the high-performance display')
+    }
+    for (const gl of [fast, other, fast2]) {
+      destroy(gl)
+    }
+  }
+  t.end()
+})
+
 tape('backend: HEADLESS_GL_FORCE_WARP=1 makes d3d11 render with WARP', { skip: process.platform !== 'win32' }, function (t) {
   const env = Object.assign({}, process.env, { HEADLESS_GL_FORCE_WARP: '1' })
   const script = 'const gl = require(process.argv[1])(1, 1, {}, { backend: "d3d11" }); gl.clearColor(0, 1, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); const pixel = new Uint8Array(4); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); process.stdout.write(gl.getParameter(gl.getExtension("WEBGL_debug_renderer_info").UNMASKED_RENDERER_WEBGL) + "\\n" + pixel.join())'
