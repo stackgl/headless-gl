@@ -1,13 +1,13 @@
 #!/bin/sh
 # Builds ANGLE's libEGL.so and libGLESv2.so, and the Vulkan loader libvulkan.so.1 that its SwiftShader backend loads, for musl with Alpine's clang, the way Alpine's chromium package does. It also adds SwiftShader itself from Alpine's package.
 # build.sh runs this in an alpine:3.23 container, with the work folder at /work, this folder at /scripts, and the deps/ folder for the container's architecture at /dist.
-# The source is Electron 43.8.6's ANGLE plus the 74 ANGLE patches Electron applies on top, so musl gets the same ANGLE as the other platforms in deps/.
+# The source is Electron 43.10.1's ANGLE plus the 141 ANGLE patches Electron applies on top, so musl gets the same ANGLE as the other platforms in deps/.
 set -eu
 
-# Electron 43.8.6's ANGLE: Chromium 150.0.7871.250's DEPS pin.
+# Electron 43.10.1's ANGLE: Chromium 150.0.7871.250's DEPS pin.
 ANGLE_REV=c5bf49e78850a5335a8fa2a7bfb53b559fbfc927
-# Electron v43.8.6, for the patches in patches/angle.
-ELECTRON_REV=294458de94162d6f71ab2d740cdd5d5643d32aad
+# Electron v43.10.1, for the patches in patches/angle.
+ELECTRON_REV=9ce6af67ef5e8dccf6a8584a48618c9b5ad2b117
 # ANGLE's DEPS paths that gn needs to generate the build, fetched at the revisions DEPS pins.
 # Some are only there because gn reads their build files: tools/rust and third_party/rust even with Rust off, vulkan-tools for the mock ICD, and from SwiftShader just src/Vulkan/vulkan.gni (see musl.patch).
 DEPS_PATHS="build buildtools testing tools/clang tools/rust third_party/rust third_party/abseil-cpp third_party/zlib

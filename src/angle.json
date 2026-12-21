@@ -1,49 +1,49 @@
 {
-  "release": "angle-electron-43.8.6-1",
+  "release": "angle-electron-43.10.1-1",
   "libraries": {
     "darwin/dylib": {
-      "libEGL.dylib": "dd89fd0f772b64a4e55a669b5fa0e838c17ee946f4364a340f05cb78e3f906e3",
-      "libGLESv2.dylib": "4f0b914390e17dc28c2dbde36a0d3c825a98cb91d00c6ed84d1bea9f1fbf7777"
+      "libEGL.dylib": "9ee8c3949e33a31c6510a05ae78354fcd36af0e8d7405ea9c3b48bb36b72a1cc",
+      "libGLESv2.dylib": "59f09cb6533a74e02fef6646e6c9d5e7a9b6e12ab16f05d66fafaae113b39012"
     },
     "darwin-arm64/dylib": {
-      "libEGL.dylib": "9f3bd4d5a0e2fbc97286623599046ea1de67e65fd5d897ed8714b1595fd94dec",
-      "libGLESv2.dylib": "001363a78dbfb065b322501d665d650a71001e4a04ec399e751351f6c3b8ebb1"
+      "libEGL.dylib": "9dc9691281706145271767fda0dd1703c2f0b5f12522cd442284dd31af4fedd6",
+      "libGLESv2.dylib": "da316fc6a16ac594c1ae26e8be76a1ec9d7941da0ab063261e3f627273dd0440"
     },
     "linux/so": {
-      "libEGL.so": "04f401e115adbbaad0e8eb574ea95f9fb4c62a729cde6b396fd1f2eec203ef71",
-      "libGLESv2.so": "21ae2ed8514ce8319f0dbd57c9b4295793d178b402142b3541e641e1b743a283",
-      "libvk_swiftshader.so": "b5d29a789408670ba36a95ef24a980eef60ef1ec3bbdd45f06987c114a6a4144",
-      "libvulkan.so.1": "b32234eaeed9afc65b6ab16f951e15ea229da799fe7b5054d7bd18911b268038",
+      "libEGL.so": "f04d36e03fe2e8341e2b11201d107d62e35e42419ba71b49480f0dbbae82553e",
+      "libGLESv2.so": "291136a79a6dba10dd356e52cdb362fb70def559997e1c3e0509d7ef1ab7e4b2",
+      "libvk_swiftshader.so": "92e60d707996a85737741424ca574a0c20a33d1cd73ed5fd37663495552d67c6",
+      "libvulkan.so.1": "05ce02122d045b9e89b0efdf8cbb338ab3b9dacc14e4ba1859658ebbf7a6624b",
       "vk_swiftshader_icd.json": "c9eef28b6b984fec220ef0abfecc40b502d46946706e47bfe97707027cb818bd"
     },
     "linux-arm64/so": {
-      "libEGL.so": "c9281cc49e9f6e138055cda6ae731a2f532276dece85a759d3293e2cbf482987",
-      "libGLESv2.so": "6e23db491b603b886574190d9a4e48d4fabc557e142c2aa945a4f80deea55c7a",
-      "libvk_swiftshader.so": "8ac089c413df31973882900630e1ce4edc3b494409412ef4bdd76b579f8a322b",
-      "libvulkan.so.1": "c24c5f6a92d57b96679427bb90289f6ad38309579251cd4d87a7bf2167439c94",
+      "libEGL.so": "d724705203d396bd61ef69aeff5a2c358df7995bb15447448e7108aef6cbec89",
+      "libGLESv2.so": "7eca2d05dec0e954ca3aa1c08b1e9aba0c5d7d1e47450f37d6ae6661606b05dc",
+      "libvk_swiftshader.so": "a6071e4ab603c77536ec5f252e64778034c882150952577877bbb7d24f39f722",
+      "libvulkan.so.1": "ab70576a9622ebe3e7900c62c6d7611d980d81a37989bd6afc319bf865787c18",
       "vk_swiftshader_icd.json": "c9eef28b6b984fec220ef0abfecc40b502d46946706e47bfe97707027cb818bd"
     },
     "linuxmusl/so": {
       "libEGL.so": "f965fe46815289d9ab263ea999251f561120f7640d68a73eeabd888f75d3844b",
-      "libGLESv2.so": "f4f9021dedbfeff9898db4a32b64f45aecac298755f5682276c1a1265f4f3528",
+      "libGLESv2.so": "327a185a66acb83e5e5f4be7f6491538da4e7e6fbddc594c54227805611fc838",
       "libvk_swiftshader.so": "750d0fbaa03e33e02025c35cf7ffa8cf1d7ecb0aececa8e27bb3e06ef8f721f4",
       "libvulkan.so.1": "6dac957a760954eb544273e848ad697cb2df983c9251886992c1a4c6d4adcd02",
       "vk_swiftshader_icd.json": "c9eef28b6b984fec220ef0abfecc40b502d46946706e47bfe97707027cb818bd"
     },
     "linuxmusl-arm64/so": {
       "libEGL.so": "af45acba75f60ee3db18ee939e5f49be3a130d2cd6017463452d3db7ad8415d7",
-      "libGLESv2.so": "bddebba6247343784eddc07880c8f16af3e5056a3183f7c0d9f28f102b73c4c0",
+      "libGLESv2.so": "4e49af540cc0c3883046bf01f9facd38e301863d3b5821478ba89eeb3eb52bc9",
       "libvk_swiftshader.so": "7860ffcbae04235d0fcf7ece2e4311bc743402565e924bee901bd5e08c9bdbad",
       "libvulkan.so.1": "130ebd9178a5d2a8c42e2e45e8cea7825c7d08da3c77c592d4c5e0609831a236",
       "vk_swiftshader_icd.json": "c9eef28b6b984fec220ef0abfecc40b502d46946706e47bfe97707027cb818bd"
     },
     "windows/dll": {
-      "libEGL.dll": "c8d3089aabde9e9f080fe0ebbf7ab0dba50202e8003ad290fa809f2842841758",
-      "libGLESv2.dll": "91acdc0649325d52c3619f9376156f00adeca89114fadaf9c51595fe52cbd707"
+      "libEGL.dll": "293808c97f2b5482f876a55dc533c7f2fb5ff0a6462c59e50b880d0df3556d8c",
+      "libGLESv2.dll": "be35bfef1e527ec3fda08f5c1fd8d88cdacfc5074c044742e7d70b5134581af8"
     },
     "windows-arm64/dll": {
-      "libEGL.dll": "d02c2bd971a34445a906669af33b4136e22ca17a05d4e7427d6ed5e8fca3c869",
-      "libGLESv2.dll": "3b1df2a04230adae614cb50d853e60df028e0d10f43f2b405a82b545f19ea2d2"
+      "libEGL.dll": "5904598cb0b9b3c055646b53f53a43ba3a49fecc5555481e2fe60e5aff40f331",
+      "libGLESv2.dll": "76cc11e9b388c48a737659af1e7ad8119e8130d98bc56c0f47d8bcabb0b3d332"
     }
   }
 }
