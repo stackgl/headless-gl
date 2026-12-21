@@ -2191,7 +2191,7 @@ class WebGLRenderingContextHelper extends NativeWebGLRenderingContext {
     return this._lose(true, true)
   }
 
-  // Asks ANGLE whether it has lost the context, as it does when the GPU is reset or runs out of memory, which it says only for a context with reset notification, and loses it then, as browsers do. Returns the LostContext, or null when it isn't lost. watchForResets says where it's called.
+  // Asks ANGLE whether it has lost the context, as it does when the GPU is reset or runs out of memory, and newer ANGLE after an error from the driver, and loses it then, as browsers do. ANGLE only learns of a GPU reset with reset notification, but says when it has lost a context without it too. Returns the LostContext, or null when it isn't lost. watchForResets says where it's called.
   _checkReset () {
     return super._getGraphicsResetStatus() === this.NO_ERROR ? null : this._loseToReset()
   }

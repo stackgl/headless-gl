@@ -344,6 +344,11 @@ const hasResetNotification = (() => {
 })()
 const resetOptions = { skip: !hasResetNotification }
 
+// Loses gl's context in ANGLE, as newer ANGLE does itself after an error from the driver, with or without reset notification.
+function loseInANGLE (gl) {
+  unwrapContext(gl)._loseInANGLEForTesting()
+}
+
 // Replaces the global setTimeout and clearTimeout, as fake timers do, until restore is called. Gives the timers set until then, each with its callback and delay, and whether it was cleared.
 function fakeTimeouts () {
   const saved = { setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout }
@@ -403,6 +408,42 @@ tape('context loss: a GPU reset loses the context at the next check point, such 
   await nextTask()
   t.ok(lostEvent && lostEvent.cancelable, 'it fires after this task, and is cancelable')
   t.equal(lostEvent && lostEvent.statusMessage, '', 'with no status message, as in Chrome')
+  t.end()
+})
+
+tape('context loss: a context that ANGLE loses itself, as newer ANGLE does after an error from the driver, is lost at the next check point, with or without reset notification', async function (t) {
+  const gl = createContext(2, 2)
+  let lostEvent = null
+  gl.canvas.addEventListener('webglcontextlost', event => {
+    lostEvent = event
+  })
+  clearAndRead(gl, [1, 0, 0, 1])
+
+  loseInANGLE(gl)
+  gl.clear(gl.COLOR_BUFFER_BIT)
+  t.equal(gl.drawingBufferWidth, 2, 'a call that isn\'t a check point, such as clear, doesn\'t find it')
+  const pixel = new Uint8Array(4).fill(7)
+  gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
+  t.deepEqual([...pixel], [7, 7, 7, 7], 'readPixels finds it, and reads nothing, as for a lost context')
+  t.equal(gl.drawingBufferWidth, 0, 'the context is lost then')
+  t.ok(gl.isContextLost(), 'isContextLost says so')
+  t.equal(gl.getError(), gl.CONTEXT_LOST_WEBGL, 'getError gives CONTEXT_LOST_WEBGL once')
+  t.equal(gl.getError(), gl.NO_ERROR, 'and then NO_ERROR')
+  await nextTask()
+  t.ok(lostEvent && lostEvent.cancelable, 'webglcontextlost fires after this task, and is cancelable')
+  t.end()
+})
+
+tape('context loss: the errors that a check point reads from GL stay for getError', function (t) {
+  const gl = createContext(2, 2)
+  // ANGLE sets these errors, not headless-gl.
+  gl.enable(0x1234)
+  gl.lineWidth(0)
+  t.notOk(gl.isContextLost(), 'isContextLost, which is a check point, says the context isn\'t lost')
+  const errors = [gl.getError(), gl.getError()].sort((a, b) => a - b)
+  t.deepEqual(errors, [gl.INVALID_ENUM, gl.INVALID_VALUE], 'getError still gives the errors of the calls before it')
+  t.equal(gl.getError(), gl.NO_ERROR, 'once each')
+  gl.getExtension('STACKGL_destroy_context').destroy()
   t.end()
 })
 

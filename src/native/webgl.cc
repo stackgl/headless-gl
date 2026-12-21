@@ -720,7 +720,7 @@ WebGLRenderingContext::WebGLRenderingContext(bool createWebGL2Context, const std
   const char *extensionsString = (const char *)(glGetString(GL_EXTENSIONS));
   enabledExtensions = GetStringSetFromCString(extensionsString);
 
-  // getGraphicsResetStatus needs one of these, as glGetGraphicsResetStatusEXT sets INVALID_OPERATION without them. A context without them that ANGLE loses still says so, through the CONTEXT_LOST errors of its calls.
+  // getGraphicsResetStatus needs one of these to call glGetGraphicsResetStatusEXT, which sets INVALID_OPERATION without them. A context without them that ANGLE loses still says so, through the CONTEXT_LOST errors of its calls, which getGraphicsResetStatus reads then.
   if (!enabledExtensions.count("GL_EXT_robustness") && !enabledExtensions.count("GL_KHR_robustness")) {
     resetNotification = false;
   }
@@ -912,7 +912,22 @@ GLenum WebGLRenderingContext::getGraphicsResetStatus() {
   if (state == GLCONTEXT_STATE_LOST) {
     return GL_UNKNOWN_CONTEXT_RESET;
   }
-  return resetNotification ? glGetGraphicsResetStatusEXT() : GL_NO_ERROR;
+  if (resetNotification) {
+    return glGetGraphicsResetStatusEXT();
+  }
+  // Without reset notification, glGetGraphicsResetStatusEXT always gives NO_ERROR, but ANGLE still loses the context itself, as newer ANGLE does a WebGL context's after an error from the driver, and the context's calls then set CONTEXT_LOST.
+  // So this reads the errors GL has, and keeps the others for getError. GL has at most one of each kind of error, so the loop ends long before its limit.
+  for (int i = 0; i < 16; i++) {
+    GLenum error = glGetError();
+    if (error == GL_NO_ERROR) {
+      break;
+    }
+    if (error == GL_CONTEXT_LOST) {
+      return GL_UNKNOWN_CONTEXT_RESET;
+    }
+    setError(error);
+  }
+  return GL_NO_ERROR;
 }
 
 void WebGLRenderingContext::setError(GLenum error) {
@@ -1201,7 +1216,7 @@ GL_METHOD(GetError) {
   info.GetReturnValue().Set(Nan::New<v8::Integer>(inst->getError()));
 }
 
-// The context's graphics reset status: NO_ERROR, or why ANGLE lost the context, such as GUILTY_CONTEXT_RESET. It's always NO_ERROR for a context without reset notification.
+// The context's graphics reset status: NO_ERROR, or why ANGLE lost the context, such as GUILTY_CONTEXT_RESET. A context without reset notification has no reason, so it's UNKNOWN_CONTEXT_RESET once ANGLE has lost the context.
 GL_METHOD(GetGraphicsResetStatus) {
   GL_BOILERPLATE;
   info.GetReturnValue().Set(Nan::New<v8::Integer>(inst->getGraphicsResetStatus()));
@@ -1217,7 +1232,15 @@ GL_METHOD(MarkLost) {
   }
 }
 
-// For tests: loses the context through ANGLE's GL_CHROMIUM_lose_context, as a GPU reset does, and returns true, or returns false for a context without reset notification, whose loss its reset status wouldn't give.
+// Loses the context in ANGLE through GL_CHROMIUM_lose_context, as ANGLE loses it after a GPU reset, or after an error from the driver.
+static void LoseInANGLE(WebGLRenderingContext *inst) {
+  if (inst->requestableExtensions.count("GL_CHROMIUM_lose_context")) {
+    glRequestExtensionANGLE("GL_CHROMIUM_lose_context");
+  }
+  glLoseContextCHROMIUM(GL_GUILTY_CONTEXT_RESET, GL_INNOCENT_CONTEXT_RESET);
+}
+
+// For tests: loses the context in ANGLE, as a GPU reset does, and returns true, or returns false for a context without reset notification, which ANGLE doesn't lose after a GPU reset, since it doesn't learn of one.
 // With a truthy argument, it then also terminates its display, as headless-gl does when the display's device was lost, which loses the other contexts on it.
 GL_METHOD(SimulateResetForTesting) {
   GL_BOILERPLATE;
@@ -1225,14 +1248,17 @@ GL_METHOD(SimulateResetForTesting) {
     info.GetReturnValue().Set(Nan::False());
     return;
   }
-  if (inst->requestableExtensions.count("GL_CHROMIUM_lose_context")) {
-    glRequestExtensionANGLE("GL_CHROMIUM_lose_context");
-  }
-  glLoseContextCHROMIUM(GL_GUILTY_CONTEXT_RESET, GL_INNOCENT_CONTEXT_RESET);
+  LoseInANGLE(inst);
   if (Nan::To<bool>(info[0]).FromMaybe(false)) {
     ResetDisplay(inst->displayKey, inst->display);
   }
   info.GetReturnValue().Set(Nan::True());
+}
+
+// For tests: loses the context in ANGLE, as newer ANGLE does after an error from the driver, with or without reset notification.
+GL_METHOD(LoseInANGLEForTesting) {
+  GL_BOILERPLATE;
+  LoseInANGLE(inst);
 }
 
 GL_METHOD(VertexAttribDivisorANGLE) {

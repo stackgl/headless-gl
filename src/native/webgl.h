@@ -116,6 +116,7 @@ struct WebGLRenderingContext : public node::ObjectWrap {
   static NAN_METHOD(GetGraphicsResetStatus);
   static NAN_METHOD(MarkLost);
   static NAN_METHOD(SimulateResetForTesting);
+  static NAN_METHOD(LoseInANGLEForTesting);
 
   // Whether the context is in its display's texture share group, as every context is where ANGLE offers one, as Chrome's contexts are, so that another context on the display can copy its drawing buffer on the GPU. The textures' names are the group's, and a context's textures stay until it deletes them, as dispose does, even when the context is lost.
   bool textureShareGroup = false;
