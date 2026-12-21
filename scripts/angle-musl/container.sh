@@ -1,13 +1,13 @@
 #!/bin/sh
 # Builds ANGLE's libEGL.so and libGLESv2.so, and the Vulkan loader libvulkan.so.1 that its SwiftShader backend loads, for musl with Alpine's clang, the way Alpine's chromium package does. It also adds SwiftShader itself from Alpine's package.
 # build.sh runs this in an alpine:3.23 container, with the work folder at /work, this folder at /scripts, and the deps/ folder for the container's architecture at /dist.
-# The source is Electron 43.10.1's ANGLE plus the 141 ANGLE patches Electron applies on top, so musl gets the same ANGLE as the other platforms in deps/.
+# The source is Electron 45.8.2's ANGLE plus the 52 ANGLE patches Electron applies on top, so musl gets the same ANGLE as the other platforms in deps/.
 set -eu
 
-# Electron 43.10.1's ANGLE: Chromium 150.0.7871.250's DEPS pin.
-ANGLE_REV=c5bf49e78850a5335a8fa2a7bfb53b559fbfc927
-# Electron v43.10.1, for the patches in patches/angle.
-ELECTRON_REV=9ce6af67ef5e8dccf6a8584a48618c9b5ad2b117
+# Electron 45.8.2's ANGLE: Chromium 156.0.8078.159's DEPS pin.
+ANGLE_REV=2a315502958c6e7ec3027e57f3d9b395ffa37f2a
+# Electron v45.8.2, for the patches in patches/angle.
+ELECTRON_REV=829b69e8cb3579771a0412e5ba35f46aabc55de8
 # ANGLE's DEPS paths that gn needs to generate the build, fetched at the revisions DEPS pins.
 # Some are only there because gn reads their build files: tools/rust and third_party/rust even with Rust off, vulkan-tools for the mock ICD, and from SwiftShader just src/Vulkan/vulkan.gni (see musl.patch).
 DEPS_PATHS="build buildtools testing tools/clang tools/rust third_party/rust third_party/abseil-cpp third_party/zlib
@@ -102,7 +102,7 @@ export BUILD_CC="$CC" BUILD_CXX="$CXX" BUILD_AR="$AR" BUILD_NM="$NM"
 export CFLAGS="-DHEADLESS_GL_MUSL -Wno-unknown-warning-option -Wno-builtin-macro-redefined -Wno-deprecated-declarations"
 export CXXFLAGS="$CFLAGS"
 
-# Alpine 3.23's gn is too old for Chromium 150's build files, so build the gn that ANGLE's DEPS pins.
+# Alpine 3.23's gn is too old for Chromium's build files, so build the gn that ANGLE's DEPS pins.
 GN_REV=$(python3 -I -c "scope = {'Var': str, 'Str': str}; exec(open('DEPS').read(), scope); print(scope['deps']['buildtools/linux64']['packages'][0]['version'].split(':')[1])")
 GN_DIR=/work/gn-$ARCH-$GN_REV
 if [ ! -x "$GN_DIR/out/gn" ]; then
@@ -116,7 +116,8 @@ if [ ! -x "$GN_DIR/out/gn" ]; then
 fi
 
 OUT=/work/out/$ARCH
-"$GN_DIR/out/gn" gen "$OUT" --args="
+# ANGLE's .gn runs the build's scripts with the cpython3 that DEPS downloads for glibc, so they run with Alpine's python3 instead.
+"$GN_DIR/out/gn" gen "$OUT" --script-executable=/usr/bin/python3 --args="
   is_debug=false
   is_component_build=false
   is_official_build=true
@@ -147,6 +148,7 @@ OUT=/work/out/$ARCH
   angle_enable_null=false
   angle_enable_wgpu=false
   angle_enable_trace=false
+  angle_enable_perfetto=false
   angle_use_wayland=false
 "
 start=$(date +%s)

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Builds ANGLE's libraries for one of headless-gl's targets from source, and writes them to an output folder laid out as deps/ is, so they can replace that target's folder there.
-# The source is the ANGLE that ANGLE_REV pins, with Electron's ANGLE patches from ELECTRON_REV on top, as Electron builds it, so the libraries match the ones in deps/, which come from Electron, apart from how they're built.
+# The source is the ANGLE that ANGLE_REV pins, with Electron's ANGLE patches from ELECTRON_REV on top, as Electron builds it.
 # On Linux, SwiftShader isn't built but comes from Electron's release, as Electron built it: a SwiftShader built from the same source this way failed 4 of Khronos's uniform-default-values checks on arm64, which Electron's passes. The Vulkan loader is built.
 # Windows and macOS builds don't ship SwiftShader, but the README says copying Electron's SwiftShader files next to the addon adds it, so their libGLESv2 has ANGLE's Vulkan backend too. For Windows targets, Electron's SwiftShader files go in the output folder's swiftshader folder, which the workflow tests that with.
 # The musl targets are built by scripts/angle-musl instead, with Alpine's toolchain, and Alpine's SwiftShader.
@@ -20,11 +20,11 @@ import subprocess
 import sys
 import time
 
-# Electron 43.8.6's ANGLE: Chromium 150.0.7871.250's DEPS pin.
-ANGLE_REV = 'c5bf49e78850a5335a8fa2a7bfb53b559fbfc927'
-# Electron v43.8.6, for the patches in patches/angle, and its release, for SwiftShader.
-ELECTRON_REV = '294458de94162d6f71ab2d740cdd5d5643d32aad'
-ELECTRON_VERSION = '43.8.6'
+# Electron 45.8.2's ANGLE: Chromium 156.0.8078.159's DEPS pin.
+ANGLE_REV = '2a315502958c6e7ec3027e57f3d9b395ffa37f2a'
+# Electron v45.8.2, for the patches in patches/angle, and its release, for SwiftShader.
+ELECTRON_REV = '829b69e8cb3579771a0412e5ba35f46aabc55de8'
+ELECTRON_VERSION = '45.8.2'
 # The SwiftShader files that Linux targets take from Electron's release zip.
 SWIFTSHADER_FILES = ['libvk_swiftshader.so', 'vk_swiftshader_icd.json']
 # The ones the README says to copy from Electron's zip on Windows.
@@ -42,6 +42,8 @@ COMMON_ARGS = {
     'angle_enable_null': False,
     'angle_enable_wgpu': False,
     'angle_enable_vulkan_validation_layers': False,
+    # Perfetto tracing, which headless-gl doesn't use, is left out, so its source isn't fetched either.
+    'angle_enable_perfetto': False,
     'treat_warnings_as_errors': False,
     # Rust's toolchain isn't fetched, and ANGLE doesn't need it.
     'enable_rust': False,
@@ -148,14 +150,14 @@ def fetch(target, work):
     if os.path.isdir(os.path.join(angle, '.git')) and git_head(angle) != ANGLE_REV:
         raise SystemExit(f'{angle} has ANGLE at another revision. Delete the work folder and rerun.')
     git_fetch(angle, 'https://chromium.googlesource.com/angle/angle', ANGLE_REV)
-    # What scripts/bootstrap.py would write, without the DEPS that only ANGLE's tests, OpenCL, Dawn, Android, or Rust need, which are about two thirds of the checkout. For a cross-compile, target_cpu has the target's CPU, for which gclient's hooks also fetch its sysroot and toolchain.
+    # What scripts/bootstrap.py would write, without the DEPS that only ANGLE's tests, Perfetto, OpenCL, Dawn, Android, or Rust need, which are about two thirds of the checkout. For a cross-compile, target_cpu has the target's CPU, for which gclient's hooks also fetch its sysroot and toolchain.
     with open(os.path.join(angle, '.gclient'), 'w') as f:
         f.write('solutions = ' + json.dumps([{
             'name': '.',
             'url': 'https://chromium.googlesource.com/angle/angle.git',
             'deps_file': 'DEPS',
             'managed': False,
-            'custom_deps': {'third_party/VK-GL-CTS/src': None, 'third_party/catapult': None},
+            'custom_deps': {'third_party/VK-GL-CTS/src': None, 'third_party/catapult': None, 'third_party/perfetto': None},
             'custom_vars': {'checkout_angle_cl_deps': False, 'checkout_angle_dawn_deps': False},
             # A hook without an action replaces DEPS's hook of that name, which downloads Rust's toolchain.
             'custom_hooks': [{'name': 'rust'}],
