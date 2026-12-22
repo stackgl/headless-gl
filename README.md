@@ -295,7 +295,7 @@ if (gl.isContextLost()) {
 }
 ```
 
-ANGLE reports resets with `'d3d11'` and `'swiftshader'`, and with `'opengles'` and `'opengl'` on Linux where the driver gives it reset notification, as Mesa does through `'opengles'`, but not through `'opengl'` under Xvfb. The ANGLE that headless-gl uses never reports one with `'metal'`, and `'opengl'` on macOS has no reset notification. Running out of memory loses the context with every backend that has reset notification, `'metal'` included.
+ANGLE reports resets with `'d3d11'` and `'swiftshader'`, and with `'metal'`, which reports one when the GPU fails to run its commands, as after a timeout. With `'opengles'` and `'opengl'` on Linux, it reports them where the driver gives it reset notification, as Mesa does through `'opengles'`, but not through `'opengl'` under Xvfb, and `'opengl'` on macOS has no reset notification. Running out of memory loses the context with every backend that has reset notification.
 
 ### Backends
 
