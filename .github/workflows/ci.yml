@@ -24,6 +24,10 @@ jobs:
       matrix:
         node-version: [22.x, 24.x, 26.x]
         os: [ubuntu-26.04, ubuntu-26.04-arm]
+        # Khronos's WebGL 2 conformance tests run in one job for each runner and backend that test/webgl2-conformance/expectations/ has a file for, as the last steps say. Here, SwiftShader, with no X server, in the Node 26 job, and OpenGL ES, through Mesa's EGL with no X server, in the Node 24 one, so that no job runs both. When Ubuntu updates Mesa, some of OpenGL ES's cases can start or stop passing, and linux-opengles.json then needs updating.
+        include:
+          - { node-version: 26.x, os: ubuntu-26.04, conformance: swiftshader }
+          - { node-version: 24.x, os: ubuntu-26.04, conformance: opengles }
     steps: &steps
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -74,6 +78,20 @@ jobs:
         run: npm test
         env:
           HEADLESS_GL_BACKEND: d3d11
+      # Khronos's WebGL 2 conformance tests, on the backend that the job's matrix names with conformance. They aren't part of npm test, since gl doesn't pass them all yet. Instead, test/webgl2-conformance/expectations/<platform>-<backend>.json names each case expected not to pass with that backend, and the step fails only when a case that its file doesn't name stops passing. The step summary lists regressions, cases that now pass, and cases that fail differently.
+      # GitHub's runners render on a GPU only with Metal, on macOS's paravirtual device, so each file describes its runner rather than every machine with that backend. Apple's software renderer, on the Intel Mac, is slow enough that GLSL ES cases such as biConstants can go 10 seconds, the usual timeout, before their first result.
+      - name: npm run test:webgl2
+        id: conformance
+        if: matrix.conformance
+        timeout-minutes: 60
+        run: npm run test:webgl2 -- --out webgl2-conformance-results --timeout ${{ matrix.os == 'macos-15-intel' && 30000 || 10000 }}
+        env:
+          HEADLESS_GL_BACKEND: ${{ matrix.conformance }}
+      - if: ${{ !cancelled() && steps.conformance.outcome != 'skipped' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: webgl2-conformance-results-${{ matrix.os }}-${{ matrix.conformance }}
+          path: webgl2-conformance-results
   windows:
     name: Windows
     if: ${{ !contains(github.event.head_commit.message, '[skip-ci-windows]') }}
@@ -87,6 +105,9 @@ jobs:
       matrix:
         node-version: [22.x, 24.x, 26.x]
         os: [windows-2025, windows-11-arm]
+        # Direct3D 11, on WARP, Microsoft's software renderer, since Windows runners have no GPU.
+        include:
+          - { node-version: 26.x, os: windows-2025, conformance: d3d11 }
     steps: *steps
   macos:
     name: macOS
@@ -101,6 +122,11 @@ jobs:
         node-version: [26.x]
         # macos-15-intel tests the x64 build, on OpenGL only, since GitHub's Intel Macs have no Metal. test/backend.js checks that 'auto' falls back to OpenGL there.
         os: [macos-15, macos-26, macos-15-intel]
+        include:
+          # Metal, on the runner's paravirtual GPU.
+          - { os: macos-15, conformance: metal }
+          # OpenGL, on Apple's software renderer.
+          - { os: macos-15-intel, conformance: opengl }
     steps: *steps
   # Linux with musl, in Alpine containers, on the runner for each architecture.
   alpine:
