@@ -25,6 +25,8 @@ const CLI = require.resolve('@stackgl/gl-conformance/webgl2-cli.js')
 const ENVIRONMENT = path.join(__dirname, 'environment.js')
 const STATUSES = { 0: 'pass', 1: 'fail', 2: 'threw', 3: 'timeout' }
 const NOT_PASSING = ['fail', 'threw', 'timeout', 'crash', 'flaky']
+// How long a case's process can take to exit after its status line, after which it's killed, and counted as a crash.
+const EXIT_LIMIT = 3 * 60 * 1000
 
 function usage (message) {
   console.error(message)
@@ -116,10 +118,23 @@ function runCase ({ name }) {
     let stderr = ''
     // The case's own timeout can't fire while it blocks its event loop, as a long clientWaitSync does, so a case that prints nothing for that long is killed.
     // A case that keeps printing results is still running, however long it takes in all, as on a slow renderer such as SwiftShader or Apple's software renderer.
-    const kill = setTimeout(() => child.kill('SIGKILL'), options.timeout * 2 + 30000)
+    // Once it has printed its status line, the case is done, but its process can take much longer to exit than that, since ANGLE waits for the GPU to finish the work the case gave it. many-draw-calls draws far faster than SwiftShader renders, as nothing holds its frames back as a browser does, and on GitHub's runners its process takes 30 to 50 seconds to exit. So from then on, the process has EXIT_LIMIT to exit.
+    let kill = setTimeout(() => child.kill('SIGKILL'), options.timeout * 2 + 30000)
+    // When the status line came, in ms from the start, or null until it has.
+    let statusMs = null
     child.stdout.on('data', data => {
       stdout += data
-      kill.refresh()
+      if (statusMs !== null) {
+        return
+      }
+      // The status line can begin in the chunk before, so this looks a little further back.
+      if (/^# status /m.test(stdout.slice(-(data.length + 16)))) {
+        statusMs = Date.now() - start
+        clearTimeout(kill)
+        kill = setTimeout(() => child.kill('SIGKILL'), EXIT_LIMIT)
+      } else {
+        kill.refresh()
+      }
     })
     child.stderr.on('data', data => { stderr += data })
     child.on('close', (code, signal) => {
@@ -129,6 +144,7 @@ function runCase ({ name }) {
         name,
         status: (!signal && STATUSES[code]) || 'crash',
         exit: signal || code,
+        statusMs,
         passed: (stdout.match(/^ok \d+/gm) || []).length,
         failed: failures.length,
         failures,
@@ -146,7 +162,7 @@ console.log('TAP version 13')
 
 function report (result) {
   const expected = expectations[result.name]
-  const detail = result.status === 'crash' ? `crash (${result.exit})` : result.status
+  const detail = result.status === 'crash' ? `crash (${result.exit}${result.statusMs !== null ? `, ${Math.round((result.ms - result.statusMs) / 1000)} s after its status line` : ''})` : result.status
   const difference = differences[result.name]
   let line
   if (difference) {
