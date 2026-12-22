@@ -49,7 +49,7 @@ When `gl` builds from source, it downloads the ANGLE libraries for your platform
 
 | Platform | Architectures | Prebuilt binaries need | Default backend |
 |---|---|---|---|
-| macOS | arm64, x64 | macOS 12 or later | Metal, or OpenGL on Macs without Metal |
+| macOS | arm64, x64 | macOS 13 or later | Metal, or OpenGL on Macs without Metal |
 | Linux with glibc | x64, arm64 | glibc 2.34 or later, as in Debian 12, Ubuntu 22.04, RHEL 9, and Amazon Linux 2023 | OpenGL when there's an X server, otherwise SwiftShader |
 | Linux with musl | x64, arm64 | musl, as in Alpine 3.22 or later | OpenGL when there's an X server, otherwise SwiftShader |
 | Windows | x64, arm64 | Windows 10 or later | Direct3D 11 |
@@ -284,7 +284,7 @@ const gl = createGL(width, height, { antialias: false })
 
 ### Context loss
 
-As in browsers, a context is lost when the GPU is reset, as when its driver stops a draw that takes too long, crashes, or is updated, and when the driver runs out of memory. It then behaves as any lost context does: `isContextLost()` returns `true`, `getError()` returns `CONTEXT_LOST_WEBGL` once, the other methods do nothing, and `webglcontextlost` fires at the canvas after the current task. If a listener cancels that event, the context is restored a second later, without `restoreContext()`, and `webglcontextrestored` fires. As in Chrome, an attempt that fails is made again every second, until one works or the context is destroyed, and `restoreContext()` doesn't make it sooner. If nothing cancels the event, the context stays lost.
+As in browsers, a context is lost when the GPU is reset, as when its driver stops a draw that takes too long, crashes, or is updated, and when the driver runs out of memory or reports another error. It then behaves as any lost context does: `isContextLost()` returns `true`, `getError()` returns `CONTEXT_LOST_WEBGL` once, the other methods do nothing, and `webglcontextlost` fires at the canvas after the current task. If a listener cancels that event, the context is restored a second later, without `restoreContext()`, and `webglcontextrestored` fires. As in Chrome, an attempt that fails is made again every second, until one works or the context is destroyed, and `restoreContext()` doesn't make it sooner. If nothing cancels the event, the context stays lost.
 
 Browsers find out about a reset by themselves, but headless-gl asks ANGLE at the calls that wait on the GPU or read back from it, which is where a headless app's frames end: `readPixels`, `finish`, `flush`, `clientWaitSync`, `getSyncParameter`, `getQueryParameter`, `getBufferSubData`, `getShaderParameter` and `getProgramParameter` with `COMPLETION_STATUS_KHR`, `EXT_disjoint_timer_query`'s `getQueryObjectEXT`, and uploading a headless-gl canvas as a texture, as well as `isContextLost()`, and `getError()` once a call has failed because of the loss. Between a reset and the next of these calls, the other calls do nothing, but the context isn't lost yet. So to check that a frame was read, call `isContextLost()` after reading it:
 
@@ -295,7 +295,7 @@ if (gl.isContextLost()) {
 }
 ```
 
-ANGLE reports resets with `'d3d11'` and `'swiftshader'`, and with `'metal'`, which reports one when the GPU fails to run its commands, as after a timeout. With `'opengles'` and `'opengl'` on Linux, it reports them where the driver gives it reset notification, as Mesa does through `'opengles'`, but not through `'opengl'` under Xvfb, and `'opengl'` on macOS has no reset notification. Running out of memory loses the context with every backend that has reset notification.
+ANGLE reports resets with `'d3d11'` and `'swiftshader'`, and with `'metal'`, which reports one when the GPU fails to run its commands, as after a timeout. With `'opengles'` and `'opengl'` on Linux, it reports them where the driver gives it reset notification, as Mesa does through `'opengles'`, but not through `'opengl'` under Xvfb, and `'opengl'` on macOS has no reset notification. Any error from the driver, such as running out of memory, loses the context with every backend, and headless-gl finds the loss at the same calls, with or without reset notification.
 
 ### Backends
 
@@ -347,7 +347,7 @@ gl.getParameter(info.UNMASKED_RENDERER_WEBGL)
 
 Contexts on different backends work side by side in one process.
 
-Builds for macOS and Windows don't include SwiftShader, but copying its files next to the addon, in `build/Release` (`node_modules/gl/build/Release` in a project), adds it: `libvk_swiftshader.dylib` and `vk_swiftshader_icd.json` on macOS, and `vk_swiftshader.dll`, `vk_swiftshader_icd.json`, and `vulkan-1.dll` on Windows. Take them from Electron 43.10.1, which ships the version of ANGLE that headless-gl uses: on macOS they're in `Electron.app/Contents/Frameworks/Electron Framework.framework/Versions/A/Libraries`, and on Windows at the root of the zip. On Windows, headless-gl sets `VK_DRIVER_FILES` to the manifest's full path while it creates a SwiftShader context, unless it's set already, since the Vulkan loader can't open the path that ANGLE gives it. Rebuilding or reinstalling headless-gl replaces `build/Release`, so copy them again afterwards.
+Builds for macOS and Windows don't include SwiftShader, but copying its files next to the addon, in `build/Release` (`node_modules/gl/build/Release` in a project), adds it: `libvk_swiftshader.dylib` and `vk_swiftshader_icd.json` on macOS, and `vk_swiftshader.dll`, `vk_swiftshader_icd.json`, and `vulkan-1.dll` on Windows. Take them from Electron 45.8.2, which ships the version of ANGLE that headless-gl uses: on macOS they're in `Electron.app/Contents/Frameworks/Electron Framework.framework/Versions/A/Libraries`, and on Windows at the root of the zip. On Windows, headless-gl sets `VK_DRIVER_FILES` to the manifest's full path while it creates a SwiftShader context, unless it's set already, since the Vulkan loader can't open the path that ANGLE gives it. Rebuilding or reinstalling headless-gl replaces `build/Release`, so copy them again afterwards.
 
 #### The `'opengles'` backend
 
@@ -385,7 +385,7 @@ In most cases installing `headless-gl` from npm should just work. However, if yo
 
 #### macOS
 
-Prebuilt binaries (arm64 and x64) need macOS 12 or later, and nothing else. To build from source, install [Python 3](https://www.python.org/) and the [Xcode](https://developer.apple.com/xcode/) Command Line Tools, with `xcode-select --install`.
+Prebuilt binaries (arm64 and x64) need macOS 13 or later, and nothing else. To build from source, install [Python 3](https://www.python.org/) and the [Xcode](https://developer.apple.com/xcode/) Command Line Tools, with `xcode-select --install`.
 
 #### Linux (glibc)
 
