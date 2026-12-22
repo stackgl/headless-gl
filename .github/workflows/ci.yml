@@ -9,9 +9,20 @@ on:
   workflow_call:
   workflow_dispatch:
 jobs:
+  # deps/ has to have the ANGLE that the build scripts pin, as src/angle.json records, so that the tests use the libraries a release ships. When it doesn't, as after the pins change and before deps/ has the libraries built from them, this fails and the other jobs don't run. scripts/angle-assets.js says how to update deps/.
+  angle-check:
+    name: ANGLE in deps/
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - run: node scripts/angle-assets.js --check
+
   # Each OS has a job of its own, named for the platform it tests, to which GitHub adds the matrix's values, and they share their steps. That way, a push whose last commit has [skip-ci-linux], [skip-ci-macos], or [skip-ci-windows] in its message leaves out that OS's jobs, as [skip ci] leaves out every workflow, while the others run. [skip-ci-linux] leaves out the Alpine jobs too.
   linux:
     name: Linux glibc
+    needs: [angle-check]
     if: ${{ !contains(github.event.head_commit.message, '[skip-ci-linux]') }}
     runs-on: ${{ matrix.os }}
     permissions:
@@ -94,6 +105,7 @@ jobs:
           path: webgl2-conformance-results
   windows:
     name: Windows
+    needs: [angle-check]
     if: ${{ !contains(github.event.head_commit.message, '[skip-ci-windows]') }}
     runs-on: ${{ matrix.os }}
     permissions:
@@ -111,6 +123,7 @@ jobs:
     steps: *steps
   macos:
     name: macOS
+    needs: [angle-check]
     if: ${{ !contains(github.event.head_commit.message, '[skip-ci-macos]') }}
     runs-on: ${{ matrix.os }}
     permissions:
@@ -131,6 +144,7 @@ jobs:
   # Linux with musl, in Alpine containers, on the runner for each architecture.
   alpine:
     name: Linux musl
+    needs: [angle-check]
     if: ${{ !contains(github.event.head_commit.message, '[skip-ci-linux]') }}
     runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     permissions:

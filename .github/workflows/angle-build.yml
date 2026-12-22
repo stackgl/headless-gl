@@ -1,14 +1,18 @@
 name: ANGLE build
 
 # Builds ANGLE from source for every target but macOS, which is built locally, and runs headless-gl's tests with the libraries it built in place of the ones in deps/.
-# scripts/angle-build builds the glibc and Windows targets, and scripts/angle-musl the musl ones. Both build the ANGLE that deps/ has now, Electron 43.8.6's, so their libraries can be compared with Electron's, which report.txt in each artifact does.
+# scripts/angle-build builds the glibc and Windows targets, and scripts/angle-musl the musl ones, from the ANGLE and Electron revisions they pin. report.txt in each artifact compares its libraries with the ones in deps/.
 # On Linux, they build ANGLE and the Vulkan loader, and take SwiftShader from Electron's and Alpine's releases, whose builds pass Khronos's tests that a SwiftShader built here didn't.
-# Each build job's artifact holds its target's files as deps/ has them, so they can replace that target's folder there.
+# Each build job's artifact holds its target's files as deps/ has them, so they can replace that target's folder there. ci.yml and release.yml only run once deps/ has the libraries built from the pins, which scripts/angle-assets.js says how to record.
+# It runs for a push to a branch that changes the build scripts or this workflow, and can be started by hand. Without branches, a tag push would run it too, since GitHub doesn't filter those by path.
 on:
   workflow_dispatch:
   push:
-    branches:
-      - feat/angle-build
+    branches: [ '**' ]
+    paths:
+      - 'scripts/angle-build/**'
+      - 'scripts/angle-musl/**'
+      - '.github/workflows/angle-build.yml'
 
 permissions:
   contents: read

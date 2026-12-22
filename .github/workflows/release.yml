@@ -38,12 +38,23 @@ jobs:
       contents: read
       packages: read
 
+  # The prebuilds bundle the ANGLE libraries in deps/, so deps/ has to have the ANGLE that the build scripts pin, as in ci.yml, which the test job also checks. Dry runs, which skip the test job, check it here too.
+  angle-check:
+    name: ANGLE in deps/
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - run: node scripts/angle-assets.js --check
+
   # Each OS has a build job of its own, named for it, to which GitHub adds the matrix's values, and they share their steps, so that [skip-ci-linux], [skip-ci-macos], and [skip-ci-windows] can leave out an OS's builds, as in ci.yml.
   build-linux:
     name: Build Linux
     needs:
       - test
-    # Without !failure() && !cancelled(), a skipped test job would skip the builds too.
+      - angle-check
+    # Without !failure() && !cancelled(), a skipped test job would skip the builds too. A failed one, or a failed angle-check, still skips them.
     if: ${{ !failure() && !cancelled() && !contains(github.event.head_commit.message, '[skip-ci-linux]') }}
     strategy:
       matrix:
@@ -107,6 +118,7 @@ jobs:
     name: Build Windows
     needs:
       - test
+      - angle-check
     if: ${{ !failure() && !cancelled() && !contains(github.event.head_commit.message, '[skip-ci-windows]') }}
     strategy:
       matrix:
@@ -121,6 +133,7 @@ jobs:
     name: Build macOS
     needs:
       - test
+      - angle-check
     if: ${{ !failure() && !cancelled() && !contains(github.event.head_commit.message, '[skip-ci-macos]') }}
     strategy:
       matrix:

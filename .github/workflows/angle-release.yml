@@ -1,7 +1,7 @@
 name: ANGLE release
 
 # Source builds download the ANGLE libraries from the GitHub release named in src/angle.json, since the npm package leaves deps/ out.
-# This checks that src/angle.json matches deps/. On master and for version tags, it also creates that release if it doesn't exist yet, uploads any missing files, and checks that every library downloads with the right hash.
+# This checks that src/angle.json matches deps/, and records the ANGLE that the build scripts pin. On master and for version tags, it also creates that release if it doesn't exist yet, uploads any missing files, and checks that every library downloads with the right hash.
 on:
   push:
     branches:
@@ -11,6 +11,8 @@ on:
       - 'src/angle.js'
       - 'src/angle.json'
       - 'scripts/angle-assets.js'
+      - 'scripts/angle-build/build.py'
+      - 'scripts/angle-musl/container.sh'
       - '.github/workflows/angle-release.yml'
   pull_request:
     branches:
@@ -20,6 +22,8 @@ on:
       - 'src/angle.js'
       - 'src/angle.json'
       - 'scripts/angle-assets.js'
+      - 'scripts/angle-build/build.py'
+      - 'scripts/angle-musl/container.sh'
       - '.github/workflows/angle-release.yml'
   workflow_call:
   workflow_dispatch:
@@ -38,10 +42,11 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '26.x'
-      - name: Check src/angle.json against deps/
+      - name: Check src/angle.json against deps/ and the build scripts' pins
         run: |
           TAG=$(node -p "require('./src/angle.json').release")
           echo "TAG=$TAG" >> "$GITHUB_ENV"
+          node "./scripts/angle-assets.js" --check
           node "./scripts/angle-assets.js" "$TAG" "$RUNNER_TEMP/angle"
           git diff --exit-code "src/angle.json" || { echo "::error::src/angle.json doesn't match deps/. Run node scripts/angle-assets.js with a new release tag and commit the result."; exit 1; }
       - name: Create the release
