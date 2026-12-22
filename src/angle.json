@@ -10,9 +10,17 @@
       "libEGL.dylib": "2decb12b3b18fe491b2addc51f08d5e410de1234d49dc5be01463eeeeb44948b",
       "libGLESv2.dylib": "8ed60133ddb7ae020b7c92266dbc4903c9d6c4063756c5283ee9f47c33ea5719"
     },
+    "darwin/swiftshader": {
+      "libvk_swiftshader.dylib": "141b0d6bf2738fd9006ba474440ca37b982b89325a571a44cff4f2b74a35379a",
+      "vk_swiftshader_icd.json": "d717d915e31e7c27948b80b36ab34e2d897888114c5c7d0af835f93eb53e58f5"
+    },
     "darwin-arm64/dylib": {
       "libEGL.dylib": "1c0cd5ca27aab59fb8f6ca247f24969a659675824e61c2263960183092533c77",
       "libGLESv2.dylib": "64dd6acd78d008ed7c2617f67d99389056bf9092f09f201256466ec60bfc5d13"
+    },
+    "darwin-arm64/swiftshader": {
+      "libvk_swiftshader.dylib": "797d61e854bc4489dc9612860e88ffc7bf39a7e36df0f23be03916bf45b21321",
+      "vk_swiftshader_icd.json": "d717d915e31e7c27948b80b36ab34e2d897888114c5c7d0af835f93eb53e58f5"
     },
     "linux/so": {
       "libEGL.so": "217e42a5e237cf3da1c4cb0522365f1fc6e8be5d1ab107c3d7bcea7ced364754",
@@ -46,9 +54,19 @@
       "libEGL.dll": "0eeae5b9d2a95fe6c0d2ef0166b205ffcd10e46f877e5fe6d1ed399e79c1fe66",
       "libGLESv2.dll": "cae78cf1c0a6f7641ce1ff562ccb8d8f7664daa7336c43d5313b3f7922dfae09"
     },
+    "windows/swiftshader": {
+      "vk_swiftshader.dll": "e20febf70716a65e50a1f184ba07e5ed6a350f1a17ee3cb6cc514cdfda40797e",
+      "vk_swiftshader_icd.json": "32d83ff113fef532a9f97e0d2831f8656628ab1c99e9060f0332b1532839afd9",
+      "vulkan-1.dll": "cb3f6461d0e749908ceb031a2424ea84b644e1361a647b5ff88e3b97170cf873"
+    },
     "windows-arm64/dll": {
       "libEGL.dll": "1ceefcca106d9dac599cb607931392f653574c67f5139f4e656f0b2dd8a8fd29",
       "libGLESv2.dll": "bc5dce4846d59bb75e898ed41c9e8c7d3824e703f6821d1e0d22b75c0fd98791"
+    },
+    "windows-arm64/swiftshader": {
+      "vk_swiftshader.dll": "d1e41195b67585500cd3c5ca8719b45c8c2c8b9610182e6d8de97d63333841e2",
+      "vk_swiftshader_icd.json": "32d83ff113fef532a9f97e0d2831f8656628ab1c99e9060f0332b1532839afd9",
+      "vulkan-1.dll": "c0a826dd01265ed4ba87870169474b9ad948a2939361c7936748d60a6e3782ba"
     }
   }
 }

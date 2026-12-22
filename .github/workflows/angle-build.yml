@@ -182,15 +182,12 @@ jobs:
         with:
           name: angle-${{ matrix.target }}
           path: ${{ runner.temp }}/angle
-      # The built files replace the target's folder in deps/, which binding.gyp copies next to the addon. Windows artifacts also have Electron's SwiftShader files, which aren't in deps/.
+      # The built files replace the target's folder in deps/, which binding.gyp copies the libraries from next to the addon. Windows artifacts also have Electron's SwiftShader files, in the swiftshader folder that deps/ has them in, which binding.gyp leaves out.
       - &use-built-angle
         name: Use the built ANGLE
         run: |
           cat "$RUNNER_TEMP/angle/report.txt"
           rm "$RUNNER_TEMP/angle/report.txt"
-          if [ -d "$RUNNER_TEMP/angle/swiftshader" ]; then
-            mv "$RUNNER_TEMP/angle/swiftshader" "$RUNNER_TEMP/swiftshader"
-          fi
           cp -R "$RUNNER_TEMP/angle/." deps/
           git status --short deps
       # The packages that ci.yml's Linux jobs install, with Ubuntu 26.04's own Mesa.
@@ -206,6 +203,7 @@ jobs:
         name: The addon has the built ANGLE
         run: |
           for file in "$RUNNER_TEMP"/angle/*/*/*; do
+            case "$file" in */swiftshader/*) continue ;; esac
             name=$(basename "$file")
             if [ "$(sha256sum < "build/Release/$name")" = "$(sha256sum < "$file")" ]; then
               echo "$name: the built one"
@@ -238,7 +236,7 @@ jobs:
       - name: npm test (swiftshader, with Electron's SwiftShader files)
         if: ${{ !cancelled() && runner.os == 'Windows' }}
         run: |
-          cp "$RUNNER_TEMP"/swiftshader/* build/Release/
+          cp "$RUNNER_TEMP"/angle/*/swiftshader/* build/Release/
           npm test
         env:
           HEADLESS_GL_BACKEND: swiftshader

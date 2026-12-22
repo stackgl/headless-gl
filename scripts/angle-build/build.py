@@ -2,7 +2,7 @@
 # Builds ANGLE's libraries for one of headless-gl's targets from source, and writes them to an output folder laid out as deps/ is, so they can replace that target's folder there.
 # The source is the ANGLE that ANGLE_REV pins, with Electron's ANGLE patches from ELECTRON_REV on top, as Electron builds it.
 # On Linux, SwiftShader isn't built but comes from Electron's release, as Electron built it: a SwiftShader built from the same source this way failed 4 of Khronos's uniform-default-values checks on arm64, which Electron's passes. The Vulkan loader is built.
-# Windows and macOS builds don't ship SwiftShader, but the README says copying Electron's SwiftShader files next to the addon adds it, so their libGLESv2 has ANGLE's Vulkan backend too. For Windows targets, Electron's SwiftShader files go in the output folder's swiftshader folder, which the workflow tests that with.
+# Windows and macOS builds don't ship SwiftShader, but the README says copying Electron's SwiftShader files next to the addon adds it, so their libGLESv2 has ANGLE's Vulkan backend too. For those targets, Electron's SwiftShader files go in a swiftshader folder next to the libraries' folder, as in deps/, where CI tests SwiftShader with them. Releases leave them out.
 # The musl targets are built by scripts/angle-musl instead, with Alpine's toolchain, and Alpine's SwiftShader.
 #
 # Usage: python3 scripts/angle-build/build.py <fetch|build|all> <target> <work folder> <output folder>
@@ -28,8 +28,11 @@ ELECTRON_REV = '829b69e8cb3579771a0412e5ba35f46aabc55de8'
 ELECTRON_VERSION = '45.8.2'
 # The SwiftShader files that Linux targets take from Electron's release zip.
 SWIFTSHADER_FILES = ['libvk_swiftshader.so', 'vk_swiftshader_icd.json']
-# The ones the README says to copy from Electron's zip on Windows.
+# The ones the README says to copy from Electron's zip on Windows, which has them at its root.
 WINDOWS_SWIFTSHADER_FILES = ['vk_swiftshader.dll', 'vk_swiftshader_icd.json', 'vulkan-1.dll']
+# And on macOS, where they're in the Electron Framework's Libraries folder.
+DARWIN_SWIFTSHADER_FILES = ['libvk_swiftshader.dylib', 'vk_swiftshader_icd.json']
+DARWIN_SWIFTSHADER_FOLDER = 'Electron.app/Contents/Frameworks/Electron Framework.framework/Versions/A/Libraries/'
 # depot_tools is pinned, and doesn't update itself, so a build doesn't change when depot_tools does.
 DEPOT_TOOLS_REV = '3218cfc968b246bf2498fd13f707851a0b1cd408'
 
@@ -245,8 +248,8 @@ def bundle(target, work, output):
     os.makedirs(dist, exist_ok=True)
     if target.startswith('linux'):
         electron_swiftshader(target, work, dist, SWIFTSHADER_FILES)
-    elif target.startswith('windows'):
-        electron_swiftshader(target, work, os.path.join(output, 'swiftshader'), WINDOWS_SWIFTSHADER_FILES)
+    else:
+        electron_swiftshader(target, work, os.path.join(output, folder.split('/')[0], 'swiftshader'), WINDOWS_SWIFTSHADER_FILES if target.startswith('windows') else DARWIN_SWIFTSHADER_FILES)
     for name in files_of(target):
         if name in SWIFTSHADER_FILES:
             continue
@@ -270,7 +273,9 @@ def electron_swiftshader(target, work, dist, files):
     import hashlib
     import urllib.request
     import zipfile
-    name = f'electron-v{ELECTRON_VERSION}-{"win32" if target.startswith("windows") else "linux"}-{TARGETS[target]["cpu"]}.zip'
+    os_name = 'win32' if target.startswith('windows') else 'darwin' if target.startswith('darwin') else 'linux'
+    folder = DARWIN_SWIFTSHADER_FOLDER if os_name == 'darwin' else ''
+    name = f'electron-v{ELECTRON_VERSION}-{os_name}-{TARGETS[target]["cpu"]}.zip'
     base = f'https://github.com/electron/electron/releases/download/v{ELECTRON_VERSION}'
     zip_path = os.path.join(work, name)
     if not os.path.exists(zip_path):
@@ -287,7 +292,7 @@ def electron_swiftshader(target, work, dist, files):
     os.makedirs(dist, exist_ok=True)
     with zipfile.ZipFile(zip_path) as archive:
         for file in files:
-            with archive.open(file) as source, open(os.path.join(dist, file), 'wb') as destination:
+            with archive.open(folder + file) as source, open(os.path.join(dist, file), 'wb') as destination:
                 shutil.copyfileobj(source, destination)
     log(f'Took SwiftShader from {name}')
 

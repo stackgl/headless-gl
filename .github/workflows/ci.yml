@@ -103,6 +103,16 @@ jobs:
         with:
           name: webgl2-conformance-results-${{ matrix.os }}-${{ matrix.conformance }}
           path: webgl2-conformance-results
+      # Builds for Windows and macOS don't include SwiftShader, but copying Electron's SwiftShader files next to the addon adds it, as the README says. The Node 26 job on each Windows runner and the macos-15 job test that, with the files in deps/<platform>/swiftshader, which are those of the Electron release that scripts/angle-build/build.py pins.
+      # The files are copied into build/Release only for the last step, so the steps before it test the build as it's released. release.yml builds the prebuilds in jobs of its own, so they never have them.
+      - name: npm test (swiftshader, with Electron's SwiftShader files)
+        if: ${{ (runner.os == 'Windows' && matrix.node-version == '26.x') || matrix.os == 'macos-15' }}
+        shell: bash
+        run: |
+          cp deps/${{ runner.os == 'Windows' && 'windows' || 'darwin' }}${{ runner.arch == 'ARM64' && '-arm64' || '' }}/swiftshader/* build/Release/
+          npm test
+        env:
+          HEADLESS_GL_BACKEND: swiftshader
   windows:
     name: Windows
     needs: [angle-check]

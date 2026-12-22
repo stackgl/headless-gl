@@ -1,7 +1,7 @@
 // Prepares the ANGLE libraries in deps/ for the GitHub release that source builds download them from, since the npm package leaves deps/ out, or checks that src/angle.json describes them.
 // Usage: node scripts/angle-assets.js <release tag> <output folder>
 //        node scripts/angle-assets.js --check
-// The first writes each library gzipped as <folder>-<file>.gz to the output folder, and records in src/angle.json the tag, the ANGLE and Electron revisions that scripts/angle-build/build.py and scripts/angle-musl/container.sh pin, and each library's SHA-256 hash.
+// The first writes each library gzipped as <folder>-<file>.gz to the output folder, and records in src/angle.json the tag, the ANGLE and Electron revisions that scripts/angle-build/build.py and scripts/angle-musl/container.sh pin, and each library's SHA-256 hash. Electron's SwiftShader files for Windows and macOS, in deps/<platform>/swiftshader, aren't released, since only CI uses them, but their hashes are recorded too, so that --check covers them.
 // Run it once deps/ has the libraries built from those pins: the ANGLE build workflow's, and the macOS ones, which are built locally. Use a new tag whenever the libraries change, and commit src/angle.json with them. The ANGLE release workflow then creates that release on master and uploads the .gz files to it.
 // --check exits with 1 when src/angle.json doesn't record the pinned revisions or doesn't match deps/, as after the pins change and before deps/ has the libraries built from them. ci.yml and release.yml run it first, and test or build nothing if it fails.
 const crypto = require('node:crypto')
@@ -90,7 +90,9 @@ function write (release, output) {
   const source = pinnedSource()
   fs.mkdirSync(output, { recursive: true })
   eachLibrary((folder, name, data) => {
-    fs.writeFileSync(path.join(output, `${folder.split('/')[0]}-${name}.gz`), zlib.gzipSync(data, { level: 9 }))
+    if (folder.split('/')[1] !== 'swiftshader') {
+      fs.writeFileSync(path.join(output, `${folder.split('/')[0]}-${name}.gz`), zlib.gzipSync(data, { level: 9 }))
+    }
   })
   fs.writeFileSync(angleJson, JSON.stringify({ release, source, libraries: hashes() }, null, 2) + '\n')
 }

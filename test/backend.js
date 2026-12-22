@@ -6,6 +6,7 @@ const tape = require('tape')
 const createContext = require('../index')
 const { createCanvas, HeadlessCanvas } = createContext
 const { WebGLRenderingContextHelper, unwrapContext } = require('../src/javascript/webgl-rendering-context')
+const { backendsToTry } = require('../src/javascript/backend')
 
 const RENDERERS = {
   opengl: /OpenGL/,
@@ -62,8 +63,13 @@ function shouldWork (backend) {
     case 'd3d11':
       return process.platform === 'win32'
     case 'swiftshader':
-      // Linux builds include SwiftShader. Other builds only have it when its files are copied next to the addon.
-      return process.platform === 'linux'
+      // Linux builds include SwiftShader. Other builds only have it when its files are copied next to the addon, as CI does on Windows and macOS for one step, which backendsToTry checks for.
+      try {
+        backendsToTry('swiftshader')
+        return true
+      } catch (error) {
+        return false
+      }
     case 'opengles':
       // It's in beta and needs Mesa's EGL, which the tests don't require, so it may or may not work on Linux.
       return false
