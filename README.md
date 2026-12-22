@@ -357,7 +357,7 @@ Builds for macOS and Windows don't include SwiftShader, but copying its files ne
 * RHEL, Fedora, and Amazon Linux: `dnf install -y mesa-libEGL mesa-dri-drivers`
 * Alpine: `apk add mesa-egl mesa-dri-gallium`
 
-It's in beta, so `'auto'` never chooses it. Our CI runs our tests on it with llvmpipe, on Alpine and on Ubuntu 24.04, with a newer Mesa from the kisak-mesa PPA. It runs Khronos's WebGL 2 conformance tests on it on Ubuntu 26.04, with Ubuntu's own Mesa. On llvmpipe, it passed our tests with Mesa 22.3 to 26.3, on Debian 12 and 13, Ubuntu 22.04 to 26.04, Fedora 41 to 43, AlmaLinux 9 and 10, Amazon Linux 2023, and Alpine 3.22, 3.23, and 3.25, apart from these:
+It's in beta, so `'auto'` never chooses it. Our CI runs our tests on it with llvmpipe on Alpine, and both our tests and Khronos's WebGL 2 conformance tests on Ubuntu 26.04, with Ubuntu's own Mesa. On llvmpipe, it passed our tests with Mesa 22.3 to 26.3, on Debian 12 and 13, Ubuntu 22.04 to 26.04, Fedora 41 to 43, AlmaLinux 9 and 10, Amazon Linux 2023, and Alpine 3.22, 3.23, and 3.25, apart from these:
 
 * It has no `WEBGL_provoking_vertex`.
 * With Mesa 22.3, as on Debian 12, it has no `EXT_texture_mirror_clamp_to_edge`, in WebGL 1 or 2. Mesa 23.2 and later, as on Ubuntu 22.04, have it.

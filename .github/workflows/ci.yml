@@ -23,7 +23,7 @@ jobs:
       fail-fast: false
       matrix:
         node-version: [22.x, 24.x, 26.x]
-        os: [ubuntu-24.04, ubuntu-24.04-arm]
+        os: [ubuntu-26.04, ubuntu-26.04-arm]
     steps: &steps
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -31,11 +31,11 @@ jobs:
           node-version: ${{ matrix.node-version }}
           cache: 'npm'
           registry-url: 'https://npm.pkg.github.com'
+      # The packages that the README lists for building from source, at runtime, for 'opengles', and for 'opengl' under Xvfb, and mesa-utils for glxinfo. They come from Ubuntu 26.04's own archive, so the tests use the Mesa that Ubuntu's users have, and their results change only when Ubuntu updates it.
       - if: runner.os == 'Linux'
         run: >
-          sudo add-apt-repository ppa:kisak/turtle &&
-          sudo apt update &&
-          sudo apt-get install -y build-essential libegl1 libegl-mesa0 libgl1-mesa-dri libglapi-mesa libglew-dev libglu1-mesa-dev libosmesa6 libxi-dev mesa-utils pkg-config
+          sudo apt-get update &&
+          sudo apt-get install -y build-essential python3 libx11-6 libxext6 libxcb1 libegl1 libegl-mesa0 libgl1-mesa-dri xvfb xauth mesa-utils
       - run: npm ci --ignore-scripts
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
