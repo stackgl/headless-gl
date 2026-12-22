@@ -179,7 +179,8 @@ jobs:
           name: angle-${{ matrix.target }}
           path: ${{ runner.temp }}/angle
       # The built files replace the target's folder in deps/, which binding.gyp copies next to the addon. Windows artifacts also have Electron's SwiftShader files, which aren't in deps/.
-      - name: Use the built ANGLE
+      - &use-built-angle
+        name: Use the built ANGLE
         run: |
           cat "$RUNNER_TEMP/angle/report.txt"
           rm "$RUNNER_TEMP/angle/report.txt"
@@ -237,6 +238,53 @@ jobs:
           npm test
         env:
           HEADLESS_GL_BACKEND: swiftshader
+
+  # Khronos's WebGL 2 conformance tests with the libraries built above, on the runners, backends, and Mesa that ci.yml runs them on, so the results compare with their expectations files: a case that the built ANGLE breaks is a regression, and one that it fixes now passes.
+  webgl2:
+    name: WebGL2 ${{ matrix.target }} ${{ matrix.backend }}
+    needs: [build]
+    if: ${{ !cancelled() }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    permissions:
+      packages: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: linux-x64, os: ubuntu-26.04, backend: swiftshader }
+          - { target: linux-x64, os: ubuntu-26.04, backend: opengles }
+          - { target: windows-x64, os: windows-2025, backend: d3d11 }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26.x
+          cache: 'npm'
+          registry-url: 'https://npm.pkg.github.com'
+      - uses: actions/download-artifact@v8
+        with:
+          name: angle-${{ matrix.target }}
+          path: ${{ runner.temp }}/angle
+      - *use-built-angle
+      - if: matrix.backend == 'opengles'
+        run: sudo apt-get update && sudo apt-get install -y libegl1 libegl-mesa0 libgl1-mesa-dri
+      - run: npm ci --ignore-scripts
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - run: npm run rebuild
+      - *built-angle
+      - run: npm run test:webgl2 -- --out webgl2-conformance-results --timeout 10000
+        env:
+          HEADLESS_GL_BACKEND: ${{ matrix.backend }}
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: webgl2-conformance-results-${{ matrix.target }}-${{ matrix.backend }}
+          path: webgl2-conformance-results
 
   test-musl:
     name: Test linuxmusl-${{ matrix.arch }}
