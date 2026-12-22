@@ -10,6 +10,7 @@
 #   <target> is linux-x64, linux-arm64, windows-x64, windows-arm64, darwin-x64, or darwin-arm64.
 #   linux-arm64 is cross-compiled on an x64 Linux host, since Chromium's clang has no arm64 Linux build, and windows-arm64 on an x64 Windows host.
 #   The work folder holds depot_tools and the ANGLE checkout, about 5 GB, which reruns reuse.
+#   On macOS, Xcode's Metal toolchain compiles ANGLE's internal Metal shaders. Xcode 26 and later don't include it, so install it once with xcodebuild -downloadComponent MetalToolchain.
 # It prints what each library needs and exports, against the copy in deps/, in report.txt in the output folder.
 import json
 import os
@@ -88,6 +89,8 @@ DARWIN_ARGS = {
     'angle_enable_gl': True,
     'angle_enable_vulkan': True,
     'angle_enable_swiftshader': True,
+    # The libraries' local symbols are stripped, as Chromium's official build strips them, which leaves Electron's libGLESv2 with a tenth of the symbol table, 2.2 MB smaller.
+    'enable_stripping': True,
 }
 DARWIN_FILES = ['libEGL.dylib', 'libGLESv2.dylib']
 
