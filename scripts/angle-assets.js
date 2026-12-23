@@ -40,12 +40,20 @@ function pinnedSource () {
   return source
 }
 
+// The names of the folders or files in a folder, in order. Hidden ones, such as the .DS_Store files that macOS's Finder leaves, which aren't in the repository, are left out.
+function entries (folder, directories) {
+  return fs.readdirSync(folder, { withFileTypes: true })
+    .filter(entry => !entry.name.startsWith('.') && (directories ? entry.isDirectory() : entry.isFile()))
+    .map(entry => entry.name)
+    .sort()
+}
+
 // Calls each(folder, name, data) for each library in deps/, by folder, such as linux/so, and name.
 function eachLibrary (each) {
-  for (const platform of fs.readdirSync(deps).sort()) {
-    for (const kind of fs.readdirSync(path.join(deps, platform)).sort()) {
+  for (const platform of entries(deps, true)) {
+    for (const kind of entries(path.join(deps, platform), true)) {
       const folder = `${platform}/${kind}`
-      for (const name of fs.readdirSync(path.join(deps, folder)).sort()) {
+      for (const name of entries(path.join(deps, folder), false)) {
         each(folder, name, fs.readFileSync(path.join(deps, folder, name)))
       }
     }
