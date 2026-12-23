@@ -2,7 +2,7 @@
 # Builds ANGLE for musl (Alpine) in Docker and writes libEGL.so, libGLESv2.so and the SwiftShader files (libvulkan.so.1, libvk_swiftshader.so, vk_swiftshader_icd.json) to deps/linuxmusl/so (x64) and deps/linuxmusl-arm64/so (arm64).
 # scripts/angle-build/build.py builds the other platforms' libraries in deps/ with Chromium's toolchain. container.sh builds the same ANGLE source, which both pin, with Alpine's toolchain instead, since Chromium's sysroot and prebuilt tools are for glibc.
 # Usage: scripts/angle-musl/build.sh [x64] [arm64]    (both when none are given)
-# The source, about 1.2 GB, goes in ANGLE_MUSL_WORK (default: a headless-gl-angle-musl folder in the temp folder), and reruns reuse it.
+# The source, about 1.2 GB, goes in ANGLE_MUSL_WORK (default: a headless-gl-angle-musl folder in the temp folder), which reruns reuse while container.sh's revisions and musl.patch stay the same. After a change to any of them, a rerun stops and asks for a new work folder.
 # A build for the other architecture runs emulated. On an M2 Pro with Docker Desktop's Rosetta option, arm64 took about 7 minutes and x64 about 30, plus a few minutes to fetch the source the first time.
 # Afterwards, run node scripts/angle-assets.js with a new release tag, as for any change to deps/.
 set -eu

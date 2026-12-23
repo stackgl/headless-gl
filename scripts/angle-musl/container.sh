@@ -28,9 +28,16 @@ ARCH=$(uname -m)
 echo "Alpine $(cat "/etc/alpine-release") $ARCH, $("/usr/lib/llvm$LLVM/bin/clang" --version | head -1)"
 
 # Shallow-fetches one revision of a git repository into a folder, unless it's already there. An optional fourth argument checks out only that path.
+# A rerun reuses a folder only at the same revision. A fetch that failed partway has no HEAD, so it counts as another revision too.
 fetch () {
   dir="$1"; url="$2"; rev="$3"; only="${4:-}"
-  if [ -d "$dir/.git" ]; then return; fi
+  if [ -d "$dir/.git" ]; then
+    if [ "$(git -C "$dir" rev-parse --verify -q HEAD)" != "$rev" ]; then
+      echo "$dir has another revision than $rev, or an unfinished fetch. Delete the work folder and rerun." >&2
+      exit 1
+    fi
+    return
+  fi
   mkdir -p "$dir"
   git -C "$dir" init -q
   if [ -n "$only" ]; then
@@ -44,10 +51,6 @@ fetch () {
 }
 
 SRC="/work/src"
-if [ -d "$SRC/.git" ] && [ "$(git -C "$SRC" rev-parse HEAD)" != "$ANGLE_REV" ]; then
-  echo "$SRC has ANGLE at a different revision. Delete the work folder and rerun." >&2
-  exit 1
-fi
 fetch "$SRC" https://chromium.googlesource.com/angle/angle "$ANGLE_REV"
 cd "$SRC"
 # Lists "path url revision" for each DEPS path, resolving DEPS's Var() references, so plain git can fetch them without depot_tools.
@@ -74,8 +77,14 @@ done < "/tmp/deps.txt"
 
 fetch "/work/electron" https://github.com/electron/electron "$ELECTRON_REV" "/patches/angle/"
 
-# The patches go on once per work folder. After changing musl.patch or a revision here, or if applying them fails partway, delete the work folder and rerun.
-if [ ! -f "/work/.patched" ]; then
+# The patches go on once per work folder, and the marker says which: a rerun after a change to a revision here or to musl.patch stops, rather than build with the patches it applied before. If applying them fails partway, delete the work folder and rerun.
+MARKER="ANGLE $ANGLE_REV, Electron $ELECTRON_REV, musl.patch $(sha256sum < "/scripts/musl.patch" | cut -d ' ' -f 1)"
+if [ -f "/work/.patched" ]; then
+  if [ "$(cat "/work/.patched")" != "$MARKER" ]; then
+    echo "$SRC has other patches than these: $MARKER. Delete the work folder and rerun." >&2
+    exit 1
+  fi
+else
   # Electron's patches, in Electron's order. Their changes to ANGLE's tests and docs are left out, since neither is built here.
   while read -r name; do
     [ -n "$name" ] || continue
@@ -93,7 +102,7 @@ if [ ! -f "/work/.patched" ]; then
     'checkout_angle_partition_alloc = false' \
     'checkout_angle_restricted_traces = false' \
     'generate_location_tags = false' > "build/config/gclient_args.gni"
-  touch "/work/.patched"
+  printf '%s\n' "$MARKER" > "/work/.patched"
 fi
 
 # Chromium's "unbundle" toolchain, and gn's own bootstrap below, take the compiler from these variables.
