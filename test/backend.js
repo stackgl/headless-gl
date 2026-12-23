@@ -63,7 +63,10 @@ function shouldWork (backend) {
     case 'd3d11':
       return process.platform === 'win32'
     case 'swiftshader':
-      // Linux builds include SwiftShader. Other builds only have it when its files are copied next to the addon, as CI does on Windows and macOS for one step, which backendsToTry checks for.
+      // Linux builds include SwiftShader, so it should always work there. Other builds only have it when its files are copied next to the addon, as CI does on Windows and macOS for one step, which backendsToTry checks for.
+      if (process.platform === 'linux') {
+        return true
+      }
       try {
         backendsToTry('swiftshader')
         return true
