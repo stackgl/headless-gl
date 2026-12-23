@@ -132,6 +132,19 @@ def git_fetch(folder, url, rev, sparse=None):
     run(['git', '-C', folder, '-c', 'advice.detachedHead=false', 'checkout', '-q', 'FETCH_HEAD'])
 
 
+def check_electron_version():
+    """Stops unless Electron's tag for ELECTRON_VERSION is at ELECTRON_REV, since the patches come from ELECTRON_REV and Linux's, Windows's, and macOS's SwiftShader from ELECTRON_VERSION's release, which have to be the same Electron."""
+    tag = f'refs/tags/v{ELECTRON_VERSION}'
+    output = run(['git', 'ls-remote', 'https://github.com/electron/electron', tag, tag + '^{}'], capture=True)
+    refs = {ref: rev for rev, ref in (line.split('\t') for line in output.splitlines() if line)}
+    # The tag is annotated, so the line ending in ^{} gives the commit it points to.
+    rev = refs.get(tag + '^{}', refs.get(tag))
+    if rev is None:
+        raise SystemExit(f'Electron has no v{ELECTRON_VERSION} tag, which ELECTRON_VERSION names.')
+    if rev != ELECTRON_REV:
+        raise SystemExit(f'Electron v{ELECTRON_VERSION} is at {rev}, but ELECTRON_REV is {ELECTRON_REV}. Pin the same Electron release in both.')
+
+
 def tools_env(work):
     env = dict(os.environ)
     env['PATH'] = os.path.join(work, 'depot_tools') + os.pathsep + env['PATH']
@@ -179,6 +192,7 @@ def fetch(target, work):
         run([sys.executable, os.path.join('build', 'linux', 'sysroot_scripts', 'install-sysroot.py'), '--arch=arm64'], cwd=angle, env=env)
 
     electron = os.path.join(work, 'electron')
+    check_electron_version()
     git_fetch(electron, 'https://github.com/electron/electron', ELECTRON_REV, '/patches/angle/')
     # The marker says which patches the checkout has, so that a rerun after a change to ELECTRON_REV or to no-swiftshader.patch stops, rather than build with the patches it applied before.
     no_swiftshader = os.path.join(ROOT, 'scripts', 'angle-build', 'no-swiftshader.patch')
