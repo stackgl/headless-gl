@@ -23,7 +23,7 @@ jobs:
           - { os: ubuntu-24.04, backend: swiftshader }
           - { os: windows-2025, backend: d3d11 }
           - { os: windows-11-arm, backend: d3d11 }
-          - { os: macos-15, backend: metal }
+          - { os: macos-26, backend: metal }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

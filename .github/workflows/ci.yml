@@ -103,10 +103,10 @@ jobs:
         with:
           name: webgl2-conformance-results-${{ matrix.os }}-${{ matrix.conformance }}
           path: webgl2-conformance-results
-      # Builds for Windows and macOS don't include SwiftShader, but copying Electron's SwiftShader files next to the addon adds it, as the README says. The Node 26 job on each Windows runner and the macos-15 job test that, with the files in deps/<platform>/swiftshader, which are those of the Electron release that scripts/angle-build/build.py pins.
+      # Builds for Windows and macOS don't include SwiftShader, but copying Electron's SwiftShader files next to the addon adds it, as the README says. The Node 26 job on each Windows runner and the macos-26 job test that, with the files in deps/<platform>/swiftshader, which are those of the Electron release that scripts/angle-build/build.py pins.
       # The files are copied into build/Release only for the last step, so the steps before it test the build as it's released. release.yml builds the prebuilds in jobs of its own, so they never have them.
       - name: npm test (swiftshader, with Electron's SwiftShader files)
-        if: ${{ (runner.os == 'Windows' && matrix.node-version == '26.x') || matrix.os == 'macos-15' }}
+        if: ${{ (runner.os == 'Windows' && matrix.node-version == '26.x') || matrix.os == 'macos-26' }}
         shell: bash
         run: |
           cp deps/${{ runner.os == 'Windows' && 'windows' || 'darwin' }}${{ runner.arch == 'ARM64' && '-arm64' || '' }}/swiftshader/* build/Release/
@@ -144,10 +144,10 @@ jobs:
         # macOS runners are scarce, so macOS only tests the latest Node. What differs between Node versions is the same on every OS, which Linux and Windows test, and release.yml still builds the macOS prebuilds for every version.
         node-version: [26.x]
         # macos-15-intel tests the x64 build, on OpenGL only, since GitHub's Intel Macs have no Metal. test/backend.js checks that 'auto' falls back to OpenGL there.
-        os: [macos-15, macos-26, macos-15-intel]
+        os: [macos-26, macos-15-intel]
         include:
           # Metal, on the runner's paravirtual GPU.
-          - { os: macos-15, conformance: metal }
+          - { os: macos-26, conformance: metal }
           # OpenGL, on Apple's software renderer.
           - { os: macos-15-intel, conformance: opengl }
     steps: *steps
