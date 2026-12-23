@@ -199,8 +199,10 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - run: npm run rebuild
+      # The test steps after it run only when it passes, so that none of them tests libraries other than the built ones, even those that run after another test step fails.
       - &built-angle
         name: The addon has the built ANGLE
+        id: built
         run: |
           for file in "$RUNNER_TEMP"/angle/*/*/*; do
             case "$file" in */swiftshader/*) continue ;; esac
@@ -218,12 +220,12 @@ jobs:
         env:
           HEADLESS_GL_BACKEND: opengl
       - name: npm test (swiftshader)
-        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        if: ${{ !cancelled() && steps.built.outcome == 'success' && runner.os == 'Linux' }}
         run: npm test
         env:
           HEADLESS_GL_BACKEND: swiftshader
       - name: npm test (opengles)
-        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        if: ${{ !cancelled() && steps.built.outcome == 'success' && runner.os == 'Linux' }}
         run: npm test
         env:
           HEADLESS_GL_BACKEND: opengles
@@ -234,7 +236,7 @@ jobs:
           HEADLESS_GL_BACKEND: d3d11
       # As the README says, copying Electron's SwiftShader files next to the addon adds SwiftShader, through the built libGLESv2's Vulkan backend.
       - name: npm test (swiftshader, with Electron's SwiftShader files)
-        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        if: ${{ !cancelled() && steps.built.outcome == 'success' && runner.os == 'Windows' }}
         run: |
           cp "$RUNNER_TEMP"/angle/*/swiftshader/* "build/Release/"
           npm test
@@ -330,7 +332,7 @@ jobs:
           'apk add --no-cache libx11 mesa-gl mesa-dri-gallium xvfb-run font-dejavu &&
           xvfb-run npm test'
       - name: npm test (swiftshader)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.built.outcome == 'success' }}
         run: >
           docker run --rm --init -e HEADLESS_GL_TEST_NO_GPU=1 -e HEADLESS_GL_BACKEND=swiftshader -v "$PWD:/src" -w "/src" node:26-alpine sh -c
           'apk add --no-cache libx11 font-dejavu &&
