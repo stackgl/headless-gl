@@ -595,7 +595,7 @@ Supported extensions by WebGL version. "Built in" means WebGL2 has the feature i
 
 ¹⁰ Not with `'opengles'` on Mesa, which doesn't have the `NV_polygon_mode` extension ANGLE needs for it.
 
-¹¹ Only with Metal. Clearing or drawing to an `RGB9_E5` color buffer sets `INVALID_OPERATION` when its color mask differs between red, green, and blue, but not when only alpha differs, as the extension's latest revision says it should. The ANGLE headless-gl uses predates that revision. Chrome, with a newer ANGLE, checks alpha too.
+¹¹ Only with Metal.
 
 ¹² With Metal and macOS's OpenGL, which have no GPU timestamps, `queryCounterEXT` gives no result, and `getQuery(TIMESTAMP_EXT, QUERY_COUNTER_BITS_EXT)` is 0, as in Chrome. Elapsed-time queries work with every backend.
 
