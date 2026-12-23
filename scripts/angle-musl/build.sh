@@ -11,7 +11,7 @@ IMAGE_X64=alpine@sha256:644c1ad8fc45cc581ab1b5ea7ec1bebc9b037fd4801ad697ca124deb
 IMAGE_ARM64=alpine@sha256:5dda816445facf5f7282dc7689a333278834c74265ba25db2e2eb90509e3a9dd
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)
-work=${ANGLE_MUSL_WORK:-${TMPDIR:-/tmp}/headless-gl-angle-musl}
+work="${ANGLE_MUSL_WORK:-${TMPDIR:-/tmp}/headless-gl-angle-musl}"
 mkdir -p "$work"
 [ $# -gt 0 ] || set -- x64 arm64
 for arch in "$@"; do
@@ -22,5 +22,5 @@ for arch in "$@"; do
   esac
   mkdir -p "$dist"
   echo "Building ANGLE for musl $arch in $work"
-  docker run --rm --platform "$platform" -v "$work:/work" -v "$here:/scripts:ro" -v "$dist:/dist" "$image" sh /scripts/container.sh
+  docker run --rm --platform "$platform" -v "$work:/work" -v "$here:/scripts:ro" -v "$dist:/dist" "$image" sh "/scripts/container.sh"
 done

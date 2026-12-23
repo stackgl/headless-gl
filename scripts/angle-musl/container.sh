@@ -25,7 +25,7 @@ SWIFTSHADER_SHA256_aarch64=b5f3b265f4f14adf8f92a79520f4688eb242c27cd4eb6cb878a72
 apk add -q --no-cache clang$LLVM clang$LLVM-rtlib lld$LLVM llvm$LLVM samurai python3 git patch binutils linux-headers pkgconf \
   libx11-dev libxext-dev libxcb-dev libxi-dev libdrm-dev glib-dev mesa-dev pciutils-dev expat-dev >/dev/null
 ARCH=$(uname -m)
-echo "Alpine $(cat /etc/alpine-release) $ARCH, $(/usr/lib/llvm$LLVM/bin/clang --version | head -1)"
+echo "Alpine $(cat "/etc/alpine-release") $ARCH, $("/usr/lib/llvm$LLVM/bin/clang" --version | head -1)"
 
 # Shallow-fetches one revision of a git repository into a folder, unless it's already there. An optional fourth argument checks out only that path.
 fetch () {
@@ -43,7 +43,7 @@ fetch () {
   echo "Fetched $dir at $rev"
 }
 
-SRC=/work/src
+SRC="/work/src"
 if [ -d "$SRC/.git" ] && [ "$(git -C "$SRC" rev-parse HEAD)" != "$ANGLE_REV" ]; then
   echo "$SRC has ANGLE at a different revision. Delete the work folder and rerun." >&2
   exit 1
@@ -51,7 +51,8 @@ fi
 fetch "$SRC" https://chromium.googlesource.com/angle/angle "$ANGLE_REV"
 cd "$SRC"
 # Lists "path url revision" for each DEPS path, resolving DEPS's Var() references, so plain git can fetch them without depot_tools.
-python3 -I - DEPS $DEPS_PATHS > /tmp/deps.txt <<'EOF'
+# DEPS_PATHS is left unquoted, so that each path is an argument of its own.
+python3 -I - "DEPS" $DEPS_PATHS > "/tmp/deps.txt" <<'EOF'
 import re, sys
 scope = {'Var': lambda name: '{%s}' % name, 'Str': lambda s: s}
 exec(open(sys.argv[1]).read(), scope)
@@ -66,22 +67,22 @@ for path in sys.argv[2:]:
 EOF
 while read -r path url rev; do
   case "$path" in
-    third_party/SwiftShader) fetch "$path" "$url" "$rev" /src/Vulkan/vulkan.gni ;;
+    third_party/SwiftShader) fetch "$path" "$url" "$rev" "/src/Vulkan/vulkan.gni" ;;
     *) fetch "$path" "$url" "$rev" ;;
   esac
-done < /tmp/deps.txt
+done < "/tmp/deps.txt"
 
-fetch /work/electron https://github.com/electron/electron "$ELECTRON_REV" /patches/angle/
+fetch "/work/electron" https://github.com/electron/electron "$ELECTRON_REV" "/patches/angle/"
 
 # The patches go on once per work folder. After changing musl.patch or a revision here, or if applying them fails partway, delete the work folder and rerun.
-if [ ! -f /work/.patched ]; then
+if [ ! -f "/work/.patched" ]; then
   # Electron's patches, in Electron's order. Their changes to ANGLE's tests and docs are left out, since neither is built here.
   while read -r name; do
     [ -n "$name" ] || continue
     git apply --exclude='src/tests/*' --exclude='doc/*' "/work/electron/patches/angle/$name"
-  done < /work/electron/patches/angle/.patches
-  echo "Applied $(wc -l < /work/electron/patches/angle/.patches) Electron patches"
-  patch -p1 -s --no-backup-if-mismatch < /scripts/musl.patch
+  done < "/work/electron/patches/angle/.patches"
+  echo "Applied $(wc -l < "/work/electron/patches/angle/.patches") Electron patches"
+  patch -p1 -s --no-backup-if-mismatch < "/scripts/musl.patch"
   # gclient writes this file. Without gclient, these are the values it would write for a standalone ANGLE checkout.
   printf '%s\n' \
     'android_ndk_version = "2@30.0.14608247"' \
@@ -91,12 +92,12 @@ if [ ! -f /work/.patched ]; then
     'checkout_angle_mesa = false' \
     'checkout_angle_partition_alloc = false' \
     'checkout_angle_restricted_traces = false' \
-    'generate_location_tags = false' > build/config/gclient_args.gni
-  touch /work/.patched
+    'generate_location_tags = false' > "build/config/gclient_args.gni"
+  touch "/work/.patched"
 fi
 
 # Chromium's "unbundle" toolchain, and gn's own bootstrap below, take the compiler from these variables.
-export CC=/usr/lib/llvm$LLVM/bin/clang CXX=/usr/lib/llvm$LLVM/bin/clang++ AR=/usr/lib/llvm$LLVM/bin/llvm-ar NM=/usr/lib/llvm$LLVM/bin/llvm-nm
+export CC="/usr/lib/llvm$LLVM/bin/clang" CXX="/usr/lib/llvm$LLVM/bin/clang++" AR="/usr/lib/llvm$LLVM/bin/llvm-ar" NM="/usr/lib/llvm$LLVM/bin/llvm-nm"
 export BUILD_CC="$CC" BUILD_CXX="$CXX" BUILD_AR="$AR" BUILD_NM="$NM"
 # HEADLESS_GL_MUSL is for musl.patch's __config_site change. The warning flags quiet warnings from flags and code newer than clang 21.
 export CFLAGS="-DHEADLESS_GL_MUSL -Wno-unknown-warning-option -Wno-builtin-macro-redefined -Wno-deprecated-declarations"
@@ -104,20 +105,20 @@ export CXXFLAGS="$CFLAGS"
 
 # Alpine 3.23's gn is too old for Chromium's build files, so build the gn that ANGLE's DEPS pins.
 GN_REV=$(python3 -I -c "scope = {'Var': str, 'Str': str}; exec(open('DEPS').read(), scope); print(scope['deps']['buildtools/linux64']['packages'][0]['version'].split(':')[1])")
-GN_DIR=/work/gn-$ARCH-$GN_REV
+GN_DIR="/work/gn-$ARCH-$GN_REV"
 if [ ! -x "$GN_DIR/out/gn" ]; then
   rm -rf "$GN_DIR"
   fetch "$GN_DIR" https://gn.googlesource.com/gn "$GN_REV"
-  (cd "$GN_DIR" && python3 build/gen.py --no-last-commit-position --no-strip > /dev/null)
+  (cd "$GN_DIR" && python3 "build/gen.py" --no-last-commit-position --no-strip > /dev/null)
   # With --no-last-commit-position, gen.py expects this header to exist already.
   printf '%s\n' '#ifndef OUT_LAST_COMMIT_POSITION_H_' '#define OUT_LAST_COMMIT_POSITION_H_' '#define LAST_COMMIT_POSITION_NUM 0' "#define LAST_COMMIT_POSITION \"$GN_REV\"" '#endif' > "$GN_DIR/out/last_commit_position.h"
   samu -C "$GN_DIR/out" gn > /dev/null
   echo "Built gn at $GN_REV"
 fi
 
-OUT=/work/out/$ARCH
+OUT="/work/out/$ARCH"
 # ANGLE's .gn runs the build's scripts with the cpython3 that DEPS downloads for glibc, so they run with Alpine's python3 instead.
-"$GN_DIR/out/gn" gen "$OUT" --script-executable=/usr/bin/python3 --args="
+"$GN_DIR/out/gn" gen "$OUT" --script-executable="/usr/bin/python3" --args="
   is_debug=false
   is_component_build=false
   is_official_build=true
@@ -152,10 +153,10 @@ OUT=/work/out/$ARCH
   angle_use_wayland=false
 "
 start=$(date +%s)
-samu -C "$OUT" libEGL.so libGLESv2.so libvulkan.so.1
+samu -C "$OUT" "libEGL.so" "libGLESv2.so" "libvulkan.so.1"
 echo "Built in $(( $(date +%s) - start )) s"
 
-for name in libEGL.so libGLESv2.so libvulkan.so.1; do
+for name in "libEGL.so" "libGLESv2.so" "libvulkan.so.1"; do
   strip --strip-unneeded -o "/dist/$name" "$OUT/$name"
 done
 
@@ -163,7 +164,7 @@ done
 eval "SWIFTSHADER_SHA256=\$SWIFTSHADER_SHA256_$ARCH"
 mkdir -p "/tmp/swiftshader"
 cd "/tmp/swiftshader"
-APK=chromium-swiftshader-$SWIFTSHADER_VERSION.apk
+APK="chromium-swiftshader-$SWIFTSHADER_VERSION.apk"
 # apk fetch takes no version, so it gets whatever 3.23 has now, and the hash only matches the version pinned here.
 if apk update -q && apk fetch -q chromium-swiftshader &&
   echo "$SWIFTSHADER_SHA256  $APK" | sha256sum -c -s && apk verify -q "$APK"; then
@@ -175,8 +176,8 @@ else
   echo "Couldn't fetch and verify $APK, so /dist keeps the SwiftShader it has" >&2
 fi
 
-for name in libEGL.so libGLESv2.so libvulkan.so.1 libvk_swiftshader.so vk_swiftshader_icd.json; do
+for name in "libEGL.so" "libGLESv2.so" "libvulkan.so.1" "libvk_swiftshader.so" "vk_swiftshader_icd.json"; do
   [ -f "/dist/$name" ] || continue
-  chown "$(stat -c %u:%g /dist)" "/dist/$name"
+  chown "$(stat -c %u:%g "/dist")" "/dist/$name"
   echo "$name: $(stat -c %s "/dist/$name") bytes, needs $(readelf -d "/dist/$name" 2>/dev/null | sed -n -E 's/.*NEEDED.*\[(.*)\]/\1/p' | tr '\n' ' ')"
 done
