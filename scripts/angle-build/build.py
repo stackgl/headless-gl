@@ -9,9 +9,10 @@
 #   fetch checks out the source, and build compiles it and writes the output folder. On Windows, the workflow installs the Windows SDK that the source asks for between the two.
 #   <target> is linux-x64, linux-arm64, windows-x64, windows-arm64, darwin-x64, or darwin-arm64.
 #   linux-arm64 is cross-compiled on an x64 Linux host, since Chromium's clang has no arm64 Linux build, and windows-arm64 on an x64 Windows host.
-#   The work folder holds depot_tools and the ANGLE checkout, about 5 GB, which reruns reuse.
+#   The work folder holds depot_tools and the ANGLE checkout, about 5 GB, which reruns reuse while ANGLE_REV, ELECTRON_REV, and no-swiftshader.patch stay the same. After a change to any of them, a rerun stops and asks for a new work folder.
 #   On macOS, Xcode's Metal toolchain compiles ANGLE's internal Metal shaders. Xcode 26 and later don't include it, so install it once with xcodebuild -downloadComponent MetalToolchain.
 # It prints what each library needs and exports, against the copy in deps/, in report.txt in the output folder.
+import hashlib
 import json
 import os
 import platform
@@ -115,6 +116,9 @@ def run(args, cwd=None, env=None, check=True, capture=False):
 def git_fetch(folder, url, rev, sparse=None):
     """Shallow-fetches one revision of a repository into a folder, unless it's there already. sparse checks out only that path."""
     if os.path.isdir(os.path.join(folder, '.git')):
+        # A rerun reuses the checkout only at the same revision. A fetch that failed partway has no HEAD, so it counts as another revision too.
+        if git_head(folder) != rev:
+            raise SystemExit(f'{folder} has another revision than {rev}, or an unfinished fetch. Delete the work folder and rerun.')
         return
     os.makedirs(folder, exist_ok=True)
     run(['git', '-C', folder, 'init', '-q'])
@@ -145,6 +149,9 @@ def fetch(target, work):
     tools = os.path.join(work, 'depot_tools')
     if not os.path.isdir(os.path.join(tools, '.git')):
         run(['git', 'clone', '-q', 'https://chromium.googlesource.com/chromium/tools/depot_tools.git', tools])
+    elif run(['git', '-C', tools, 'cat-file', '-e', DEPOT_TOOLS_REV + '^{commit}'], check=False) != 0:
+        # A clone from before DEPOT_TOOLS_REV changed doesn't have it yet.
+        run(['git', '-C', tools, 'fetch', '-q', 'origin'])
     run(['git', '-C', tools, '-c', 'advice.detachedHead=false', 'checkout', '-q', DEPOT_TOOLS_REV])
     if os.name == 'nt':
         # depot_tools' self-update, which DEPOT_TOOLS_UPDATE turns off, would otherwise do this.
@@ -153,8 +160,6 @@ def fetch(target, work):
         run([os.path.join(tools, 'ensure_bootstrap')], env=env)
 
     angle = os.path.join(work, 'angle')
-    if os.path.isdir(os.path.join(angle, '.git')) and git_head(angle) != ANGLE_REV:
-        raise SystemExit(f'{angle} has ANGLE at another revision. Delete the work folder and rerun.')
     git_fetch(angle, 'https://chromium.googlesource.com/angle/angle', ANGLE_REV)
     # What scripts/bootstrap.py would write, without the DEPS that only ANGLE's tests, Perfetto, OpenCL, Dawn, Android, or Rust need, which are about two thirds of the checkout. For a cross-compile, target_cpu has the target's CPU, for which gclient's hooks also fetch its sysroot and toolchain.
     with open(os.path.join(angle, '.gclient'), 'w') as f:
@@ -175,8 +180,16 @@ def fetch(target, work):
 
     electron = os.path.join(work, 'electron')
     git_fetch(electron, 'https://github.com/electron/electron', ELECTRON_REV, '/patches/angle/')
+    # The marker says which patches the checkout has, so that a rerun after a change to ELECTRON_REV or to no-swiftshader.patch stops, rather than build with the patches it applied before.
+    no_swiftshader = os.path.join(ROOT, 'scripts', 'angle-build', 'no-swiftshader.patch')
+    with open(no_swiftshader, 'rb') as f:
+        marker = f'ANGLE {ANGLE_REV}, Electron {ELECTRON_REV}, no-swiftshader.patch {hashlib.sha256(f.read()).hexdigest()}\n'
     patched = os.path.join(work, '.patched')
-    if not os.path.exists(patched):
+    if os.path.exists(patched):
+        with open(patched) as f:
+            if f.read() != marker:
+                raise SystemExit(f'{angle} has other patches than these: {marker.strip()}. Delete the work folder and rerun.')
+    else:
         patches = os.path.join(electron, 'patches', 'angle')
         with open(os.path.join(patches, '.patches')) as f:
             names = [line.strip() for line in f if line.strip()]
@@ -184,12 +197,15 @@ def fetch(target, work):
             # Their changes to ANGLE's tests and docs are left out, since neither is built.
             run(['git', 'apply', '--exclude=src/tests/*', '--exclude=doc/*', os.path.join(patches, name)], cwd=angle)
         log(f'Applied {len(names)} Electron patches')
-        run(['git', 'apply', os.path.join(ROOT, 'scripts', 'angle-build', 'no-swiftshader.patch')], cwd=angle)
-        open(patched, 'w').close()
+        run(['git', 'apply', no_swiftshader], cwd=angle)
+        with open(patched, 'w') as f:
+            f.write(marker)
 
 
 def git_head(folder):
-    return subprocess.run(['git', '-C', folder, 'rev-parse', 'HEAD'], check=True, text=True, stdout=subprocess.PIPE).stdout.strip()
+    """The folder's checked-out revision, or '' when it has none, as after a fetch that failed."""
+    result = subprocess.run(['git', '-C', folder, 'rev-parse', '--verify', '-q', 'HEAD'], text=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    return result.stdout.strip() if result.returncode == 0 else ''
 
 
 def gn_value(value):
