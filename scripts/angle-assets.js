@@ -1,9 +1,10 @@
 // Prepares the ANGLE libraries in deps/ for the GitHub release that source builds download them from, since the npm package leaves deps/ out, or checks that src/angle.json describes them.
-// Usage: node scripts/angle-assets.js <release tag> <output folder>
+// Usage: node scripts/angle-assets.js [--same-libraries] <release tag> <output folder>
 //        node scripts/angle-assets.js --check
 // The first writes each library gzipped as <folder>-<file>.gz to the output folder, and records in src/angle.json the tag, the ANGLE and Electron revisions that scripts/angle-build/build.py and scripts/angle-musl/container.sh pin, and each library's SHA-256 hash. Electron's SwiftShader files for Windows and macOS, in deps/<platform>/swiftshader, aren't released, since only CI uses them, but their hashes are recorded too, so that --check covers them.
 // Run it once deps/ has the libraries built from those pins: the ANGLE build workflow's, and the macOS ones, which are built locally. Use a new tag whenever the libraries change, and commit src/angle.json with them. The ANGLE release workflow then creates that release on master and uploads the .gz files to it.
-// --check exits with 1 when src/angle.json doesn't record the pinned revisions or doesn't match deps/, as after the pins change and before deps/ has the libraries built from them. ci.yml and release.yml run it first, and test or build nothing if it fails.
+// It stops when a libGLESv2 in deps/ isn't built from the pinned ANGLE, and when the pinned Electron changed but none of ANGLE's libraries did, since Electron's patches are then the same as before. When the new patches really change none of them, --same-libraries lets it go on.
+// --check exits with 1 when src/angle.json doesn't record the pinned revisions or doesn't match deps/, or when a libGLESv2 in deps/ isn't built from the pinned ANGLE, as after the pins change and before deps/ has the libraries built from them. ci.yml and release.yml run it first, and test or build nothing if it fails.
 const crypto = require('node:crypto')
 const fs = require('node:fs')
 const path = require('node:path')
@@ -60,6 +61,34 @@ function eachLibrary (each) {
   }
 }
 
+// ANGLE puts the revision it's built from in libGLESv2's version string, as "git hash: " and its first 12 characters. Gives the libGLESv2 files in deps/ that don't have the given revision there, such as ones left from before the pins changed.
+function notBuiltFrom (angle) {
+  const marker = Buffer.from(`git hash: ${angle.slice(0, 12)}`)
+  const others = []
+  eachLibrary((folder, name, data) => {
+    if (name.startsWith('libGLESv2.') && !data.includes(marker)) {
+      others.push(`deps/${folder}/${name}`)
+    }
+  })
+  return others
+}
+
+function notBuiltFromError (others, source) {
+  return `${others.join(', ')} ${others.length === 1 ? 'isn\'t' : 'aren\'t'} built from ANGLE ${source.angle}, which the build scripts pin. Build the pinned ANGLE with the ANGLE build workflow, and the macOS libraries locally with scripts/angle-build/build.py, and put them in deps/.`
+}
+
+// Whether ANGLE's own libraries, libEGL and libGLESv2, in deps/ have the hashes that src/angle.json records.
+function sameANGLELibraries (recorded) {
+  const current = hashes()
+  let same = true
+  eachLibrary((folder, name) => {
+    if (/^lib(EGL|GLESv2)\./.test(name)) {
+      same = same && recorded.libraries?.[folder]?.[name] === current[folder][name]
+    }
+  })
+  return same
+}
+
 function hashes () {
   const libraries = {}
   eachLibrary((folder, name, data) => {
@@ -82,6 +111,12 @@ function check () {
     const was = recorded.source ? `ANGLE ${recorded.source.angle} with Electron ${recorded.source.electronVersion}'s patches` : 'libraries that it doesn\'t say the source of'
     errors.push(`src/angle.json says deps/ has ${was}, but the build scripts pin ANGLE ${source.angle} with Electron ${source.electronVersion}'s patches. Build the pinned ANGLE with the ANGLE build workflow, and the macOS libraries locally with scripts/angle-build/build.py, put them in deps/, and run node scripts/angle-assets.js with a new release tag.`)
   }
+  if (source) {
+    const others = notBuiltFrom(source.angle)
+    if (others.length > 0) {
+      errors.push(notBuiltFromError(others, source))
+    }
+  }
   if (JSON.stringify(recorded.libraries) !== JSON.stringify(hashes())) {
     errors.push('src/angle.json\'s hashes don\'t match the libraries in deps/. Run node scripts/angle-assets.js with a new release tag, and commit src/angle.json with the libraries.')
   }
@@ -94,8 +129,20 @@ function check () {
   console.log(`deps/ has ANGLE ${source.angle} with Electron ${source.electronVersion}'s patches, as src/angle.json says, which the build scripts pin.`)
 }
 
-function write (release, output) {
+function write (release, output, sameLibraries) {
   const source = pinnedSource()
+  const fail = message => {
+    console.error(message)
+    process.exit(1)
+  }
+  const others = notBuiltFrom(source.angle)
+  if (others.length > 0) {
+    fail(notBuiltFromError(others, source))
+  }
+  const recorded = JSON.parse(fs.readFileSync(angleJson, 'utf8'))
+  if (!sameLibraries && recorded.source && recorded.source.electron !== source.electron && sameANGLELibraries(recorded)) {
+    fail(`The build scripts pin Electron ${source.electronVersion}'s patches, where src/angle.json says deps/ has Electron ${recorded.source.electronVersion}'s, but ANGLE's libraries in deps/ are the same as before. Build them from the new pins, as for a new ANGLE. If the new patches really change none of them, rerun with --same-libraries.`)
+  }
   fs.mkdirSync(output, { recursive: true })
   eachLibrary((folder, name, data) => {
     if (folder.split('/')[1] !== 'swiftshader') {
@@ -109,8 +156,10 @@ const args = process.argv.slice(2)
 if (args.length === 1 && args[0] === '--check') {
   check()
 } else if (args.length === 2 && !args[0].startsWith('-')) {
-  write(args[0], args[1])
+  write(args[0], args[1], false)
+} else if (args.length === 3 && args[0] === '--same-libraries' && !args[1].startsWith('-')) {
+  write(args[1], args[2], true)
 } else {
-  console.error('Usage: node scripts/angle-assets.js <release tag> <output folder>\n       node scripts/angle-assets.js --check')
+  console.error('Usage: node scripts/angle-assets.js [--same-libraries] <release tag> <output folder>\n       node scripts/angle-assets.js --check')
   process.exit(1)
 }
