@@ -48,14 +48,14 @@ jobs:
       - name: Work folder (Linux)
         if: runner.os == 'Linux'
         run: |
-          sudo mkdir -p /mnt/angle
-          sudo chown "$USER" /mnt/angle
+          sudo mkdir -p "/mnt/angle"
+          sudo chown "$USER" "/mnt/angle"
           echo "WORK=/mnt/angle" >> "$GITHUB_ENV"
       - name: Work folder (Windows)
         if: runner.os == 'Windows'
         run: printf 'WORK=%s\n' 'D:\angle' >> "$GITHUB_ENV"
       - name: Fetch
-        run: python scripts/angle-build/build.py fetch "${{ matrix.target }}" "$WORK" "$RUNNER_TEMP/dist"
+        run: python "scripts/angle-build/build.py" fetch "${{ matrix.target }}" "$WORK" "$RUNNER_TEMP/dist"
       # Chromium pins the Windows SDK it builds with, in build/vs_toolchain.py, which the runner may not have. Cross-compiling for arm64 also needs Visual Studio's ARM64 tools.
       - name: Windows SDK and ARM64 tools
         if: runner.os == 'Windows'
@@ -81,7 +81,7 @@ jobs:
             if ($process.ExitCode -notin 0, 3010) { throw "vs_installer exited with $($process.ExitCode)" }
           }
       - name: Build
-        run: python scripts/angle-build/build.py build "${{ matrix.target }}" "$WORK" "$RUNNER_TEMP/dist"
+        run: python "scripts/angle-build/build.py" build "${{ matrix.target }}" "$WORK" "$RUNNER_TEMP/dist"
       # On Windows, what each DLL imports and how many names it exports, against the copies in deps/.
       - name: Imports and exports (Windows)
         if: runner.os == 'Windows'
@@ -120,9 +120,9 @@ jobs:
       - uses: actions/checkout@v7
       - name: Work folder
         run: |
-          sudo mkdir -p /mnt/angle-musl
-          sudo chown "$USER" /mnt/angle-musl
-          printf 'ANGLE_REV=%s\n' "$(sed -n 's/^ANGLE_REV=//p' scripts/angle-musl/container.sh)" >> "$GITHUB_ENV"
+          sudo mkdir -p "/mnt/angle-musl"
+          sudo chown "$USER" "/mnt/angle-musl"
+          printf 'ANGLE_REV=%s\n' "$(sed -n 's/^ANGLE_REV=//p' "scripts/angle-musl/container.sh")" >> "$GITHUB_ENV"
       # container.sh builds the gn that ANGLE's DEPS pins, unless the work folder has it, which takes minutes. The pin only changes with ANGLE_REV, so the gn it built is kept for the next run with the same ANGLE_REV.
       - name: gn
         uses: actions/cache@v6
@@ -131,10 +131,10 @@ jobs:
           key: angle-musl-gn-${{ matrix.arch }}-${{ env.ANGLE_REV }}
       # build.sh writes to deps/ in the checkout, and runs the container for the runner's own architecture.
       - name: Build
-        run: ANGLE_MUSL_WORK=/mnt/angle-musl sh scripts/angle-musl/build.sh "${{ matrix.arch }}" 2>&1 | tee "$RUNNER_TEMP/build.log"
+        run: ANGLE_MUSL_WORK="/mnt/angle-musl" sh "scripts/angle-musl/build.sh" "${{ matrix.arch }}" 2>&1 | tee "$RUNNER_TEMP/build.log"
       - name: Collect
         run: |
-          folder=linuxmusl${{ matrix.arch == 'arm64' && '-arm64' || '' }}
+          folder="linuxmusl${{ matrix.arch == 'arm64' && '-arm64' || '' }}"
           mkdir -p "$RUNNER_TEMP/dist/$folder"
           cp -R "deps/$folder/so" "$RUNNER_TEMP/dist/$folder/"
           git diff --stat -- "deps/$folder" > "$RUNNER_TEMP/dist/report.txt"
@@ -188,8 +188,8 @@ jobs:
         run: |
           cat "$RUNNER_TEMP/angle/report.txt"
           rm "$RUNNER_TEMP/angle/report.txt"
-          cp -R "$RUNNER_TEMP/angle/." deps/
-          git status --short deps
+          cp -R "$RUNNER_TEMP/angle/." "deps/"
+          git status --short "deps"
       # The packages that ci.yml's Linux jobs install, with Ubuntu 26.04's own Mesa.
       - if: runner.os == 'Linux'
         run: >
@@ -236,7 +236,7 @@ jobs:
       - name: npm test (swiftshader, with Electron's SwiftShader files)
         if: ${{ !cancelled() && runner.os == 'Windows' }}
         run: |
-          cp "$RUNNER_TEMP"/angle/*/swiftshader/* build/Release/
+          cp "$RUNNER_TEMP"/angle/*/swiftshader/* "build/Release/"
           npm test
         env:
           HEADLESS_GL_BACKEND: swiftshader
@@ -279,7 +279,7 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - run: npm run rebuild
       - *built-angle
-      - run: npm run test:webgl2 -- --out webgl2-conformance-results --timeout 10000
+      - run: npm run test:webgl2 -- --out "webgl2-conformance-results" --timeout 10000
         env:
           HEADLESS_GL_BACKEND: ${{ matrix.backend }}
       - if: always()
@@ -314,7 +314,7 @@ jobs:
         run: |
           cat "$RUNNER_TEMP/angle/report.txt"
           rm "$RUNNER_TEMP/angle/report.txt"
-          cp -R "$RUNNER_TEMP/angle/." deps/
+          cp -R "$RUNNER_TEMP/angle/." "deps/"
       - run: npm ci --ignore-scripts --libc=musl
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

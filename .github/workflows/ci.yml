@@ -17,7 +17,7 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v7
-      - run: node scripts/angle-assets.js --check
+      - run: node "./scripts/angle-assets.js" --check
 
   # Each OS has a job of its own, named for the platform it tests, to which GitHub adds the matrix's values, and they share their steps. That way, a push whose last commit has [skip-ci-linux], [skip-ci-macos], or [skip-ci-windows] in its message leaves out that OS's jobs, as [skip ci] leaves out every workflow, while the others run. [skip-ci-linux] leaves out the Alpine jobs too.
   linux:
@@ -95,7 +95,7 @@ jobs:
         id: conformance
         if: matrix.conformance
         timeout-minutes: 60
-        run: npm run test:webgl2 -- --out webgl2-conformance-results --timeout ${{ matrix.os == 'macos-15-intel' && 30000 || 10000 }}
+        run: npm run test:webgl2 -- --out "webgl2-conformance-results" --timeout ${{ matrix.os == 'macos-15-intel' && 30000 || 10000 }}
         env:
           HEADLESS_GL_BACKEND: ${{ matrix.conformance }}
       - if: ${{ !cancelled() && steps.conformance.outcome != 'skipped' }}
@@ -109,7 +109,7 @@ jobs:
         if: ${{ (runner.os == 'Windows' && matrix.node-version == '26.x') || matrix.os == 'macos-26' }}
         shell: bash
         run: |
-          cp deps/${{ runner.os == 'Windows' && 'windows' || 'darwin' }}${{ runner.arch == 'ARM64' && '-arm64' || '' }}/swiftshader/* build/Release/
+          cp "deps/${{ runner.os == 'Windows' && 'windows' || 'darwin' }}${{ runner.arch == 'ARM64' && '-arm64' || '' }}/swiftshader/"* "build/Release/"
           npm test
         env:
           HEADLESS_GL_BACKEND: swiftshader
