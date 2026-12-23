@@ -916,7 +916,16 @@ GLenum WebGLRenderingContext::getGraphicsResetStatus() {
     return glGetGraphicsResetStatusEXT();
   }
   // Without reset notification, glGetGraphicsResetStatusEXT always gives NO_ERROR, but ANGLE still loses the context itself, as newer ANGLE does a WebGL context's after an error from the driver, and the context's calls then set CONTEXT_LOST.
-  // So this reads the errors GL has, and keeps the others for getError. GL has at most one of each kind of error, so the loop ends long before its limit.
+  // A call that saved GL's errors, as the JavaScript does around some of its calls, may have taken that CONTEXT_LOST into errorSet already.
+  auto lost = errorSet.find(GL_CONTEXT_LOST);
+  if (lost != errorSet.end()) {
+    errorSet.erase(lost);
+    return GL_UNKNOWN_CONTEXT_RESET;
+  }
+  // Or no call may have set it since ANGLE lost the context, as when the call that lost it set the driver's error instead, such as OUT_OF_MEMORY. A query, which ANGLE answers with CONTEXT_LOST on a lost context, sets it now.
+  GLint activeTexture = 0;
+  glGetIntegerv(GL_ACTIVE_TEXTURE, &activeTexture);
+  // Then this reads the errors GL has, and keeps the others for getError. GL has at most one of each kind of error, so the loop ends long before its limit.
   for (int i = 0; i < 16; i++) {
     GLenum error = glGetError();
     if (error == GL_NO_ERROR) {

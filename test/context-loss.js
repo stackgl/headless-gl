@@ -434,6 +434,32 @@ tape('context loss: a context that ANGLE loses itself, as newer ANGLE does after
   t.end()
 })
 
+tape('context loss: a check point finds a context that ANGLE loses itself, with or without reset notification, after calls that read GL\'s errors, and after no calls at all', function (t) {
+  const between = {
+    'no call': () => {},
+    // headless-gl reads GL's errors around its own calls, as for bindTexture, so the CONTEXT_LOST of ANGLE's call is no longer in GL.
+    bindTexture: gl => gl.bindTexture(gl.TEXTURE_2D, gl.createTexture())
+  }
+  // A poll as well as isContextLost, since code that polls can wait forever if the poll doesn't find the loss.
+  const checkPoints = {
+    isContextLost: gl => gl.isContextLost(),
+    getQueryParameter: (gl, query) => gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE)
+  }
+  for (const [calls, call] of Object.entries(between)) {
+    for (const [checkPoint, check] of Object.entries(checkPoints)) {
+      const gl = createContext(2, 2, {}, { contextType: 'webgl2' })
+      const query = gl.createQuery()
+      loseInANGLE(gl)
+      call(gl)
+      check(gl, query)
+      t.equal(gl.drawingBufferWidth, 0, `after ${calls}, ${checkPoint} finds it`)
+      t.equal(gl.getError(), gl.CONTEXT_LOST_WEBGL, 'and getError gives CONTEXT_LOST_WEBGL once')
+      t.equal(gl.getError(), gl.NO_ERROR, 'and then NO_ERROR')
+    }
+  }
+  t.end()
+})
+
 tape('context loss: the errors that a check point reads from GL stay for getError', function (t) {
   const gl = createContext(2, 2)
   // ANGLE sets these errors, not headless-gl.
