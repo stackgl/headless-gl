@@ -3,3 +3,6 @@ webgl.d.ts linguist-generated=true
 
 # Patches apply to checkouts with LF line endings, so Git leaves their line endings alone, even where it checks files out with CRLF, as on Windows.
 *.patch -text
+
+# deps/ has its files as built, which src/angle.json records the SHA-256 hashes of, so Git leaves their line endings alone too.
+deps/** -text
