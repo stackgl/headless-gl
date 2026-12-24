@@ -372,7 +372,7 @@ It hasn't been tested with NVIDIA's driver.
 
 ## Limitations
 
-* **Some GPU resets go unnoticed.** With `'metal'`, and with `'opengl'` on macOS, ANGLE doesn't report a GPU reset, so the context isn't lost after one, and headless-gl finds the others only at the calls that [Context loss](#context-loss) lists.
+* **Some GPU resets go unnoticed.** With `'opengl'` on macOS, and on Linux where the driver has no reset notification, as with `'opengl'` under Xvfb, ANGLE doesn't report a GPU reset, so the context isn't lost after one. headless-gl finds the other resets only at the calls that [Context loss](#context-loss) lists.
 * **No 2D context.** `getContext('2d')` returns `null`. For 2D drawing, use a library such as [node-canvas](https://github.com/Automattic/node-canvas), whose canvases headless-gl can upload as textures.
 * **No image export.** Canvases have no `toDataURL` or `toBlob`. Read the pixels and encode them, as [Canvases](#canvases) shows.
 * **No `<img>` or `<video>` elements.** Texture uploads take pixel data, as the [FAQ](#how-are-img-and-video-elements-implemented) describes.
